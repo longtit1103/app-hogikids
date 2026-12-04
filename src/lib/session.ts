@@ -172,18 +172,22 @@ export async function createSession(userId: string, remember: boolean, mocPhien:
   }
 
   // remember = false: PHẢI vừa (a) cookie là session cookie THẬT — không Max-Age/Expires, mất khi
-  // đóng trình duyệt — vừa (b) seal hết hạn phía server sau NOT_REMEMBERED_TTL_SECONDS. Không dùng
-  // `getIronSession(...).save()` được cho ca này: đọc `getSessionConfig` trong
-  // `node_modules/iron-session/dist/index.js` thấy hễ `cookieOptions.maxAge` là khoá CÓ MẶT với
-  // giá trị `undefined` thì nó ÉP `ttl = 0` — GHI ĐÈ bất kỳ `ttl` nào mình truyền vào, bất kể giá
-  // trị. Nhánh còn lại (không có khoá `maxAge`) thì nó lại TỰ TÍNH một `Max-Age` số từ `ttl` gắn
-  // vào cookie — mất luôn tính chất "cookie phiên". Hai nhánh công khai của thư viện không nhánh
-  // nào cho (a) và (b) cùng lúc.
+  // đóng trình duyệt — vừa (b) seal hết hạn phía server sau NOT_REMEMBERED_TTL_SECONDS.
   //
-  // Lối ra: seal/set cookie THỦ CÔNG bằng `sealData` (cùng hàm `getIronSession` gọi bên trong,
-  // export riêng) với `ttl` của mình, rồi tự gọi `cookieStore.set` với `cookieOptions` KHÔNG có
-  // khoá `maxAge` (không có khoá — khác với có khoá mang giá trị `undefined`) nên Next không phát
-  // Max-Age/Expires. Hạn dùng thật nằm NGAY TRONG seal (`iron-webcrypto` nhúng mốc hết hạn vào
+  // Vì sao seal/set cookie THỦ CÔNG chứ không `getIronSession(...).save()`: đường này viết lúc
+  // iron-session còn ở 9.0.x. Ở đời đó `getSessionConfig` hễ thấy `cookieOptions.maxAge` là khoá CÓ
+  // MẶT với giá trị `undefined` thì ÉP `ttl = 0` (seal không bao giờ hết hạn phía server), còn không
+  // có khoá `maxAge` thì TỰ TÍNH một `Max-Age` số từ `ttl` gắn vào cookie (mất tính chất "cookie
+  // phiên") — không nhánh nào cho (a) và (b) cùng lúc. Từ 9.1.0 thư viện đã bỏ lệnh ép đó:
+  // `cookieOptions: { maxAge: undefined }` ra cookie phiên mà seal VẪN hết hạn theo `ttl`; nhánh
+  // không có khoá `maxAge` thì y như cũ. Đường thủ công dưới đây cho (a) và (b) ở CẢ HAI đời và không
+  // dựa vào cách thư viện suy `ttl` từ `maxAge`, nên giữ nguyên — đổi sang đường của thư viện là đổi
+  // hành vi phiên, phải có test riêng. Hai điều (a)(b) khoá bằng
+  // `tests/session-khong-ghi-nho-het-han-server.test.ts`.
+  //
+  // Cách làm: seal bằng `sealData` (cùng hàm `getIronSession` gọi bên trong, export riêng) với `ttl`
+  // của mình, rồi tự gọi `cookieStore.set` với `cookieOptions` KHÔNG có khoá `maxAge` nên Next không
+  // phát Max-Age/Expires. Hạn dùng thật nằm NGAY TRONG seal (`iron-webcrypto` nhúng mốc hết hạn vào
   // chuỗi đã mã hoá lúc `seal()`, xem `node_modules/iron-webcrypto/dist/index.js`) — `unsealData`
   // ở nhánh đọc (`getSession`) đọc lại đúng mốc đó bất kể `ttl` truyền vào lúc ĐỌC là bao nhiêu, nên
   // không cần đụng gì tới đường đọc hiện có.

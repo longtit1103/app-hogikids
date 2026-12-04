@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * Chốt phiên "không ghi nhớ" (`remember = false`): cookie PHẢI là cookie phiên trình duyệt THẬT
  * (không `Max-Age`/`Expires` — mất khi đóng trình duyệt) NHƯNG seal cũng PHẢI hết hạn phía server
- * sau 24 giờ. Trước bản vá, `cookieOptions.maxAge: undefined` (đường lấy cookie phiên thật) khiến
- * `iron-session` ép `ttl = 0` — seal KHÔNG BAO GIỜ hết hạn phía server, xem
- * `node_modules/iron-session/dist/index.js` (`getSessionConfig`). Xem chi tiết cơ chế ở
- * `src/lib/session.ts` (nhánh `remember === false` của `createSession`).
+ * sau 24 giờ. Trước bản vá của app, đường lấy cookie phiên thật là `cookieOptions.maxAge: undefined`,
+ * mà `iron-session` 9.0.x gặp khoá đó thì ép `ttl = 0` — seal KHÔNG BAO GIỜ hết hạn phía server
+ * (`getSessionConfig`). Từ `iron-session` 9.1.0 thư viện đã bỏ lệnh ép đó (seal vẫn hết hạn theo
+ * `ttl`), nhưng app vẫn tự seal bằng `sealData` nên các ca dưới đây khoá HÀNH VI CỦA APP, đúng với cả
+ * hai đời thư viện. Xem chi tiết cơ chế ở `src/lib/session.ts` (nhánh `remember === false` của
+ * `createSession`).
  */
 
 type MucCookie = { value: string; options?: Record<string, unknown> };
