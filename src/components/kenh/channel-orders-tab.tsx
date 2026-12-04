@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNgayVn } from "@/lib/dinh-dang-ngay-gio-vn";
+import { KENH_BAN_TRUC_TIEP } from "@/lib/channels/kenh-ban-truc-tiep";
+import { usesRealPlatformFee } from "@/lib/channels/real-fee-channels";
 import { formatVnd } from "@/lib/format";
 import { ORDER_STATUS_META } from "@/lib/orders/order-status-meta";
 import type { OrderListRow } from "@/lib/queries/orders";
@@ -82,6 +84,8 @@ export function ChannelOrdersTab({
   const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(page * PAGE_SIZE, total);
   const triggerClass = cn(buttonVariants({ variant: "outline", size: "sm" }));
+  // Tên khách chỉ có (và chỉ tìm được) ở kênh bán trực tiếp; kênh sàn bỏ hẳn cột thay vì hiện "Khách sàn".
+  const coTenKhach = channelId === KENH_BAN_TRUC_TIEP;
 
   return (
     <div className="flex flex-col gap-3">
@@ -89,7 +93,9 @@ export function ChannelOrdersTab({
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Tìm mã đơn, tên khách…"
+          placeholder={
+            coTenKhach ? "Tìm mã đơn, tên khách…" : usesRealPlatformFee(channelId) ? "Tìm mã đơn, mã sàn…" : "Tìm mã đơn…"
+          }
           className="w-full max-w-xs"
         />
         <Popover>
@@ -117,7 +123,7 @@ export function ChannelOrdersTab({
               <TableRow>
                 <TableHead>Mã</TableHead>
                 <TableHead>Ngày</TableHead>
-                <TableHead>Khách</TableHead>
+                {coTenKhach && <TableHead>Khách</TableHead>}
                 <TableHead>SP</TableHead>
                 <TableHead>Trạng thái</TableHead>
                 <TableHead className="text-right">Tổng tiền</TableHead>
@@ -132,7 +138,7 @@ export function ChannelOrdersTab({
                     </Link>
                   </TableCell>
                   <TableCell className="text-sm">{formatNgayVn(o.orderedAt, "dd/MM HH:mm")}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{o.customerName ?? "Khách sàn"}</TableCell>
+                  {coTenKhach && <TableCell className="text-sm text-muted-foreground">{o.customerName ?? "—"}</TableCell>}
                   <TableCell className="text-sm">{o.itemCount} sp</TableCell>
                   <TableCell>
                     <OrderStatusBadge status={o.status} />
@@ -155,7 +161,10 @@ export function ChannelOrdersTab({
                   <span>{formatNgayVn(o.orderedAt, "dd/MM HH:mm")}</span>
                   <span>{formatVnd(o.itemsTotal)}</span>
                 </div>
-                <div className="text-sm text-muted-foreground">{o.customerName ?? "Khách sàn"} · {o.itemCount} sp</div>
+                <div className="text-sm text-muted-foreground">
+                  {coTenKhach ? `${o.customerName ?? "—"} · ` : ""}
+                  {o.itemCount} sp
+                </div>
               </div>
             ))}
           </div>

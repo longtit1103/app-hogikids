@@ -23,6 +23,8 @@ const TIEN_TO = "E2E-TRANGCHU-";
 const MO_TA_CHI_PHI = "E2E trang chủ — chi phí mồi";
 const EMAIL_NHAN_VIEN = "trang-chu-che@hogikids.test";
 const MAT_KHAU = "Che-Trang-Chu-123!";
+/** Tên dài kiểu hàng thật — đủ dài để khối hẹp phải cắt `…`, nhưng phần đầu vẫn phải đọc được. */
+const TEN_SP_DAI = "Bộ đồ ngủ cotton bé trai họa tiết khủng long xanh mềm mịn thoáng mát mùa hè E2E";
 
 /** Thư mục lưu ảnh chụp — CHỈ ghi khi bật `CHUP_ANH_TRANG_CHU=1` (CI không ghi file). */
 const THU_MUC_ANH = path.resolve(process.cwd(), "plans/261101-1411-trang-chu-moi/reports");
@@ -79,6 +81,32 @@ test.beforeAll(async () => {
         data: { date: d, categoryId: "fixed", amount: 100_000 * (i + 1), description: MO_TA_CHI_PHI },
       });
     }
+    // Lãi gộp lớn (400k × 100) ⇒ chắc chắn nằm top 5 khối "Lãi nhiều – nên đẩy" dù DB e2e còn dữ liệu của spec khác.
+    const spDai = await prisma.product.create({ data: { pancakeId: `${TIEN_TO}SP-DAI`, name: TEN_SP_DAI, syncedAt: bayGio } });
+    const btDai = await prisma.variant.create({
+      data: {
+        pancakeId: `${TIEN_TO}BT-DAI`,
+        productId: spDai.id,
+        sku: `${TIEN_TO}SKU-DAI`,
+        label: "Mặc định",
+        sellPrice: 500_000,
+        stock: 60,
+        costPrice: 100_000,
+        syncedAt: bayGio,
+      },
+    });
+    await prisma.order.create({
+      data: {
+        pancakeId: `${TIEN_TO}DON-DAI`,
+        code: "TRANGCHU-DAI",
+        channelId: "shopee",
+        status: "COMPLETED",
+        orderedAt: bayGio,
+        itemsTotal: 50_000_000,
+        syncedAt: bayGio,
+        items: { create: { variantId: btDai.id, sku: `${TIEN_TO}SKU-DAI`, productName: TEN_SP_DAI, quantity: 100, unitPrice: 500_000 } },
+      },
+    });
     // 12 mã hết hàng (tồn 0 ≤ mọi ngưỡng) ⇒ khối Sắp hết hàng đủ 10 dòng, dài hơn vùng cuộn cố định.
     const spHet = await prisma.product.create({
       data: { pancakeId: `${TIEN_TO}SP-HET`, name: "SP hết hàng cuộn", syncedAt: bayGio },
@@ -217,6 +245,33 @@ test("máy tính: các khối cùng một hàng cao bằng nhau, đáy thẳng h
       expect(Math.abs(h!.y - hop[0]!.y), `${ids[i]} lệch đỉnh với ${ids[0]}`).toBeLessThanOrEqual(1);
       expect(Math.abs(h!.height - caoNhat), `${ids[i]} thấp hơn khối cao nhất hàng`).toBeLessThanOrEqual(1);
     }
+  }
+});
+
+test("khối Lãi nhiều – nên đẩy: tên sản phẩm luôn đọc được ở mọi khổ, số không tràn ngang", async ({ page }) => {
+  // Lỗi cũ: ở 1024px khối chỉ rộng ~195px, ba cột số cố định ăn hết chỗ ⇒ cột tên co về 0 và tên biến mất.
+  await dangNhap(page);
+  for (const rong of [390, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width: rong, height: 900 });
+    const ds = page.getByTestId("danh-sach-lai-nhieu");
+    await ds.scrollIntoViewIfNeeded();
+    const ten = ds.getByTitle(TEN_SP_DAI);
+    await expect(ten, `${rong}px: tên sản phẩm phải hiện`).toBeVisible();
+    const hop = (await ten.boundingBox())!;
+    expect(hop.width, `${rong}px: cột tên phải đủ rộng để đọc, không co về 0`).toBeGreaterThan(100);
+    expect(hop.height, `${rong}px: tên phải có chiều cao`).toBeGreaterThan(10);
+    // Phần đầu tên còn trong chữ hiển thị (cắt `…` chỉ ở đuôi, nhờ line-clamp), không bị ẩn mất.
+    await expect(ten).toContainText("Bộ đồ ngủ cotton");
+    // Mọi dòng không rộng hơn vùng danh sách ⇒ không tràn ngang.
+    const kt = await ds.evaluate((el) => ({ tran: el.scrollWidth - el.clientWidth }));
+    expect(kt.tran, `${rong}px: danh sách không được tràn ngang`).toBeLessThanOrEqual(1);
+    // Số của dòng này (lãi/cái 400.000 ₫) vẫn hiện, nằm trọn trong khối.
+    const dong = ds.getByRole("listitem").filter({ has: page.getByTitle(TEN_SP_DAI) });
+    const soLai = dong.getByText(/400\.000/).first();
+    await expect(soLai).toBeVisible();
+    const hopLai = (await soLai.boundingBox())!;
+    const hopKhoi = (await page.getByTestId("khoi-lai-nhieu-nen-day").boundingBox())!;
+    expect(hopLai.x + hopLai.width, `${rong}px: số lãi/cái không tràn ra ngoài khối`).toBeLessThanOrEqual(hopKhoi.x + hopKhoi.width + 1);
   }
 });
 

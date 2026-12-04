@@ -168,6 +168,17 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
     await expect(page.getByRole("heading", { name: /Sản phẩm bán chạy/ })).toBeVisible();
   });
 
+  test("/kenh/shopee tab Đơn hàng: đơn sàn không có cột Khách, không lộ tên khách, ô tìm không nhắc tên khách", async ({ page }) => {
+    await page.goto("/kenh/shopee");
+    // Đơn seed có mã sàn nhưng tên khách "E2E Khách Kênh" — bảng phải hiện đơn mà KHÔNG hiện tên.
+    await expect(page.getByRole("columnheader", { name: "Tổng tiền" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Khách", exact: true })).toHaveCount(0);
+    await expect(page.getByText("E2E Khách Kênh")).toHaveCount(0);
+    await expect(page.getByText("Khách sàn")).toHaveCount(0);
+    await expect(page.getByPlaceholder("Tìm mã đơn, mã sàn…")).toBeVisible();
+    await expect(page.getByPlaceholder("Tìm mã đơn, tên khách…")).toHaveCount(0);
+  });
+
   test("picker toàn cục theo kịp URL khi drill client-side đổi tu/den (không kẹt nhãn cũ)", async ({ page }) => {
     // Bug: DateRangeProvider chỉ đọc URL lúc mount → điều hướng soft đổi
     // ?tu=&den= không cập nhật nhãn picker. Kịch bản thật: drill dòng P&L (COGS)

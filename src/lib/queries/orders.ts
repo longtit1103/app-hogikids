@@ -32,6 +32,7 @@ export type OrderListRow = {
   channelId: string;
   channelName: string;
   channelColor: string;
+  /** Tên khách — CHỈ có ở đơn bán trực tiếp (`direct`); đơn sàn luôn null (chặn ở server, không tới client). */
   customerName: string | null;
   itemCount: number;
   itemsTotal: number;
@@ -136,7 +137,9 @@ function buildWhere(p: Pick<OrderListParams, "q" | "channels" | "statuses" | "fr
       { code: { contains: q, mode: "insensitive" } },
       // pancakeId = mã đơn bên sàn (đơn marketplace) — chủ shop dán mã từ Shopee/TikTok vào để đối chiếu.
       { pancakeId: { contains: q, mode: "insensitive" } },
-      { customerName: { contains: q, mode: "insensitive" } },
+      // Tên khách chỉ so với đơn bán tại shop — cùng phạm vi với chỗ trả tên ra client (`getOrderListPage`).
+      // Kênh sàn mà vẫn khớp theo tên thì gõ một cái tên là lọc ra được đơn sàn của người đó dù màn đã ẩn tên.
+      { channelId: KENH_BAN_TRUC_TIEP, customerName: { contains: q, mode: "insensitive" } },
     ];
   }
   if (p.channels && p.channels.length > 0) where.channelId = { in: p.channels };
@@ -208,7 +211,7 @@ export async function getOrderListPage(
       channelId: o.channel.id,
       channelName: o.channel.name,
       channelColor: o.channel.color,
-      customerName: o.customerName,
+      customerName: o.channel.id === KENH_BAN_TRUC_TIEP ? o.customerName : null,
       itemCount: o.items.reduce((s, it) => s + it.quantity, 0),
       itemsTotal: o.itemsTotal,
       platformFeeEst: o.platformFeeEst,
