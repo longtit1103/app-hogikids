@@ -166,6 +166,14 @@ if [[ " $* " == *" pg_restore "* ]]; then
     ghi BUNG_DUMP
     co_tiem_loi BUNG_DUMP && loi BUNG_DUMP
     printf '%s\n' 'CREATE TABLE app."X" (id integer);'
+    # `GIA_BUNG_THEM_DONG`: in thêm N dòng chú thích SQL — làm bản bung LỚN (test trần ghi thư mục tạm).
+    k=0
+    while [[ "$k" -lt "${GIA_BUNG_THEM_DONG:-0}" ]]; do
+      printf -- '-- dong dem %s cho ban bung lon\n' "$k" || exit 141
+      k=$((k + 1))
+    done
+    # `GIA_BUNG_DONG_CUOI`: một dòng SQL thêm vào CUỐI bản bung (vd câu chế tác để guard nội dung từ chối).
+    if [[ -n "${GIA_BUNG_DONG_CUOI:-}" ]]; then printf '%s\n' "$GIA_BUNG_DONG_CUOI" || exit 141; fi
     exit 0
   fi
   ghi NAP_PG_RESTORE

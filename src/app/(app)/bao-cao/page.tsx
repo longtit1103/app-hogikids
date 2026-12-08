@@ -1,4 +1,5 @@
 import { chuanHoaSearchParams, type SearchParamsTho } from "@/lib/chuan-hoa-search-params";
+import { hrefChuyenTabGiuKhoangNgay } from "@/lib/href-chuyen-tab-giu-khoang-ngay";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { format, startOfMonth, subMonths } from "date-fns";
@@ -56,16 +57,7 @@ export default async function BaoCaoPage({ searchParams }: { searchParams: Promi
 
   // Chuyển tab giữ nguyên range đang xem — KHÔNG giữ sp/kenh (đặc thù tab Sản phẩm).
   function tabHref(target: ReportTab): string {
-    const params = new URLSearchParams();
-    if (target !== "san-pham") params.set("tab", target);
-    if (sp.tu && sp.den) {
-      params.set("tu", sp.tu);
-      params.set("den", sp.den);
-    } else if (sp.range) {
-      params.set("range", sp.range);
-    }
-    const qs = params.toString();
-    return qs ? `/bao-cao?${qs}` : "/bao-cao";
+    return hrefChuyenTabGiuKhoangNgay({ duongDan: "/bao-cao", tabDich: target, tabMacDinh: "san-pham", khoang: sp });
   }
 
   let content: React.ReactNode;

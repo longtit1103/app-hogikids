@@ -83,6 +83,16 @@ MA_THOAT_CHUA_XONG=3
 # lỗi ở `drop_schema_dich`).
 LOCK_TIMEOUT_CONG_KHOA_GIAY=30
 
+# Phần dung lượng (KiB) PHẢI CÒN TRỐNG ở thư mục tạm (`${TMPDIR:-/tmp}`) sau khi script ghi file cỡ cả
+# bản dump vào đó — SQL bung từ `.dump` (đường custom) hoặc SQL giải nén từ `.sql.gz`. Thư mục tạm của
+# host nằm chung đĩa với Postgres/Docker; đo 23/09/2026: dump prod 56,6 MiB bung ra 621,4 MiB. Ghi tới
+# đầy đĩa là kéo cả Postgres đang chạy xuống, và trước bản vá lỗi ghi còn bị báo nhầm là "file hỏng".
+# Hai bản chuẩn hoá của `assert_sql_only_schema` (`$norm`/`$normf`) ghi NGOÀI trần này, ăn vào phần dự
+# phòng: với dump COPY-nặng của hệ thống này chỉ ~57 KB, nhưng với SQL toàn câu lệnh (dump `--inserts`)
+# `$normf` gần bằng cỡ cả SQL. Không có trần nào chặn trước chúng — thứ giữ an toàn là hàm đó KIỂM mã
+# thoát cả hai lượt ghi và TỪ CHỐI khi ghi hỏng (dừng trước khi đụng DB). Xem `tran_ghi_thu_muc_tam`.
+DU_PHONG_DIA_TAM_KB=1048576  # 1 GiB
+
 # Role CHỈ-ĐỌC của n8n (đọc kho khoá `Setting`). Thay sạch schema + `pg_restore --no-privileges`
 # xoá cả ACL, nên hậu kỳ phải cấp lại — nếu không, 10 workflow n8n chết ở node lấy khoá trong khi
 # app vẫn đăng nhập bình thường (ingest/ads/webhook tắt câm, không có báo động).
@@ -197,8 +207,11 @@ assert_toc_only_schema() {
 # ---------------------------------------------------------------------------
 # Chuẩn hoá SQL plain → MỖI CÂU MỘT DÒNG cho guard (b)/(e)/(f)/(g).
 #   arg1 = file SQL; arg2 = 1 (mặc định) che chuỗi nháy đơn, 0 = GIỮ NGUYÊN literal;
-#   arg3 = 1 để BỎ thân dollar-quote (mặc định 0 = giữ).
-#   In ra STDOUT. Trả về 2 khi phát hiện chuỗi nháy trải nhiều dòng (xem dưới).
+#   arg3 = 1 để BỎ thân dollar-quote (mặc định 0 = giữ);
+#   arg4 = dòng MỐC in ở cuối khi chuẩn hoá xong (rỗng = không in) — người gọi kiểm dòng cuối của bản
+#   ghi để bắt bản CỤT/VẮNG mà mã thoát không báo (xem `assert_sql_only_schema`).
+#   In ra STDOUT. Trả về 3 khi phát hiện chuỗi nháy trải nhiều dòng (xem dưới) — mã RIÊNG, không trùng
+#   mã awk tự trả khi lỗi ghi stdout (BSD/gawk/mawk: 2) hay khi bị giết (128+n).
 #
 #   • Bỏ `\r` cuối dòng TRƯỚC mọi bước khác: awk KHÔNG coi `\r` là hết dòng, nên với file CRLF hai
 #     mốc `…FROM STDIN;$` và `^\.$` đều không khớp ⇒ payload COPY KHÔNG bị bỏ, dòng data (`\N`,
@@ -217,7 +230,7 @@ assert_toc_only_schema() {
 #   • Mốc `COPY … FROM stdin;` GIẢ đặt bên trong chuỗi/thân dollar-quote đa dòng sẽ mở chế độ
 #     bỏ-payload tới `\.`, xoá cả vùng đó khỏi bản soi ⇒ guard (b)/(e)/(g) mù. Chỉ vào chế độ COPY
 #     khi đang ở TRẠNG THÁI GỐC.
-#   • Chuỗi nháy đơn/kép trải nhiều dòng ⇒ TỪ CHỐI (exit 2) — đó chính là cách giấu mốc COPY giả,
+#   • Chuỗi nháy đơn/kép trải nhiều dòng ⇒ TỪ CHỐI (exit 3) — đó chính là cách giấu mốc COPY giả,
 #     fail-closed như đã làm với SET search_path. GIỚI HẠN ĐÃ BIẾT: pg_dump CÓ phát chuỗi đa dòng
 #     nếu DB có literal chứa xuống dòng ngoài COPY (thực tế chỉ ở `COMMENT ON … IS '…\n…'`); repo
 #     này không sinh dạng đó (đã đối chiếu dump plain THẬT của prod 31/07). Gặp từ-chối-oan thì
@@ -226,10 +239,12 @@ assert_toc_only_schema() {
 #     giấu sau một khối COPY dở dang lọt khỏi bản soi.
 #   ⚠️ LỐI THOÁT ĐỔI TỪ 22/09/2026: câu "gặp từ-chối-oan thì nạp bản `.dump` custom" KHÔNG CÒN ĐÚNG
 #     — nhánh custom nay cũng chạy chính hàm này. Lối thoát bây giờ là `BO_QUA_KIEM_NOI_DUNG_DUMP=1`
-#     cho nhánh custom (in cảnh báo, giữ guard TOC + `pg_restore -n`); xem khối gọi trong `main`.
+#     cho nhánh custom (in cảnh báo, giữ guard TOC + `pg_restore -n` + kiểm chỗ/lỗi ghi); xem khối gọi
+#     trong `main`. Script KHÔNG tự gợi ý cờ này trong câu báo nào — chỉ runbook DR mục (f) nói, và chỉ
+#     cho bản dump ĐÃ XÁC MINH nội dung.
 # ---------------------------------------------------------------------------
 normalize_sql_statements() {
-  awk -v mask="${2:-1}" -v nodollar="${3:-0}" '
+  awk -v mask="${2:-1}" -v nodollar="${3:-0}" -v moc="${4:-}" '
     BEGIN { sq = sprintf("%c", 39); dq = sprintf("%c", 34); dtag = ""; blockdepth = 0 }
 
     # Lex MOT dong: cap nhat trang thai vat-qua-dong (than dollar-quote, comment khoi long nhau),
@@ -293,17 +308,45 @@ normalize_sql_statements() {
         next
       }
       line = lexline(line)
-      if (multiline) exit 2
+      if (multiline) exit 3
       if (mask) gsub(sq "[^" sq "]*" sq, sq sq, line)
       buf = buf " " line
     }
     END {
-      if (multiline) exit 2
+      if (multiline) exit 3                        # thoat TRUOC moi print: khong the vua da dong vua loi ghi
       for (i = 1; i <= ncopy; i++) buf = buf " " copybuf[i]   # COPY thieu "\." -> fail-closed
       n = split(buf, st, ";")
       for (i = 1; i <= n; i++) { s = st[i]; sub(/^[ \t]+/, "", s); if (s != "") print s }
+      if (moc != "") print moc                      # dong MOC cuoi: thieu = ban ghi cut/vang
     }
   ' "$1"
+}
+
+# arg1 = file bản chuẩn hoá ghi hỏng, arg2 = mã thoát của lượt ghi (0 = thoát lành nhưng thiếu dòng mốc
+# cuối). Câu báo RIÊNG cho lỗi ghi — không được lẫn với câu "chuỗi nháy TRẢI QUA XUỐNG DÒNG" (người vận
+# hành sẽ đi soi file dump thay vì soi đĩa), và KHÔNG chỉ lối bỏ kiểm nội dung: bỏ kiểm không làm đĩa
+# rộng ra, nạp tiếp vào Postgres trên đĩa đầy là chết GIỮA vùng phá huỷ.
+bao_loi_ghi_ban_chuan_hoa() {
+  echo "Lỗi: không ghi được bản chuẩn hoá SQL vào thư mục tạm ('$1', mã thoát $2 — bản ghi cụt/thiếu dòng mốc cuối)." >&2
+  echo "      Đây là lỗi GHI thư mục tạm (đầy đĩa / giới hạn cỡ tệp / awk bị giết / tệp tạm bị xoá), KHÔNG phải nội dung" >&2
+  echo "      file dump. TỪ CHỐI — guard không soi trên bản cụt. DỪNG trước khi đụng DB — DB KHÔNG bị đụng." >&2
+  echo "      Giải phóng chỗ trên đĩa chứa thư mục tạm, hoặc chạy lại với TMPDIR=<thư mục trên đĩa còn đủ chỗ> bash deploy/restore.sh …" >&2
+  nhac_kiem_dia_postgres
+}
+
+# Mọi câu báo chỉ lối `TMPDIR=` PHẢI kèm câu này. Đổi TMPDIR chỉ dời chỗ cho TỆP TẠM; script KHÔNG đo đĩa
+# chứa dữ liệu PostgreSQL — đĩa đó đầy thì mọi phép kiểm thư mục tạm vẫn qua rồi khoá + DROP + nạp chết
+# GIỮA vùng phá huỷ. Người vận hành tự kiểm đĩa Postgres trước khi chạy lại.
+nhac_kiem_dia_postgres() {
+  echo "      ⚠ Đổi TMPDIR CHỈ giải quyết chỗ cho tệp tạm. TRƯỚC khi chạy lại vẫn PHẢI kiểm đĩa chứa dữ liệu" >&2
+  echo "        PostgreSQL còn đủ chỗ: docker exec $CONTAINER df -Pk /var/lib/postgresql/data (script không tự đo đĩa này)." >&2
+}
+
+# arg1 = file bản chuẩn hoá, arg2 = dòng mốc. Đúng khi DÒNG CUỐI của file là mốc — tức awk đã chạy tới hết
+# END và mọi byte trước mốc đã xuống đĩa. Bắt bản cụt/vắng độc lập cách awk báo lỗi ghi (có awk nuốt lỗi
+# ở lần xả bộ đệm cuối lúc thoát).
+ban_chuan_hoa_du_moc() {
+  [[ "$(tail -n 1 "$1" 2>/dev/null)" == "$2" ]]
 }
 
 assert_sql_only_schema() {
@@ -337,21 +380,46 @@ assert_sql_only_schema() {
   # môi trường mà bản song sinh bash phải tránh.
   norm=$(mktemp "${TMPDIR:-/tmp}/hogikids-norm-XXXXXX")
   normf=$(mktemp "${TMPDIR:-/tmp}/hogikids-normf-XXXXXX")
+  # Đăng ký cho `don_dep_khi_thoat` (trap EXIT của `main`): trap RETURN dưới đây KHÔNG chạy khi script
+  # `exit` giữa chừng (Ctrl-C lúc awk đang chạy ⇒ trap INT ⇒ exit) — sót hai file. Đăng ký TRƯỚC khi cài
+  # trap RETURN để lời gọi hàm này không lọt vào giữa.
+  dang_ky_tep_tam "$norm"
+  dang_ky_tep_tam "$normf"
   # Trap TỰ GỠ và đọc biến có giá trị mặc định. Bash giữ trap RETURN sau khi hàm này trả về, nên nó
   # còn bắn thêm một lần nữa lúc `main` return — khi đó `norm`/`normf` đã ra khỏi tầm và `set -u`
   # biến nó thành `unbound variable`, làm script kết thúc bằng lỗi NGAY SAU dòng "✓ Phục hồi xong".
   # Đo thật trong DR diễn tập 23/09: lỗi này chỉ lộ khi có hàm KHÁC trả về sau đó, nên trước 22/09
   # nó nằm im (nhánh custom chưa gọi hàm này) và không test nào chạm tới.
   trap 'rm -f "${norm:-}" "${normf:-}"; trap - RETURN' RETURN
-  # exit 2 = chuỗi nháy trải nhiều dòng ngoài khối COPY (xem normalize_sql_statements).
-  if ! normalize_sql_statements "$sqlfile" 1 > "$norm"; then
+  # ⚠ MỌI lượt ghi bản chuẩn hoá PHẢI kiểm mã thoát: hàm này luôn được gọi sau `… || {` / `|| exit 1`
+  # nên `set -e` TẮT bên trong. Lỗi ghi (đầy đĩa, giới hạn cỡ tệp) bị nuốt là guard soi trên tệp CỤT —
+  # `set_config('search_path','auth',…)` ở cuối file lọt qua (f) (tái hiện 08/12 bằng `ulimit -f`).
+  # Mã thoát: 3 = chuỗi nháy trải nhiều dòng ngoài khối COPY (mã RIÊNG của normalize_sql_statements —
+  # awk BSD/gawk/mawk tự thoát 2 khi lỗi ghi stdout, bị giết vì SIGXFSZ thì 153, OOM 137; không mã nào là
+  # 3; ca đa dòng thoát trước mọi `print` nên không thể vừa đa dòng vừa lỗi ghi). MỌI mã khác ≠ 0 = lỗi
+  # ghi / awk chết. Mã 0 vẫn chưa đủ: bản ghi phải kết thúc bằng dòng MỐC (`ban_chuan_hoa_du_moc`).
+  # Mốc mang số ngẫu nhiên mỗi lượt ⇒ file dump không đặt sẵn được một câu trùng mốc ở đúng chỗ bị cắt.
+  local moc="__hogikids_chuan_hoa_xong_${RANDOM}${RANDOM}_$$__"
+  local rc_norm=0
+  normalize_sql_statements "$sqlfile" 1 0 "$moc" > "$norm" || rc_norm=$?
+  if [[ "$rc_norm" -eq 3 ]]; then
     echo "Lỗi: SQL có chuỗi nháy TRẢI QUA XUỐNG DÒNG ngoài khối COPY — pg_dump plain THẬT không phát ra dạng này — TỪ CHỐI (chuỗi đa dòng che được mốc COPY giả, làm guard mù cả một vùng file)." >&2
+    return 1
+  fi
+  if [[ "$rc_norm" -ne 0 ]] || ! ban_chuan_hoa_du_moc "$norm" "$moc"; then
+    bao_loi_ghi_ban_chuan_hoa "$norm" "$rc_norm"
     return 1
   fi
   # `$normf` còn BỎ thân dollar-quote (đối xứng `stripDollarQuoted` của twin TS): set_config nằm
   # trong thân function chỉ chạy khi GỌI hàm, KHÔNG chạy lúc restore ⇒ không phải vector, chặn nó
   # là từ-chối-oan. (Bản `$norm` cho (b)/(e)/(g) thì GIỮ thân dollar-quote — cố ý chặt hơn.)
-  normalize_sql_statements "$sqlfile" 0 1 > "$normf"
+  # Lượt này soi CÙNG file với lượt trên (đã qua ⇒ không đa dòng) nên mọi mã ≠ 0 là lỗi ghi / awk chết.
+  local rc_normf=0
+  normalize_sql_statements "$sqlfile" 0 1 "$moc" > "$normf" || rc_normf=$?
+  if [[ "$rc_normf" -ne 0 ]] || ! ban_chuan_hoa_du_moc "$normf" "$moc"; then
+    bao_loi_ghi_ban_chuan_hoa "$normf" "$rc_normf"
+    return 1
+  fi
 
   # (b) Câu lệnh GHI/XOÁ nhắm schema HỆ THỐNG Supabase (vd `TRUNCATE storage.objects`,
   # `DELETE FROM vault.secrets`). Soi bản CHUẨN HOÁ (payload COPY đã bỏ, chuỗi nháy đã che)
@@ -996,6 +1064,69 @@ psql_mot_cau() {
 
 dang_ky_tep_tam() { TEP_TAM_CAN_DON="${TEP_TAM_CAN_DON}$1"$'\n'; }
 
+# --- DUNG LƯỢNG THƯ MỤC TẠM -------------------------------------------------------------------------
+# BẤT BIẾN: file cỡ dump chỉ được ghi vào thư mục tạm khi chừa lại được `DU_PHONG_DIA_TAM_KB`; thiếu chỗ
+# hay KHÔNG ĐO ĐƯỢC ⇒ dừng TRƯỚC khi đụng DB (mọi điểm gọi nằm trước khoá đăng nhập + DROP), báo đúng
+# nguyên nhân. Kích thước SQL sẽ ghi KHÔNG biết trước (phải bung mới biết), nên không ước lượng: người gọi
+# ghi qua `head -c <trần>` với trần = chỗ trống − dự phòng, rồi `da_cham_tran_ghi_tam` xem bản ghi có
+# chạm trần không — một lượt bung duy nhất, không bao giờ ghi lấn vào phần dự phòng.
+#
+# In ra stdout số BYTE tối đa được ghi vào thư mục arg1; arg2 = việc sắp làm (đưa vào câu báo).
+# Đọc `df -Pk` (POSIX: một dòng mỗi hệ thống tệp, cột KiB) bằng regex neo từ cột số + `%` + điểm gắn
+# `/…` — tên hệ thống tệp có dấu cách (vd macOS `map auto_home`) không làm lệch cột. Không khớp ⇒ coi
+# như không đo được.
+tran_ghi_thu_muc_tam() {
+  local thu_muc=$1 viec=$2 dong trong_kb
+  local re_df='[[:space:]]([0-9]+)[[:space:]]+([0-9]+)[[:space:]]+([0-9]+)[[:space:]]+[0-9]+%[[:space:]]+(/.*)$'
+  dong=$(df -Pk "$thu_muc" 2>/dev/null | tail -n 1) || dong=""
+  if ! [[ "$dong" =~ $re_df ]]; then
+    echo "Lỗi: không đo được dung lượng trống của thư mục tạm '$thu_muc' (df -Pk) trước khi $viec." >&2
+    echo "      DỪNG trước khi ghi file tạm — DB KHÔNG bị đụng. Kiểm 'df -Pk $thu_muc' chạy được, hoặc chạy" >&2
+    echo "      lại với TMPDIR=<thư mục trên đĩa còn đủ chỗ> bash deploy/restore.sh …" >&2
+    nhac_kiem_dia_postgres
+    return 1
+  fi
+  trong_kb=${BASH_REMATCH[3]}
+  if (( trong_kb <= DU_PHONG_DIA_TAM_KB )); then
+    bao_thieu_cho_thu_muc_tam "$thu_muc" "$viec" "còn trống $(( trong_kb / 1024 )) MiB"
+    return 1
+  fi
+  echo $(( (trong_kb - DU_PHONG_DIA_TAM_KB) * 1024 ))
+}
+
+# arg1 = file vừa ghi qua `head -c arg2`, arg3 = thư mục tạm, arg4 = việc. Trả 0 (kèm câu báo) khi bản
+# ghi CHẠM trần — "vừa khít trần" và "bị cắt ở trần" không phân biệt được nên cả hai coi là thiếu chỗ
+# (fail-closed); trả 1 khi còn dưới trần.
+da_cham_tran_ghi_tam() {
+  local kich con="$(( $2 / 1048576 )) MiB"
+  if (( $2 < 1048576 )); then con="$(( $2 / 1024 )) KiB"; fi
+  kich=$(wc -c < "$1" | tr -d '[:space:]')
+  if (( kich >= $2 )); then
+    bao_thieu_cho_thu_muc_tam "$3" "$4" "SQL vượt $con còn ghi được"
+    return 0
+  fi
+  return 1
+}
+
+bao_thieu_cho_thu_muc_tam() {
+  echo "Lỗi: thư mục tạm '$1' không đủ chỗ để $2 ($3; phải chừa lại $(( DU_PHONG_DIA_TAM_KB / 1024 )) MiB" >&2
+  echo "      cho máy chủ — Postgres/Docker dùng chung đĩa). DỪNG trước khi đụng DB — DB KHÔNG bị đụng." >&2
+  echo "      Giải phóng chỗ, hoặc chạy lại với TMPDIR=<thư mục trên đĩa còn đủ chỗ> bash deploy/restore.sh …" >&2
+  nhac_kiem_dia_postgres
+}
+
+# Lệnh GHI (`head -c`, vế CUỐI của ống `<nguồn> | head -c <trần> > file`) thoát ≠ 0 dù bản ghi còn DƯỚI
+# trần: lỗi ghi thật giữa lượt — chỗ trống bị tiến trình khác ăn sau lúc đo (WAL, backup cron, log
+# docker), `df` báo dư (btrfs/zfs ước lượng), giới hạn cỡ tệp. `head` chỉ thoát ≠ 0 khi không ghi/mở được
+# file (chạm trần thì nó thoát 0, vế nguồn mới chết vì ống bị đóng) ⇒ KHÔNG đổ cho "file có thể hỏng".
+# arg1 = thư mục tạm, arg2 = việc, arg3 = mã thoát của `head`.
+bao_loi_ghi_thu_muc_tam() {
+  echo "Lỗi: lỗi GHI thư mục tạm '$1' giữa lúc $2 (lệnh ghi thoát mã $3 — đầy đĩa / giới hạn cỡ tệp?)." >&2
+  echo "      Đây KHÔNG phải lỗi của file dump. DỪNG trước khi đụng DB — DB KHÔNG bị đụng. Kiểm 'df -Pk $1'" >&2
+  echo "      (Postgres/Docker dùng chung đĩa), giải phóng chỗ, hoặc chạy lại với TMPDIR=<thư mục khác> bash deploy/restore.sh …" >&2
+  nhac_kiem_dia_postgres
+}
+
 don_tep_tam() {
   local f
   while IFS= read -r f; do
@@ -1421,31 +1552,46 @@ main() {
     # Rủi ro còn lại CÓ TRẦN: guard TOC vẫn chạy, và lệnh nạp vẫn `pg_restore -n "$SCHEMA"` — chốt
     # cứng chỉ nạp object trong schema đích. Thứ mất đi là chặn NỘI DUNG (PROGRAM / đặc quyền /
     # meta-command), tức đúng phần chỉ có ý nghĩa với file KHÔNG do hệ thống này tạo ra.
+    # Cờ CHỈ bỏ bước soi NỘI DUNG. Lượt bung + đo chỗ thư mục tạm + kiểm lỗi ghi + kiểm "bung được"
+    # LUÔN chạy: chúng bảo vệ khỏi đĩa đầy / file hỏng — thứ bỏ kiểm nội dung không chữa được, và nếu lọt
+    # thì `pg_restore` chết GIỮA vùng phá huỷ (sau DROP). Script KHÔNG BAO GIỜ tự gợi ý cờ này trong câu
+    # báo lỗi: lối thoát chỉ nằm ở runbook DR mục (f), cho bản dump ĐÃ XÁC MINH nội dung.
+    echo ">> Bung dump ra SQL phẳng (kiểm chỗ thư mục tạm + file bung được, rồi soi NỘI DUNG)..." >&2
+    local sql_bung tran_bung ma_ong_bung="0 0"
+    # Ghi qua `head -c` với trần = chỗ trống − dự phòng (xem `tran_ghi_thu_muc_tam`). Chạm trần ⇒ thiếu
+    # chỗ, kiểm TRƯỚC mã thoát: `head` dừng ở trần làm pg_restore chết vì ống bị đóng, mã thoát khác 0
+    # ở đây KHÔNG có nghĩa là file hỏng. Mã thoát đọc RIÊNG từng vế qua PIPESTATUS (xem
+    # `bao_loi_ghi_thu_muc_tam`): vế cuối (`head`) ≠ 0 = lỗi GHI; chỉ vế đầu ≠ 0 = file hỏng.
+    tran_bung=$(tran_ghi_thu_muc_tam "${TMPDIR:-/tmp}" "bung dump ra SQL phẳng") || exit 1
+    sql_bung=$(mktemp "${TMPDIR:-/tmp}/hogikids-bung-XXXXXX")
+    dang_ky_tep_tam "$sql_bung"   # don_dep_khi_thoat dọn ở mọi lối thoát — KHÔNG đặt bẫy thoát riêng
+    docker exec -i "$CONTAINER" pg_restore --clean --if-exists --exit-on-error \
+      --no-owner --no-privileges -n "$SCHEMA" -f - < "$F" | head -c "$tran_bung" > "$sql_bung" || ma_ong_bung="${PIPESTATUS[*]}"
+    if da_cham_tran_ghi_tam "$sql_bung" "$tran_bung" "${TMPDIR:-/tmp}" "bung dump ra SQL phẳng"; then
+      exit 1
+    fi
+    if [[ "${ma_ong_bung##* }" -ne 0 ]]; then
+      bao_loi_ghi_thu_muc_tam "${TMPDIR:-/tmp}" "bung dump ra SQL phẳng" "${ma_ong_bung##* }"
+      exit 1
+    fi
+    if [[ "${ma_ong_bung%% *}" -ne 0 ]]; then
+      echo "Lỗi: không bung được '$F' ra SQL phẳng (pg_restore -f -) — file có thể hỏng. TỪ CHỐI. DB KHÔNG bị đụng." >&2
+      exit 1
+    fi
     if [[ "${BO_QUA_KIEM_NOI_DUNG_DUMP:-}" == "1" ]]; then
       echo "!!! BỎ QUA kiểm nội dung dump (BO_QUA_KIEM_NOI_DUNG_DUMP=1)." >&2
-      echo "    CÒN: guard TOC + nạp bằng 'pg_restore -n $SCHEMA' (chỉ đụng schema đích)." >&2
+      echo "    CÒN: guard TOC + kiểm chỗ/lỗi ghi thư mục tạm + nạp bằng 'pg_restore -n $SCHEMA' (chỉ đụng schema đích)." >&2
       echo "    MẤT: chặn COPY … FROM/TO PROGRAM, câu lệnh đặc quyền, meta-command psql." >&2
-      echo "    CHỈ dùng cho bản backup do CHÍNH hệ thống này tạo ra và bạn tin nguồn gốc." >&2
+      echo "    CHỈ dùng cho bản backup do CHÍNH hệ thống này tạo ra và ĐÃ XÁC MINH nội dung." >&2
     else
-      echo ">> Bung dump ra SQL phẳng để soi NỘI DUNG (không chỉ TOC)..." >&2
-      local sql_bung
-      sql_bung=$(mktemp "${TMPDIR:-/tmp}/hogikids-bung-XXXXXX")
-      dang_ky_tep_tam "$sql_bung"   # don_dep_khi_thoat dọn ở mọi lối thoát — KHÔNG đặt bẫy thoát riêng
-      docker exec -i "$CONTAINER" pg_restore --clean --if-exists --exit-on-error \
-        --no-owner --no-privileges -n "$SCHEMA" -f - < "$F" > "$sql_bung" || {
-        echo "Lỗi: không bung được '$F' ra SQL phẳng (pg_restore -f -) — file có thể hỏng. TỪ CHỐI." >&2
-        exit 1
-      }
       echo ">> Kiểm nội dung SQL bung từ dump (chỉ cho phép schema '$SCHEMA')..." >&2
+      # Câu báo lý do do `assert_sql_only_schema` in; ở đây chỉ chốt rằng DB chưa bị đụng.
       assert_sql_only_schema "$SCHEMA" "$sql_bung" || {
-        echo "" >&2
-        echo "    Nếu đây là bản backup do CHÍNH hệ thống này tạo ra và bạn tin nó, chạy lại:" >&2
-        echo "      BO_QUA_KIEM_NOI_DUNG_DUMP=1 bash deploy/restore.sh $F $DB $SCHEMA" >&2
-        echo "    (guard TOC + 'pg_restore -n $SCHEMA' vẫn chạy — xem runbook DR.)" >&2
+        echo "    DỪNG trước khi đụng DB — DB KHÔNG bị đụng. Xử lý theo câu báo ở trên." >&2
         exit 1
       }
-      rm -f "$sql_bung"
     fi
+    rm -f "$sql_bung"
     # Dọn schema TRƯỚC khi nạp — `--clean` KHÔNG đủ: nó chỉ drop object CÓ trong TOC, nên bảng/cột
     # sinh ra SAU thời điểm sao lưu (migration mới) sống sót và trộn vào bản vừa phục hồi. Đo thật
     # 29/07: restore một dump 1 bảng vào schema đang có thêm bảng lạ ⇒ bảng lạ VẪN CÒN; thêm bước
@@ -1496,10 +1642,23 @@ main() {
 
     # Giải nén TOÀN BỘ ra file tạm (grep trên FILE an toàn với pipefail; nạp bằng
     # chính file này, không gunzip lại). Trap dọn file tạm ở mọi lối thoát.
-    local sql_tmp
+    # Trần ghi thư mục tạm: cùng cơ chế với lượt bung của đường custom (xem `tran_ghi_thu_muc_tam`).
+    local sql_tmp tran_giai_nen ma_ong_giai_nen="0 0"
+    tran_giai_nen=$(tran_ghi_thu_muc_tam "${TMPDIR:-/tmp}" "giải nén SQL") || exit 1
     sql_tmp=$(mktemp "${TMPDIR:-/tmp}/hogikids-restore-XXXXXX")
     dang_ky_tep_tam "$sql_tmp"   # don_dep_khi_thoat dọn ở mọi lối thoát — KHÔNG đặt bẫy thoát riêng
-    gunzip -c "$F" > "$sql_tmp"
+    gunzip -c "$F" | head -c "$tran_giai_nen" > "$sql_tmp" || ma_ong_giai_nen="${PIPESTATUS[*]}"
+    if da_cham_tran_ghi_tam "$sql_tmp" "$tran_giai_nen" "${TMPDIR:-/tmp}" "giải nén SQL"; then
+      exit 1
+    fi
+    if [[ "${ma_ong_giai_nen##* }" -ne 0 ]]; then
+      bao_loi_ghi_thu_muc_tam "${TMPDIR:-/tmp}" "giải nén SQL" "${ma_ong_giai_nen##* }"
+      exit 1
+    fi
+    if [[ "${ma_ong_giai_nen%% *}" -ne 0 ]]; then
+      echo "Lỗi: không giải nén được '$F' (gunzip) — file có thể hỏng. TỪ CHỐI. DB KHÔNG bị đụng." >&2
+      exit 1
+    fi
 
     # Guard schema-scoped cho plain SQL (đường plain KHÔNG có `-n` backstop).
     echo ">> Kiểm SQL plain (chỉ cho phép schema '$SCHEMA', cấm đụng schema hệ thống)..." >&2

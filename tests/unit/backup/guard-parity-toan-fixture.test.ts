@@ -25,6 +25,17 @@ import { assertPlainSqlOnlySchema } from "@/lib/backup/assert-plain-sql-only-sch
  * Bảng `PHAN_QUYET` bên dưới còn là cổng thứ hai: thêm fixture mới mà quên khai vào bảng là ĐỎ.
  * Buộc người thêm phải nói rõ fixture đó KỲ VỌNG được chấp nhận hay bị từ chối — chiều CHẤP NHẬN
  * mới là chiều bắt được "vá quá tay", thứ nguy hiểm hơn bỏ lọt trên đường phục hồi.
+ *
+ * ⚠️ GIỚI HẠN — test này bảo đảm PARITY, KHÔNG bảo đảm ĐÚNG:
+ *  - Hai bản CÙNG thủng thì test vẫn xanh. Ca đã biết: câu nguy hiểm giấu trong chuỗi nháy mà khối
+ *    `DO` chạy bằng `EXECUTE` — cả hai bản che chuỗi nháy trước khi soi nên cùng chấp nhận (review đối
+ *    kháng 22/09/2026, chốt KHÔNG đua regex; hàng rào thật là tính xác thực của file backup). Fixture
+ *    của ca này khai `"lo-da-biet-chap-nhan"`: test giữ hai bản cùng phán quyết trên đúng hình dạng đó,
+ *    KHÔNG chứng nhận nó an toàn.
+ *  - Test chỉ thấy hình dạng CÓ fixture. Một lệch song sinh trên hình dạng chưa có fixture thì không
+ *    gì đỏ (ca `/*` trong thân dollar-quote từng lọt đúng như vậy — nay đã có fixture neo lại).
+ *  Bảo chứng đúng đắn của từng guard nằm ở test riêng từng bên (`restore-sh-guard.test.ts`,
+ *  `assert-dump-schema.test.ts`), không ở đây.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,6 +46,12 @@ const FIXTURE_DIR = path.join(repoRoot, "tests/fixtures/restore");
 const SCHEMA_DICH = "app";
 
 type PhanQuyet = "chap-nhan" | "tu-choi";
+/**
+ * Kỳ vọng khai trong bảng. `"lo-da-biet-chap-nhan"` = hai bản ĐỀU chấp nhận một hình dạng nguy hiểm đã
+ * biết và đã chốt không chặn bằng regex — so như `"chap-nhan"`, nhưng tên nói rõ đây là lỗ, không phải
+ * hành vi mong muốn. Ai vá được lỗ ở MỘT bên thì test đỏ (lệch song sinh) ⇒ vá cả hai rồi đổi kỳ vọng.
+ */
+type KyVong = PhanQuyet | "lo-da-biet-chap-nhan";
 
 /**
  * Phán quyết KỲ VỌNG của từng fixture khi schema đích là `app`.
@@ -42,7 +59,7 @@ type PhanQuyet = "chap-nhan" | "tu-choi";
  * ⚠️ `sql-public-foreign.sql` bị TỪ CHỐI với đích `app` nhưng được CHẤP NHẬN với đích `public`
  * (tương thích ngược, xem `restore-sh-guard.test.ts`) — nên bảng này neo đúng MỘT đích.
  */
-const PHAN_QUYET: Record<string, PhanQuyet> = {
+const PHAN_QUYET: Record<string, KyVong> = {
   "sql-app-only.sql": "chap-nhan",
   "sql-restrict-token.sql": "chap-nhan",
   "sql-copy-payload-foreign-lookalike.sql": "chap-nhan",
@@ -70,6 +87,9 @@ const PHAN_QUYET: Record<string, PhanQuyet> = {
   "sql-copy-to-program.sql": "tu-choi",
   "sql-cau-lenh-dac-quyen.sql": "tu-choi",
   "sql-security-definer.sql": "tu-choi",
+
+  // Lỗ đã biết, chốt không đua regex (xem doc-comment đầu file).
+  "sql-lo-da-biet-execute-chuoi-trong-khoi-do.sql": "lo-da-biet-chap-nhan",
 };
 
 /** Mọi fixture SQL phẳng. Lọc theo tiền tố `sql-`: `toc-*.txt` dành cho guard TOC, khác hàm. */
@@ -128,7 +148,8 @@ describe("parity guard SQL phẳng — TS ↔ bash trên TOÀN BỘ fixture", ()
   });
 
   it.each(dsFixtureSql())("%s — TS và bash cùng phán quyết, đúng bảng", (file) => {
-    const mongDoi = PHAN_QUYET[file];
+    const kyVong = PHAN_QUYET[file];
+    const mongDoi: PhanQuyet = kyVong === "lo-da-biet-chap-nhan" ? "chap-nhan" : kyVong;
     const ts = phanQuyetTs(file);
     const sh = phanQuyetBash(file);
     // So cả 3 trong MỘT phép so: thông báo lỗi chỉ thẳng bên nào trôi.

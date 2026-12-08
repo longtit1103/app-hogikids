@@ -68,10 +68,16 @@ const CANH_BAO_MAT_KHOA_SAU_NAP =
   "(thiết bị khác có thể còn đăng nhập). Kiểm lại dữ liệu, khởi động lại container app rồi " +
   "đổi mật khẩu ngay.";
 
-// Trần kích thước file upload phục hồi — chặn OOM từ phía nhận file
-// (`bodySizeLimit` next.config chỉ áp cho Server Action, KHÔNG áp Route Handler).
-// Backup .sql.gz/.dump thật hiện < vài MB; backup > 200MB thì nới có chủ đích
-// (lưu ý Cloudflare tunnel cap ~100MB/request đứng trước).
+// Trần kích thước file upload phục hồi CỦA ROUTE — chặn OOM từ phía nhận file
+// (`bodySizeLimit` next.config chỉ áp cho Server Action, KHÔNG áp Route Handler; `src/proxy.ts` bỏ qua
+// `/api/*` nên trần thân request của proxy cũng không áp ở đây).
+// Đây KHÔNG phải trần người dùng gặp trên đường public. Trần thật theo từng tầng:
+//  - Cloudflare đứng trước app chặn thân request ~100MB (413 từ biên, route không thấy request)
+//    ⇒ trần chung của trang "Phục hồi từ file" là ~100MB, thấp hơn 200MB ở đây.
+//  - `.sql.gz`: `run-restore.ts` bung toàn phần để soi, trần `TRAN_BUNG_NEN_BYTES` (24 MiB SQL SAU KHI
+//    bung) — file nén vài MB đã có thể vượt; `.sql.gz` của dữ liệu thật luôn vượt.
+//  - `.dump`: chỉ soi mục lục, không trần riêng. Dump prod đo 23/09/2026: 56,6 MiB (đã vượt "vài MB").
+// Chú thích modal (`restore-dialog.tsx`) nêu hai trần đầu; file lớn hơn đi `deploy/restore.sh`.
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024; // 200MB
 
 /**

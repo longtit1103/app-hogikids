@@ -11,6 +11,7 @@ import { ChannelRevenueAdsChart } from "@/components/kenh/channel-revenue-ads-ch
 import { SanPhamBanChayKenh } from "@/components/kenh/san-pham-ban-chay-kenh";
 import { Badge } from "@/components/ui/badge";
 import { chuanHoaSearchParams, type SearchParamsTho } from "@/lib/chuan-hoa-search-params";
+import { hrefChuyenTabGiuKhoangNgay } from "@/lib/href-chuyen-tab-giu-khoang-ngay";
 import { clampRangeEndToNow, khoangServerThuocTinh, previousComparableRange, resolveRangeFromParams, serializeDateRange } from "@/lib/date-range";
 import { docLuaChonDaLuu } from "@/lib/date-range-cookie-server";
 import { ensureRecurringExpensesForMonths, monthStartsInRange } from "@/lib/expenses/ensure-recurring-expenses";
@@ -145,17 +146,13 @@ export default async function KenhChiTietPage({
   // Chuyển tab giữ kỳ (tu/den) + so_sanh, KHÔNG giữ filter riêng tab Đơn hàng
   // (q/trang_thai/trang) — khớp cách /bao-cao đổi tab (chỉ giữ tu/den).
   function tabHref(target: ChannelTab): string {
-    const qp = new URLSearchParams();
-    if (target !== "don-hang") qp.set("tab", target);
-    if (sp.tu && sp.den) {
-      qp.set("tu", sp.tu);
-      qp.set("den", sp.den);
-    } else if (sp.range) {
-      qp.set("range", sp.range);
-    }
-    if (sp.so_sanh) qp.set("so_sanh", sp.so_sanh);
-    const qs = qp.toString();
-    return qs ? `/kenh/${id}?${qs}` : `/kenh/${id}`;
+    return hrefChuyenTabGiuKhoangNgay({
+      duongDan: `/kenh/${id}`,
+      tabDich: target,
+      tabMacDinh: "don-hang",
+      khoang: sp,
+      soSanh: sp.so_sanh,
+    });
   }
 
   return (

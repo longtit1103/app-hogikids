@@ -196,7 +196,8 @@ export type CashMovementFormModalProps = {
  */
 /**
  * Sổ còn chọn được cho loại dòng đang ghi — PHẢI khớp đúng luật server (`kiemSoTietKiem` ở
- * `cash-movements.ts`), nếu không chủ shop chọn được rồi bấm Lưu mới ăn lỗi:
+ * `src/lib/cash-movements/kiem-dong-tien-ghi-tay-trong-transaction.ts`), nếu không chủ shop chọn
+ * được rồi bấm Lưu mới ăn lỗi:
  *  - sổ đã tất toán: không nhận dòng mới (`kiemSoTietKiemConHieuLuc`);
  *  - `SAVINGS_OUT`: sổ đã có dòng gửi thì thôi — "1 sổ = ĐÚNG 1 dòng gửi", gửi thêm là tạo sổ mới.
  *    Lọc theo SỐ DÒNG (`soDongGui`) chứ không theo số TIỀN (`dangGui`): server đếm dòng, nên sổ đã

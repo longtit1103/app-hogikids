@@ -723,8 +723,9 @@ export async function tatToanKhoanVay(id: string, input?: unknown): Promise<Acti
         // lượt đọc và lượt ghi. Khoản không có tiền gửi (mọi khoản TERM/OVERDRAFT cũ) ⇒ Σ = 0 ⇒ KHÔNG
         // ghi dòng nào, hợp đồng cũ của action không đổi một chữ.
         //
-        // PHẢI ghi TRƯỚC câu set `closedAt`: `kiemKhoanVay`/`kiemKhoanConHieuLuc` ở `cash-movements.ts`
-        // từ chối mọi dòng gắn khoản đã đóng — dòng này không được là ngoại lệ ngầm của luật đó.
+        // PHẢI ghi TRƯỚC câu set `closedAt`: `kiemKhoanVay`/`kiemKhoanConHieuLuc` ở
+        // `src/lib/cash-movements/kiem-dong-tien-ghi-tay-trong-transaction.ts` từ chối mọi dòng gắn
+        // khoản đã đóng — dòng này không được là ngoại lệ ngầm của luật đó.
         //
         // KHÔNG gọi lại `chanDuNoAm` sau đây: DEPOSIT_IN không nằm trong `KIND_GOC` nên không thể đụng
         // dư nợ; phép kiểm ở trên vẫn là phép kiểm cuối của mọi dòng GỐC trong transaction này.

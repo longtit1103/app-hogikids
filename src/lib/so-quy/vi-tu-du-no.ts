@@ -138,9 +138,9 @@ export class LoiTienGuiAm extends Error {
  * VỊ TỪ TIỀN GỬI — song song `chanDuNoAm`, cùng luật gọi: TRONG transaction đã khoá dòng `Loan`, và
  * SAU câu ghi.
  *
- * Vì sao phải có riêng: `chanDuNoAm` chỉ đếm `KIND_DU_NO_VAY`, còn `kiemKhoanVay` (`cash-movements.ts`)
- * thoát sớm với mọi loại khác `LOAN_IN` — nên một dòng ghi tay "Nhận lại tiền gửi" (`DEPOSIT_IN`)
- * lớn hơn Σ ngân hàng đang giữ đi lọt qua CẢ HAI cổng: quỹ phồng lên bằng tiền không có thật, và số
+ * Vì sao phải có riêng: `chanDuNoAm` chỉ đếm `KIND_DU_NO_VAY`, còn `kiemKhoanVay`
+ * (`src/lib/cash-movements/kiem-dong-tien-ghi-tay-trong-transaction.ts`) thoát sớm với mọi loại
+ * khác `LOAN_IN` — nên một dòng ghi tay "Nhận lại tiền gửi" (`DEPOSIT_IN`) lớn hơn Σ ngân hàng đang giữ đi lọt qua CẢ HAI cổng: quỹ phồng lên bằng tiền không có thật, và số
  * âm đó còn bị GIẤU vì mọi chỗ hiển thị đều canh `> 0`. Hai lượt bấm song song cũng đều lọt nếu chỉ
  * kiểm trước khi ghi (check-then-act).
  */

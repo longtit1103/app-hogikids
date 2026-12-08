@@ -105,11 +105,34 @@ describe("lối thoát cho từ-chối-oan trên đường `.dump`", () => {
     expect(sh).toContain("BO_QUA_KIEM_NOI_DUNG_DUMP");
   });
 
-  it("câu TỪ CHỐI chỉ thẳng cách chạy lại — không bắt người dùng tự mò lúc DR", () => {
+  // Chủ shop chốt 08/12/2026: script KHÔNG tự gợi ý cờ trong bất kỳ câu báo nào — kể cả từ chối vì nội
+  // dung. Gợi ý in sẵn kéo người vận hành bỏ kiểm cả khi lý do thật là đĩa đầy (bỏ kiểm không làm đĩa rộng
+  // ra; nạp tiếp là chết giữa vùng phá huỷ). Lối thoát chỉ nằm ở runbook DR mục (f), cho dump đã xác minh.
+  it("KHÔNG câu báo nào tự gợi ý cờ — dòng in duy nhất nhắc cờ là thông báo ĐANG bật cờ", () => {
     const iTuChoi = sh.indexOf('assert_sql_only_schema "$SCHEMA" "$sql_bung"');
     expect(iTuChoi).toBeGreaterThan(-1);
-    // Khối xử lý lỗi nằm ngay sau lời gọi; 600 ký tự đủ phủ và không nuốt sang phần khác.
-    expect(sh.slice(iTuChoi, iTuChoi + 600)).toContain("BO_QUA_KIEM_NOI_DUNG_DUMP=1");
+    const dongInNhacCo = sh.split("\n").filter((d) => /^\s*(echo|printf)\b.*BO_QUA_KIEM_NOI_DUNG_DUMP/.test(d));
+    expect(dongInNhacCo).toEqual([
+      '      echo "!!! BỎ QUA kiểm nội dung dump (BO_QUA_KIEM_NOI_DUNG_DUMP=1)." >&2',
+    ]);
+    // Và dòng đó nằm TRONG nhánh cờ đã bật.
+    const iCo = sh.indexOf('if [[ "${BO_QUA_KIEM_NOI_DUNG_DUMP:-}" == "1" ]]');
+    const iIn = sh.indexOf(dongInNhacCo[0]);
+    expect(iIn).toBeGreaterThan(iCo);
+    expect(iIn - iCo).toBeLessThan(120);
+  });
+
+  it("cờ CHỈ bỏ soi NỘI DUNG — đo chỗ thư mục tạm + bung + kiểm lỗi ghi chạy TRƯỚC nhánh cờ", () => {
+    const iCo = sh.indexOf('if [[ "${BO_QUA_KIEM_NOI_DUNG_DUMP:-}" == "1" ]]');
+    for (const buoc of [
+      'tran_ghi_thu_muc_tam "${TMPDIR:-/tmp}" "bung dump ra SQL phẳng"',
+      'da_cham_tran_ghi_tam "$sql_bung"',
+      'bao_loi_ghi_thu_muc_tam "${TMPDIR:-/tmp}" "bung dump ra SQL phẳng"',
+    ]) {
+      const i = sh.indexOf(buoc);
+      expect(i, buoc).toBeGreaterThan(-1);
+      expect(i, buoc).toBeLessThan(iCo);
+    }
   });
 
   it("bỏ qua kiểm NỘI DUNG vẫn giữ guard TOC và `-n <schema>` khi nạp", () => {

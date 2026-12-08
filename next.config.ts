@@ -47,6 +47,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   /**
+   * `next dev` mặc định in tên + THAM SỐ của mọi server action ra terminal, dạng
+   * `ƒ luuKhoaKetNoi("meta", {"metaAdsAppSecret":"…"})`. Form Cài đặt › Kết nối truyền giá trị khoá
+   * (App Secret, API key, token) qua đúng tham số đó ⇒ lưu khoá trên máy dev là khoá nằm nguyên văn
+   * trong log terminal (đo trên Next 16.4.6; `next start` không in dòng nào). Tắt in: đổi lại là mất
+   * mọi dòng `ƒ tên(...)` của action ở dev (kể cả action không nhạy cảm) — chủ shop chấp nhận 06/12/2026.
+   */
+  logging: { serverFunctions: false },
+
+  /**
    * Gói KHÔNG đóng gói vào bundle server — chạy thẳng từ `node_modules` bằng `require`/`import` của Node.
    *  - `unpdf` (đọc PDF sao kê thẻ, `src/lib/sao-ke-the/doc-text-pdf.ts`): bản pdfjs "serverless" ~MB, tự
    *    `import.meta.resolve("pdfjs-dist/package.json")` để tìm font/cmap — đóng gói lại qua Turbopack thì đường

@@ -23,9 +23,18 @@ const LOI_422 =
   "trên host, mục 'Phục hồi dump đời trước phân quyền' của runbook";
 
 async function bamPhucHoiVoiPhanHoi(status: number, body: unknown): Promise<string> {
+  return bamPhucHoiVoiThan(
+    status,
+    JSON.stringify(body),
+    "application/json",
+  );
+}
+
+/** Như trên nhưng thân response là chuỗi THÔ — vd trang lỗi HTML của Cloudflare đứng trước app. */
+async function bamPhucHoiVoiThan(status: number, than: string, contentType: string): Promise<string> {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })),
+    vi.fn(async () => new Response(than, { status, headers: { "content-type": contentType } })),
   );
   render(<RestoreDialog shopName={TEN_SHOP} />);
   fireEvent.click(screen.getByRole("button", { name: "Phục hồi từ file" }));
@@ -55,6 +64,33 @@ describe("RestoreDialog — toast theo mã lỗi", () => {
 
     expect(cau).toContain(LOI_422);
     expect(cau).toContain("Dữ liệu hiện tại không bị đụng tới");
+    expect(cau).not.toMatch(/bản lùi|khôi phục thủ công/i);
+  });
+
+  // 413 = file vượt trần kích thước, bị chặn TRƯỚC khi route đọc file hay đụng DB: hoặc chính route trả
+  // (JSON, trần của route), hoặc Cloudflare đứng trước app chặn ở biên (~100MB, thân là trang HTML). Cả
+  // hai ca dữ liệu còn nguyên ⇒ không được rơi vào nhánh 500 "khôi phục thủ công/bản lùi", và phải chỉ
+  // đúng lối thoát cho file lớn là `deploy/restore.sh` trên máy chủ.
+  it("413 từ route (JSON) ⇒ câu server + 'không bị đụng tới' + chỉ deploy/restore.sh, KHÔNG gợi ý bản lùi", async () => {
+    const cauServer = "File backup quá lớn (tối đa 200MB) — từ chối phục hồi.";
+    const cau = await bamPhucHoiVoiPhanHoi(413, { error: cauServer });
+
+    expect(cau).toContain("File backup quá lớn (tối đa 200MB)");
+    expect(cau).toContain("Dữ liệu hiện tại không bị đụng tới");
+    expect(cau).toContain("deploy/restore.sh");
+    expect(cau).not.toMatch(/bản lùi|khôi phục thủ công/i);
+  });
+
+  it("413 từ Cloudflare (thân HTML, không phải JSON) ⇒ nói file quá lớn + chỉ deploy/restore.sh, KHÔNG gợi ý bản lùi", async () => {
+    const cau = await bamPhucHoiVoiThan(
+      413,
+      "<html><head><title>413 Request Entity Too Large</title></head><body>cloudflare</body></html>",
+      "text/html",
+    );
+
+    expect(cau).toContain("quá lớn");
+    expect(cau).toContain("Dữ liệu hiện tại không bị đụng tới");
+    expect(cau).toContain("deploy/restore.sh");
     expect(cau).not.toMatch(/bản lùi|khôi phục thủ công/i);
   });
 

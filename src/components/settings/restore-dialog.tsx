@@ -66,7 +66,8 @@ function gioBatDau(iso: string): string {
  *   nhập lại, và mật khẩu là mật khẩu đời backup (phải đổi ngay).
  * - 400 (file sai), 409 (đang bận: lượt phục hồi khác / lượt đồng bộ đang chạy) và 422 (dump đời
  *   trước bản phân quyền — phải phục hồi trên host) → DB nguyên vẹn, toast nói rõ điều đó và KHÔNG
- *   gợi ý bản lùi; 500 → gợi ý khôi phục thủ công.
+ *   gợi ý bản lùi; 413 (file vượt trần — từ route hoặc từ Cloudflare đứng trước) → cùng hướng "dữ
+ *   liệu còn nguyên", chỉ sang `deploy/restore.sh`; 500 → gợi ý khôi phục thủ công.
  * - 409 kèm `phienDangGiu` (script ngoài app còn giữ khoá ghi chung): tách hai nhóm. Phiên CÙNG role
  *   app: nút "Cắt phiên" (hai lần bấm) → POST /api/restore/cat-phien; cắt xong chủ shop bấm "Phục hồi"
  *   lại. Phiên role KHÁC: không nút (app không có quyền cắt) — hiện role + câu lệnh superuser cắt tay.
@@ -126,15 +127,25 @@ export function RestoreDialog({ shopName }: { shopName: string }) {
         return;
       }
 
-      let message = "Phục hồi thất bại";
+      let cauServer: string | undefined;
       try {
         const body = (await res.json()) as { error?: string };
-        if (body?.error) message = body.error;
+        if (body?.error) cauServer = body.error;
         if (res.status === 409) setPhienDangGiu(docPhienDangGiu(body));
       } catch {
-        // body không phải JSON — giữ message mặc định.
+        // body không phải JSON (vd trang lỗi HTML của Cloudflare) — dùng câu mặc định từng nhánh.
       }
-      if (res.status === 400) {
+      const message = cauServer ?? "Phục hồi thất bại";
+      if (res.status === 413) {
+        // 413 = file vượt trần kích thước, bị chặn TRƯỚC khi route đọc file hay đụng DB: hoặc chính
+        // route trả (JSON), hoặc Cloudflare đứng trước app chặn ở biên (~100MB, thân là trang HTML).
+        // Dữ liệu còn nguyên ⇒ KHÔNG gợi ý bản lùi như nhánh 500; lối đúng cho file lớn là restore.sh.
+        const lyDo = cauServer ?? "File backup quá lớn để tải lên qua trang này";
+        toast.error(
+          `${lyDo.replace(/[.\s]+$/, "")}. Dữ liệu hiện tại không bị đụng tới — file lớn phục hồi qua ` +
+            "deploy/restore.sh trên máy chủ (xem hướng dẫn triển khai).",
+        );
+      } else if (res.status === 400) {
         toast.error(`File không hợp lệ — dữ liệu hiện tại vẫn nguyên vẹn. ${message}`);
       } else if (res.status === 409) {
         // 409 = từ chối TRƯỚC khi đụng DB (đang có lượt phục hồi khác, hoặc đang có lượt đồng bộ
@@ -236,9 +247,10 @@ export function RestoreDialog({ shopName }: { shopName: string }) {
                 </label>
                 <p className="text-xs text-muted-foreground">
                   Nhận bản <code>hogikids-*.dump</code> (1 DB, khuyến nghị) hoặc <code>.sql.gz</code>{" "}
-                  1-DB. File &gt;~100MB vượt giới hạn Cloudflare → phục hồi qua{" "}
-                  <code>deploy/restore.sh</code> trên minipc/Tailscale, KHÔNG qua trang public. File{" "}
-                  <code>.tar.gz</code> backup-toàn-server sẽ bị từ chối.
+                  1-DB. File &gt;~100MB vượt giới hạn Cloudflare; riêng <code>.sql.gz</code> còn bị
+                  từ chối khi SQL bung ra vượt 24MB (bản <code>.sql.gz</code> của dữ liệu thật luôn
+                  vượt) → phục hồi qua <code>deploy/restore.sh</code> trên minipc/Tailscale, KHÔNG qua
+                  trang public. File <code>.tar.gz</code> backup-toàn-server sẽ bị từ chối.
                 </p>
                 <p className="text-xs text-muted-foreground">
                   <strong className="text-ink">Cách này ghi đè theo từng bảng.</strong> Nếu bản backup

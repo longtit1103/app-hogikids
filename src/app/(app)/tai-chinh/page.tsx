@@ -1,4 +1,5 @@
 import { chuanHoaSearchParams, type SearchParamsTho } from "@/lib/chuan-hoa-search-params";
+import { hrefChuyenTabGiuKhoangNgay } from "@/lib/href-chuyen-tab-giu-khoang-ngay";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { endOfMonth, format, startOfMonth, subMonths } from "date-fns";
@@ -126,16 +127,7 @@ export default async function TaiChinhPage({ searchParams }: { searchParams: Pro
 
   // Chuyển tab giữ range đang xem (tu/den HOẶC preset), bỏ filter riêng của sổ.
   function tabHref(target: FinanceTab): string {
-    const params = new URLSearchParams();
-    if (target !== tabMacDinh) params.set("tab", target);
-    if (sp.tu && sp.den) {
-      params.set("tu", sp.tu);
-      params.set("den", sp.den);
-    } else if (sp.range) {
-      params.set("range", sp.range);
-    }
-    const qs = params.toString();
-    return qs ? `/tai-chinh?${qs}` : "/tai-chinh";
+    return hrefChuyenTabGiuKhoangNgay({ duongDan: "/tai-chinh", tabDich: target, tabMacDinh, khoang: sp });
   }
 
   let content: React.ReactNode;
