@@ -3,6 +3,7 @@
 import { format, startOfDay } from "date-fns";
 import { z } from "zod";
 
+import type { Prisma } from "@/generated/prisma/client";
 import type { ActionResult } from "@/lib/actions/action-result";
 import { KIND_DU_NO_VAY } from "@/lib/cash-movements/cash-movement-kinds";
 import {
@@ -42,6 +43,12 @@ import { chanDuNoAm, duNoSauKhiGhi, khoaKhoanVay } from "@/lib/so-quy/vi-tu-du-n
  * `lastDueHandled` nằm TRONG câu UPDATE + `Expense.refId @unique`, cộng thêm cổng thứ ba cho phần
  * LÃI: `conDauDaThay` (ảnh chụp con dấu ở client) phải khớp con dấu thật — xem schema bên dưới.
  *
+ * Một-lượt-thắng: khi tất toán ĐÚNG ngày con dấu, câu UPDATE ghi lại con dấu y giá trị cũ nên con dấu
+ * KHÔNG phân định được hai lượt chồng nhau. Cái phân định là khoá `Loan` FOR UPDATE (lượt sau chờ tới
+ * khi lượt trước commit) + `closedAt` — lượt sau đọc thấy khoản đã đóng và dừng ở "Khoản vay đã tất
+ * toán"; `closedAt: null` trong câu UPDATE là hàng rào thứ hai. Ngày sau con dấu thì con dấu đổi giá
+ * trị và cũng chặn được như trước.
+ *
  * PHẢI nằm trong `DUONG_GHI` của `tests/khoa-bao-tri-duong-ghi.test.ts` — phép quét AST chỉ đọc THÂN
  * HÀM export nên `vaoCuaGhi()` gọi trực tiếp ở đây, không uỷ quyền.
  *
@@ -67,6 +74,39 @@ const tatToanSchema = z.object({
 });
 
 type ThamSoTatToan = z.infer<typeof tatToanSchema> & { nguoiDung: NguoiDung };
+
+/**
+ * Dòng lãi kỳ `refLaiKy(loanId, ngay)` còn SỐNG, hoặc đang nằm trong Thùng rác (`BanGhiDaXoa` chưa khôi
+ * phục — ảnh chụp giữ nguyên `refId`), thì từ chối ghi lãi tất toán cùng ngày. Dòng trong thùng rác tính
+ * như đã có: ghi lãi tất toán rồi khôi phục nó là Lãi/Lỗ đếm hai lần những ngày đó (khôi phục bị chặn vì
+ * trùng `refId` thì chủ shop mất đường lấy lại dòng gốc). Gọi sau khi đã khoá dòng `Loan`; đọc dòng SỐNG
+ * TRƯỚC thùng rác — một lượt khôi phục chen giữa hai câu đọc rơi vào cổng `Expense.refId @unique` khi ghi.
+ */
+async function chanLaiCungNgayKyDaGhi(
+  tx: Prisma.TransactionClient,
+  loanId: string,
+  ngay: Date
+): Promise<void> {
+  const refId = refLaiKy(loanId, ngay);
+  const ngayIn = format(ngay, "dd/MM/yyyy");
+  const dongSong = await tx.expense.findUnique({ where: { refId }, select: { id: true } });
+  if (dongSong !== null) {
+    throw new LoiHopDong(
+      `Kỳ lãi ngày ${ngayIn} đã thu tới đúng ngày này — tất toán cùng ngày thì lãi phải bằng 0 (hoặc chọn ngày sau)`,
+      "lai"
+    );
+  }
+  const dongTrongRac = await tx.banGhiDaXoa.findFirst({
+    where: { bang: "Expense", khoiPhucLuc: null, anh: { path: ["chinh", "refId"], equals: refId } },
+    select: { id: true },
+  });
+  if (dongTrongRac !== null) {
+    throw new LoiHopDong(
+      `Dòng lãi kỳ ngày ${ngayIn} đang trong Thùng rác — khôi phục nó, hoặc tất toán cùng ngày với lãi 0 (hoặc chọn ngày sau)`,
+      "lai"
+    );
+  }
+}
 
 async function chayTatToan({
   nguoiDung,
@@ -113,6 +153,14 @@ async function chayTatToan({
       );
     }
 
+    // Tất toán ĐÚNG ngày kỳ lãi đã duyệt (đoạn cuối 0 ngày) mà vẫn có lãi: chỉ hợp lệ khi kỳ đó KHÔNG có
+    // dòng lãi — duyệt kiểu "ngân hàng không thu" (ngân hàng thu dồn lúc tất toán). Kỳ đã có dòng lãi
+    // `refLaiKy(loanId, ngay)` (khoản "lãi nhập gốc" thì kèm `LAI_NHAP_GOC` cùng ngày, đã nằm trong dư nợ)
+    // thì lãi tới hết ngày đó đã ghi ⇒ ghi thêm là tính lãi lần hai, và trùng ĐÚNG `refId` đó.
+    if (conDauThat !== null && conDauThat === ngay.getTime() && lai > 0) {
+      await chanLaiCungNgayKyDaGhi(tx, loanId, ngay);
+    }
+
     if (ngay < startOfDay(loan.startDate)) {
       throw new LoiHopDong(
         `Ngày tất toán phải từ ngày rút (${format(loan.startDate, "dd/MM/yyyy")}) trở đi`,
@@ -157,24 +205,26 @@ async function chayTatToan({
     const goc = await duNoSauKhiGhi(tx, loanId);
 
     // CỔNG 1 — fencing: mọi điều kiện nằm NGAY TRONG câu UPDATE, không phải check-then-act. Hai tab
-    // bấm cùng lúc thì chỉ một câu đổi được dòng.
+    // bấm cùng lúc thì chỉ một câu đổi được dòng (`closedAt: null` — lượt sau thấy khoản đã đóng).
+    // Con dấu `<=` ngày tất toán: cho tất toán ĐÚNG ngày kỳ lãi đã duyệt (lãi đoạn cuối đã ép 0 ở trên),
+    // còn ngày TRƯỚC con dấu vẫn chặn — những ngày đó kỳ đã thu lãi, và con dấu không được lùi.
     const dong = await tx.loan.updateMany({
       where: {
         id: loanId,
         kind: "OVERDRAFT",
         closedAt: null,
-        OR: [{ lastDueHandled: null }, { lastDueHandled: { lt: ngay } }],
+        OR: [{ lastDueHandled: null }, { lastDueHandled: { lte: ngay } }],
       },
       data: { lastDueHandled: ngay, closedAt: new Date() },
     });
     if (dong.count === 0) {
       // Dòng `Loan` đang bị KHOÁ từ đầu transaction và `closedAt`/con dấu vừa đọc xong ở trên, nên
-      // 0 dòng chỉ còn một nghĩa: ngày tất toán KHÔNG sau con dấu. Nói thẳng ngày phải chọn — câu
+      // 0 dòng chỉ còn một nghĩa: ngày tất toán TRƯỚC con dấu. Nói thẳng ngày phải chọn — câu
       // gộp "đã tất toán hoặc…" để chủ shop tự đoán là cụt đường.
       throw new LoiHopDong(
         loan.lastDueHandled === null
           ? "Không tất toán được — tải lại trang"
-          : `Kỳ lãi ngày ${format(loan.lastDueHandled, "dd/MM/yyyy")} đã thu — chọn ngày tất toán sau ngày đó`,
+          : `Kỳ lãi ngày ${format(loan.lastDueHandled, "dd/MM/yyyy")} đã duyệt — chọn ngày tất toán từ ngày đó trở đi`,
         "ngayTatToan"
       );
     }

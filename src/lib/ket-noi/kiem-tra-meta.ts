@@ -58,7 +58,13 @@ export async function kiemTraMeta(): Promise<KetQuaKiemTra> {
   if (dbg.error || !dbg.data) {
     // Message của Meta mô tả nguyên nhân, không nhại lại input — an toàn để hiện.
     return gopKetQua([
-      { nhan: "Facebook", ok: false, chiTiet: `Facebook từ chối: ${dbg.error?.message ?? "không rõ"} — kiểm tra App ID/App Secret.` },
+      {
+        nhan: "Facebook",
+        ok: false,
+        chiTiet:
+          `Facebook từ chối: ${dbg.error?.message ?? "không rõ"} — lấy lại token TƯƠI từ đúng Meta App (so App ID ở trên) ` +
+          "rồi dùng khối “Thay token”. GIỮ NGUYÊN App Secret — không đổi/Reset App Secret.",
+      },
     ]);
   }
 

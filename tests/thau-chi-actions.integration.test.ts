@@ -2,6 +2,7 @@ import { startOfDay } from "date-fns";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCashMovement } from "@/lib/actions/cash-movements";
+import { deleteExpense } from "@/lib/actions/expenses";
 import { ghiKyTraNo, suaKhoanVay, taoKhoanVay } from "@/lib/actions/khoan-vay";
 import { tatToanThauChi } from "@/lib/actions/tat-toan-thau-chi";
 import { prisma } from "@/lib/prisma";
@@ -479,10 +480,10 @@ describe("tatToanThauChi", () => {
   });
 
   /**
-   * Con dấu KHÔNG lùi khi mở lại: tất toán lại phải chọn ngày SAU con dấu, nếu không phần lãi của
-   * những ngày đã thu bị tính lần thứ hai.
+   * Con dấu KHÔNG lùi khi mở lại: tất toán lại ĐÚNG ngày cũ chỉ được với lãi 0 — lãi tới ngày đó đã
+   * ghi ở lượt tất toán trước (cùng `refId`), ghi thêm là tính lãi những ngày đã thu lần thứ hai.
    */
-  it("Mở lại → tất toán lại ngày sau ok; tất toán lại ĐÚNG ngày cũ bị fencing chặn", async () => {
+  it("Mở lại → tất toán lại ĐÚNG ngày cũ: lãi > 0 bị chặn, lãi 0 chỉ đóng khoản; ngày sau vẫn ok", async () => {
     const id = await dungCaTatToan();
     expect((await tatToan2510(id)).ok).toBe(true);
 
@@ -490,33 +491,214 @@ describe("tatToanThauChi", () => {
     expect(moLai.ok).toBe(true);
     expect((await prisma.loan.findUniqueOrThrow({ where: { id } })).closedAt).toBeNull();
 
-    const trung = await tatToanThauChi({
+    const coLai = await tatToanThauChi({
+      loanId: id,
+      ngayTatToan: "2026-10-25",
+      lai: 10_000,
+      conDauDaThay: "2026-10-25",
+    });
+    expect(coLai.ok).toBe(false);
+    if (!coLai.ok) {
+      expect(coLai.error).toBe(
+        "Kỳ lãi ngày 25/10/2026 đã thu tới đúng ngày này — tất toán cùng ngày thì lãi phải bằng 0 (hoặc chọn ngày sau)"
+      );
+      expect(coLai.field).toBe("lai");
+    }
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id } })).closedAt).toBeNull();
+
+    // Dư nợ đã về 0 ở lượt trước ⇒ lượt này chỉ đóng khoản, không sinh thêm dòng nào.
+    const cungNgay = await tatToanThauChi({
       loanId: id,
       ngayTatToan: "2026-10-25",
       lai: 0,
       conDauDaThay: "2026-10-25",
     });
-    expect(trung.ok).toBe(false);
-    if (!trung.ok) {
-      expect(trung.error).toBe("Kỳ lãi ngày 25/10/2026 đã thu — chọn ngày tất toán sau ngày đó");
-      expect(trung.field).toBe("ngayTatToan");
-    }
+    expect(cungNgay.ok).toBe(true);
+    if (cungNgay.ok) expect(cungNgay.data).toEqual({ lai: 0, goc: 0 });
 
-    // Dư nợ đã về 0 ở lượt trước ⇒ lượt này chỉ đóng khoản, không sinh thêm dòng nào.
-    const lai = await tatToanThauChi({
+    const loan = await prisma.loan.findUniqueOrThrow({ where: { id } });
+    expect(loan.closedAt).not.toBeNull();
+    expect(loan.lastDueHandled).toEqual(ngayVn("2026-10-25"));
+    expect(await prisma.expense.count()).toBe(2);
+    expect(await prisma.cashMovement.count({ where: { kind: "LOAN_REPAY" } })).toBe(2);
+
+    // Mở lại lần nữa: ngày SAU con dấu vẫn đi như cũ.
+    expect((await suaKhoanVay(id, { ...THAU_CHI, moLai: true })).ok).toBe(true);
+    const sau = await tatToanThauChi({
       loanId: id,
       ngayTatToan: "2026-10-26",
       lai: 0,
       conDauDaThay: "2026-10-25",
     });
-    expect(lai.ok).toBe(true);
-    if (lai.ok) expect(lai.data).toEqual({ lai: 0, goc: 0 });
+    expect(sau.ok).toBe(true);
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id } })).lastDueHandled).toEqual(
+      ngayVn("2026-10-26")
+    );
+  });
 
-    const loan = await prisma.loan.findUniqueOrThrow({ where: { id } });
-    expect(loan.closedAt).not.toBeNull();
-    expect(loan.lastDueHandled).toEqual(ngayVn("2026-10-26"));
-    expect(await prisma.expense.count()).toBe(2);
-    expect(await prisma.cashMovement.count({ where: { kind: "LOAN_REPAY" } })).toBe(2);
+  /**
+   * Tất toán ĐÚNG ngày kỳ lãi vừa duyệt: lãi tới ngày đó đã nằm trong dòng lãi kỳ (`refId`
+   * `LOAN:{id}:2026-10-10`) ⇒ lãi đoạn cuối = 0 ngày, KHÔNG thêm `Expense` nào; chỉ trả trọn gốc.
+   */
+  describe("tất toán ĐÚNG ngày kỳ lãi đã duyệt", () => {
+    const tatToan1010 = (loanId: string, lai = 0) =>
+      tatToanThauChi({ loanId, ngayTatToan: "2026-10-10", lai, conDauDaThay: "2026-10-10" });
+
+    it("10/10 → 0 Expense mới, đúng 1 LOAN_REPAY 60tr đề 10/10, đóng khoản, dư nợ 0, lãi P&L không đổi", async () => {
+      const id = await dungCaTatToan(); // con dấu 10/10, kỳ lãi 887.671 đã ghi
+
+      const res = await tatToan1010(id);
+      expect(res.ok).toBe(true);
+      if (res.ok) expect(res.data).toEqual({ lai: 0, goc: 60_000_000 });
+
+      // Chỉ còn đúng dòng lãi kỳ 10/10 — không dòng lãi tất toán nào.
+      const chi = await prisma.expense.findMany({ select: { amount: true, refId: true } });
+      expect(chi).toEqual([{ amount: 887_671, refId: `LOAN:${id}:2026-10-10` }]);
+
+      const traGoc = await prisma.cashMovement.findMany({
+        where: { loanId: id, kind: "LOAN_REPAY" },
+        orderBy: { date: "asc" },
+        select: { amount: true, date: true, description: true },
+      });
+      // Dòng trả bớt 20/09 ghi tay (giờ lưu theo đường ghi tay) + đúng MỘT dòng tất toán.
+      expect(traGoc).toEqual([
+        { amount: 40_000_000, date: expect.any(Date), description: "Trả bớt gốc" },
+        {
+          amount: 60_000_000,
+          date: ngayVn("2026-10-10"),
+          description: "Trả gốc E2E Thấu chi — tất toán 10/10/2026",
+        },
+      ]);
+
+      const loan = await prisma.loan.findUniqueOrThrow({ where: { id } });
+      expect(loan.closedAt).not.toBeNull();
+      expect(loan.lastDueHandled).toEqual(ngayVn("2026-10-10"));
+
+      const row = (await listKhoanVay())[0];
+      expect(row.duNo).toBe(0);
+      expect(row.kyCho).toBeNull();
+      expect(row.laiTamTinh).toBeNull();
+    });
+
+    it("cùng ngày mà gửi lãi > 0 → từ chối ở ô Lãi, KHÔNG ghi gì (không tính lãi hai lần, không đụng refId kỳ)", async () => {
+      const id = await dungCaTatToan();
+
+      const res = await tatToan1010(id, 295_890);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error).toBe(
+          "Kỳ lãi ngày 10/10/2026 đã thu tới đúng ngày này — tất toán cùng ngày thì lãi phải bằng 0 (hoặc chọn ngày sau)"
+        );
+        expect(res.field).toBe("lai");
+      }
+
+      expect(await prisma.expense.count()).toBe(1);
+      expect(await prisma.cashMovement.count({ where: { kind: "LOAN_REPAY" } })).toBe(1);
+      const loan = await prisma.loan.findUniqueOrThrow({ where: { id } });
+      expect(loan.closedAt).toBeNull();
+      expect(loan.lastDueHandled).toEqual(ngayVn("2026-10-10"));
+    });
+
+    it("kỳ 10/10 duyệt bằng 'ngân hàng không thu' (không dòng lãi kỳ) → tất toán cùng ngày GHI được lãi > 0, đúng 1 Expense", async () => {
+      const id = await taoThauChi();
+      await traBot40Trieu(id);
+      expect((await ghiKyTraNo({ loanId: id, dueDate: "2026-10-10", lai: 0, goc: 0, boQua: true })).ok).toBe(true);
+      expect(await prisma.expense.count()).toBe(0);
+
+      // Ngân hàng dồn lãi 05/09 → 10/10 vào lượt tất toán: 887.671 (15 ngày × 100tr + 20 ngày × 60tr).
+      const res = await tatToan1010(id, 887_671);
+      expect(res.ok).toBe(true);
+      if (res.ok) expect(res.data).toEqual({ lai: 887_671, goc: 60_000_000 });
+
+      const chi = await prisma.expense.findMany({ select: { amount: true, refId: true, date: true, description: true } });
+      expect(chi).toEqual([
+        {
+          amount: 887_671,
+          refId: `LOAN:${id}:2026-10-10`,
+          date: ngayVn("2026-10-10"),
+          description: "Lãi vay E2E Thấu chi — tất toán 10/10/2026",
+        },
+      ]);
+      expect((await prisma.loan.findUniqueOrThrow({ where: { id } })).closedAt).not.toBeNull();
+      expect((await listKhoanVay())[0].duNo).toBe(0);
+    });
+
+    it("dòng lãi kỳ 10/10 đang trong THÙNG RÁC → cùng ngày vẫn chặn lãi > 0 (khôi phục sẽ đếm lãi hai lần); lãi 0 thì qua", async () => {
+      const id = await dungCaTatToan();
+      const dongLaiKy = await prisma.expense.findUniqueOrThrow({ where: { refId: `LOAN:${id}:2026-10-10` } });
+      expect((await deleteExpense(dongLaiKy.id, "only")).ok).toBe(true);
+      expect(await prisma.expense.count()).toBe(0);
+
+      const res = await tatToan1010(id, 295_890);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error).toBe(
+          "Dòng lãi kỳ ngày 10/10/2026 đang trong Thùng rác — khôi phục nó, hoặc tất toán cùng ngày với lãi 0 (hoặc chọn ngày sau)"
+        );
+        expect(res.field).toBe("lai");
+      }
+      expect(await prisma.expense.count()).toBe(0);
+      expect((await prisma.loan.findUniqueOrThrow({ where: { id } })).closedAt).toBeNull();
+
+      expect((await tatToan1010(id, 0)).ok).toBe(true);
+      expect(await prisma.expense.count()).toBe(0);
+    });
+
+    it("mở lại → xoá dòng lãi tất toán cũ (vào thùng rác) → tất toán lại ĐÚNG ngày cũ với lãi > 0 vẫn chặn", async () => {
+      const id = await dungCaTatToan();
+      expect((await tatToan2510(id)).ok).toBe(true);
+      expect((await suaKhoanVay(id, { ...THAU_CHI, moLai: true })).ok).toBe(true);
+      const dongTatToan = await prisma.expense.findUniqueOrThrow({ where: { refId: `LOAN:${id}:2026-10-25` } });
+      expect((await deleteExpense(dongTatToan.id, "only")).ok).toBe(true);
+
+      const res = await tatToanThauChi({
+        loanId: id,
+        ngayTatToan: "2026-10-25",
+        lai: 295_890,
+        conDauDaThay: "2026-10-25",
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.field).toBe("lai");
+      expect(await prisma.expense.count()).toBe(1); // chỉ dòng lãi kỳ 10/10
+      expect((await prisma.loan.findUniqueOrThrow({ where: { id } })).closedAt).toBeNull();
+    });
+
+    it("ngày TRƯỚC con dấu (05/10 < kỳ 10/10) → vẫn bị fencing chặn, KHÔNG ghi gì", async () => {
+      const id = await dungCaTatToan();
+
+      const res = await tatToanThauChi({
+        loanId: id,
+        ngayTatToan: "2026-10-05",
+        lai: 0,
+        conDauDaThay: "2026-10-10",
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error).toBe("Kỳ lãi ngày 10/10/2026 đã duyệt — chọn ngày tất toán từ ngày đó trở đi");
+        expect(res.field).toBe("ngayTatToan");
+      }
+
+      expect(await prisma.expense.count()).toBe(1);
+      expect(await prisma.cashMovement.count({ where: { kind: "LOAN_REPAY" } })).toBe(1);
+      const loan = await prisma.loan.findUniqueOrThrow({ where: { id } });
+      expect(loan.closedAt).toBeNull();
+      expect(loan.lastDueHandled).toEqual(ngayVn("2026-10-10"));
+    });
+
+    it("hai tab bấm CÙNG LÚC đúng ngày kỳ → đúng 1 lượt ok, lượt kia thấy khoản đã đóng; 1 LOAN_REPAY mới, dư nợ 0", async () => {
+      const id = await dungCaTatToan();
+
+      const ket = await Promise.all([tatToan1010(id), tatToan1010(id)]);
+
+      expect(ket.filter((r) => r.ok)).toHaveLength(1);
+      // Lượt thua phải thua vì CHÍNH luật một-lượt-thắng (chờ khoá `Loan` rồi đọc `closedAt`), không vì
+      // một lỗi bất kỳ (deadlock, lỗi kết nối…) tình cờ làm phép đếm ở trên xanh.
+      const thua = ket.find((r) => !r.ok);
+      expect(thua).toMatchObject({ ok: false, error: "Khoản vay đã tất toán" });
+      expect(await prisma.expense.count()).toBe(1);
+      expect(await prisma.cashMovement.count({ where: { kind: "LOAN_REPAY" } })).toBe(2);
+      expect((await listKhoanVay())[0].duNo).toBe(0);
+    });
   });
 });
 

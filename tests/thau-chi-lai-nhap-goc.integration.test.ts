@@ -199,6 +199,30 @@ describe("duyệt kỳ lãi — khoản lãi nhập gốc", () => {
     expect(await laiThang("2026-11-01", "2026-11-30")).toBe(1_004_692 + 458_260);
   });
 
+  it("tất toán ĐÚNG ngày kỳ 01/11 đã duyệt: LOAN_REPAY = trọn dư nợ GỒM lãi nhập gốc kỳ đó, 0 Expense mới, P&L không đổi", async () => {
+    const id = await taoThauChi();
+    await ghiKyTraNo({ loanId: id, ...KY_1 });
+    await ghiKyTraNo({ loanId: id, ...KY_2 });
+    const laiThang11Truoc = await laiThang("2026-11-01", "2026-11-30");
+
+    const r = await tatToanThauChi({ loanId: id, ngayTatToan: "2026-11-01", lai: 0, conDauDaThay: vn("2026-11-01") });
+    // 101.680.719 = 100tr + 676.027 (kỳ 01/10) + 1.004.692 (kỳ 01/11, nhập gốc CÙNG ngày tất toán).
+    expect(r).toMatchObject({ ok: true, data: { lai: 0, goc: 101_680_719 } });
+    expect(
+      await prisma.cashMovement.findMany({
+        where: { loanId: id, kind: "LOAN_REPAY" },
+        select: { amount: true, date: true },
+      })
+    ).toEqual([{ amount: 101_680_719, date: vn("2026-11-01") }]);
+    expect(await prisma.expense.count()).toBe(2); // chỉ hai dòng lãi kỳ, không dòng lãi tất toán
+    expect(await laiThang("2026-11-01", "2026-11-30")).toBe(laiThang11Truoc);
+    // Quỹ chỉ giảm đúng phần gốc trả (lãi nhập gốc không rời tài khoản).
+    expect(await quyHomNay()).toBe(100_000_000 - 101_680_719);
+    expect(await duNo(id)).toBe(0);
+    expect((await dongNhapGoc()).map((d) => d.amount)).toEqual([676_027, 1_004_692]);
+    expect((await prisma.loan.findUniqueOrThrow({ where: { id } })).closedAt).not.toBeNull();
+  });
+
   it("trả một phần ('Trả nợ gốc' tay) trừ vào dư nợ gồm cả lãi đã nhập; không vào P&L", async () => {
     const id = await taoThauChi();
     await ghiKyTraNo({ loanId: id, ...KY_1 });

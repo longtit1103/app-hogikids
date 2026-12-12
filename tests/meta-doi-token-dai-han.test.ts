@@ -58,6 +58,9 @@ describe("doiTokenMetaDaiHan", () => {
     expect(loi).toBeInstanceOf(Error);
     const msg = (loi as Error).message;
     expect(msg).toContain("Facebook từ chối");
+    // Hướng dẫn: lấy lại token tươi, GIỮ NGUYÊN App Secret — không dặn kiểm tra/đổi App Secret.
+    expect(msg).toContain("GIỮ NGUYÊN App Secret");
+    expect(msg).not.toContain("Kiểm tra lại App ID/App Secret");
     expect(msg).not.toContain(ARGS.tokenTuoi);
     expect(msg).not.toContain(ARGS.appSecret);
   });

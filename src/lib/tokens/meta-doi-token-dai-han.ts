@@ -51,7 +51,8 @@ export async function doiTokenMetaDaiHan(args: {
   if (doi.error || !doi.access_token) {
     throw new Error(
       `Facebook từ chối đổi token: ${doi.error?.message ?? "không rõ nguyên nhân"} (mã ${doi.error?.code ?? "?"}). ` +
-        "Kiểm tra lại App ID/App Secret và lấy token TƯƠI ở Graph API Explorer."
+        "Hãy lấy lại token TƯƠI ở Graph API Explorer từ đúng Meta App (so App ID với ô App ID ở Cài đặt) rồi đổi lại. " +
+        "GIỮ NGUYÊN App Secret — không đổi/Reset App Secret."
     );
   }
   const tokenMoi = doi.access_token;

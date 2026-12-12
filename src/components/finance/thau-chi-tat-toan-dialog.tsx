@@ -18,9 +18,6 @@ import type { KhoanVayLich } from "@/lib/so-quy/lich-tra-no";
 
 import { ngayVn } from "./khoan-vay-form-fields";
 
-/** VN không có giờ mùa hè ⇒ mốc 00:00 VN + 24h luôn là 00:00 VN ngày kế. */
-const MOT_NGAY_MS = 86_400_000;
-
 /**
  * Hộp "Tất toán" DÀNH RIÊNG cho thấu chi (`kind = OVERDRAFT`, spec thấu chi §5–§6) — khác nút Tất
  * toán của vay kỳ hạn (`khoan-vay-row-actions.tsx`, đòi dư nợ đã về 0 và không ghi đồng nào): ở đây
@@ -67,22 +64,31 @@ export function ThauChiTatToanDialog({
   const [goc, setGoc] = useState(0);
   const [lai, setLai] = useState(0);
   const [de, setDe] = useState<{ tuNgay: Date; soNgay: number } | null>(null);
+  /**
+   * Con dấu `lastDueHandled` của CHÍNH lượt tính `lai` đang hiện — gửi lên server đúng giá trị này, KHÔNG
+   * đọc lại `loan.lastDueHandled` lúc bấm. Prop có thể đổi khi hộp đang mở (trang tự làm mới sau lượt duyệt
+   * kỳ về muộn): gửi lãi tính từ ảnh cũ kèm con dấu ảnh mới thì cổng "ảnh chụp còn tươi" ở server so khớp
+   * và nhận ⇒ Lãi/Lỗ thừa đúng lãi kỳ vừa duyệt. Lãi + con dấu phải là MỘT ảnh chụp.
+   */
+  const [conDauDaTinh, setConDauDaTinh] = useState<Date | null>(loan.lastDueHandled);
   const [dangChay, setDangChay] = useState(false);
 
   /**
-   * Ngày tất toán phải SAU con dấu kỳ lãi đã thu — `tatToanThauChi` fencing đúng luật đó. Nói ra ở
-   * hộp (min + hint + nút mờ) thay vì để chủ shop bấm rồi mới nhận câu lỗi: hộp vẫn hiện đủ gốc/lãi
-   * nên trông như một lượt ghi hợp lệ.
+   * Ngày tất toán phải TỪ con dấu kỳ lãi đã duyệt trở đi — `tatToanThauChi` fencing đúng luật đó. Đúng
+   * NGÀY con dấu thì đề xuất lãi 0 (đoạn cuối 0 ngày) nhưng KHÔNG khoá ô Lãi: hộp không biết kỳ đó có
+   * dòng lãi thật hay được duyệt kiểu "ngân hàng không thu" (khi đó ngân hàng có thể thu dồn lúc tất
+   * toán) — server tra dòng lãi kỳ rồi mới quyết. Nói ra ở hộp (min + hint + nút mờ) thay vì để chủ
+   * shop bấm rồi mới nhận câu lỗi: hộp vẫn hiện đủ gốc/lãi nên trông như một lượt ghi hợp lệ.
    *
    * Mọi phép so ở đây chạy trên KHOÁ NGÀY VN `yyyy-MM-dd` (cùng hệ với chuỗi của `<input type=date>` và
    * với chữ in ra): `startOfDay`/`format` của date-fns theo múi giờ TRÌNH DUYỆT — máy ở múi khác VN
    * cắt con dấu (00:00 VN) sang ngày hôm trước/hôm sau, chặn sai một ngày và in lệch ngày.
    */
   const khoaConDau = loan.lastDueHandled === null ? null : formatNgayVn(loan.lastDueHandled, "yyyy-MM-dd");
-  const ngayToiThieu =
-    khoaConDau === null ? undefined : formatNgayVn(ngayVn(khoaConDau).getTime() + MOT_NGAY_MS, "yyyy-MM-dd");
+  const ngayToiThieu = khoaConDau ?? undefined;
   // Hai chuỗi `yyyy-MM-dd` so từ điển = so ngày.
-  const ngaySomQua = khoaConDau !== null && Boolean(ngay) && ngay <= khoaConDau;
+  const ngaySomQua = khoaConDau !== null && Boolean(ngay) && ngay < khoaConDau;
+  const cungNgayKy = khoaConDau !== null && ngay === khoaConDau;
 
   /** Tính lại Gốc/Lãi ở CLIENT (thuần, không gọi server) mỗi khi đổi ngày tất toán. */
   function tinhLai(ngayMoi: string) {
@@ -91,6 +97,7 @@ export function ThauChiTatToanDialog({
     setGoc(dx.goc);
     setLai(dx.lai);
     setDe({ tuNgay: dx.tuNgay, soNgay: dx.soNgay });
+    setConDauDaTinh(loan.lastDueHandled);
   }
 
   useEffect(() => {
@@ -101,6 +108,18 @@ export function ThauChiTatToanDialog({
     // Chủ ý chỉ nạp lại khi mở hộp thoại / đổi bản ghi — không chạy theo các state còn lại.
   }, [open, loan.id]);
 
+  // Đầu vào của đề xuất đổi khi hộp đang mở (trang làm mới muộn sau lượt duyệt kỳ / trả bớt gốc) ⇒ tính
+  // lại lãi + gốc cho ĐÚNG ngày đang chọn (không kéo ngày về hôm nay). Không tính lại thì ô Lãi kẹt số của
+  // ảnh cũ (đoạn kỳ vừa duyệt, dư nợ trước lần trả bớt) mà server không có ảnh chụp nào để bắt.
+  // Deps là dấu vân tay CHUỖI của mọi đầu vào chứ không phải các mảng: trang làm mới trả mảng MỚI cùng
+  // giá trị ở mỗi lượt — so theo danh tính là đè số chủ shop đã sửa tay theo giấy báo ngân hàng.
+  const vanTayDauVao = JSON.stringify([lichCuaRow(loan), loan.traGoc, loan.lastDueHandled]);
+  useEffect(() => {
+    if (!open) return;
+    tinhLai(ngay);
+    // Chỉ chạy theo dấu vân tay; `ngay` đọc giá trị hiện tại, đổi ngày đã có `onChange` tự tính lại.
+  }, [vanTayDauVao]);
+
   async function xacNhan() {
     setDangChay(true);
     try {
@@ -108,9 +127,10 @@ export function ThauChiTatToanDialog({
         loanId: loan.id,
         ngayTatToan: ngayVn(ngay),
         lai,
-        // Ảnh chụp con dấu lúc tính đề xuất: tab này mở từ trước một lượt duyệt kỳ lãi ở nơi khác
-        // thì `lai` đang tính trùng ngày — server từ chối thay vì ghi đè lên Sổ chi phí.
-        conDauDaThay: loan.lastDueHandled,
+        // Ảnh chụp con dấu CỦA lượt tính `lai` (xem `conDauDaTinh`): tab này mở từ trước một lượt
+        // duyệt kỳ lãi ở nơi khác thì `lai` đang tính trùng ngày — server từ chối thay vì ghi đè lên
+        // Sổ chi phí.
+        conDauDaThay: conDauDaTinh,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -151,7 +171,13 @@ export function ThauChiTatToanDialog({
           </label>
           {ngaySomQua && loan.lastDueHandled !== null && (
             <p className="text-xs text-error">
-              Kỳ lãi ngày {formatNgayVn(loan.lastDueHandled, "dd/MM/yyyy")} đã thu — chọn ngày sau ngày đó.
+              Kỳ lãi ngày {formatNgayVn(loan.lastDueHandled, "dd/MM/yyyy")} đã duyệt — chọn từ ngày đó trở đi.
+            </p>
+          )}
+          {cungNgayKy && loan.lastDueHandled !== null && (
+            <p className="text-xs text-muted-foreground">
+              Kỳ lãi ngày {formatNgayVn(loan.lastDueHandled, "dd/MM/yyyy")} đã duyệt — lãi đoạn cuối mặc định 0;
+              chỉ nhập nếu ngân hàng thu thêm (kỳ đã ghi lãi thì sửa dòng lãi kỳ ở Sổ chi phí).
             </p>
           )}
 
