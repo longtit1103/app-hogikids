@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 
 import { docShopProfileKhongCache } from "@/lib/shop-profile/doc-shop-profile";
 
-import { cssXoayTheoExif, docHuongXoayExif } from "./jpeg-exif-orientation";
+import { boCoXoayExif, cssXoayTheoExif, docHuongXoayExif } from "./jpeg-exif-orientation";
 import { duoiLogo, hasValidMagicBytes, kichThuocAnh, tenFileLogoHopLe } from "./logo-file";
 
 /**
@@ -96,13 +96,17 @@ function khungIcon(noiDung?: ReactElement): ReactElement {
 function iconTuLogo(logo: LogoChuShop, size: number): ReactElement {
   const le = Math.round(size * TI_LE_LE);
   const canh = size - 2 * le;
-  // Logo JPG chụp bằng điện thoại thường mang cờ EXIF Orientation — `next/og` (Satori) vẽ ĐÚNG
-  // điểm ảnh lưu trong file, không tự xoay như trình duyệt. PNG không có cờ này (`docHuongXoayExif`
-  // trả 1 ngay ở dấu hiệu SOI JPEG không khớp) nên gọi thẳng, không cần rẽ nhánh theo `mime`.
+  // Logo JPG chụp bằng điện thoại thường mang cờ EXIF Orientation. Chiều xoay do app bù bằng CSS
+  // (MỘT nguồn duy nhất, đọc từ thẻ Exif đầu tiên của JPEG), còn ảnh nhúng vào renderer thì GỠ cờ
+  // (`boCoXoayExif`): renderer của `next/og` có tự xoay theo cờ hay không tuỳ bản librsvg trong `sharp`
+  // (0.35.5 không, 0.35.6 có) — để nguyên cờ là xoay hai lần trên bản mới. JPEG: Orientation=1 ở mọi
+  // đoạn Exif; PNG: bỏ chunk `eXIf` (CSS không xoay PNG nên renderer cũng không được xoay). Hàm tự nhận
+  // định dạng theo byte đầu nên không cần rẽ nhánh theo `mime`.
   const xoay = cssXoayTheoExif(docHuongXoayExif(logo.bytes));
+  const bytesVe = boCoXoayExif(logo.bytes);
   return khungIcon(
     <img
-      src={`data:${logo.mime};base64,${logo.bytes.toString("base64")}`}
+      src={`data:${logo.mime};base64,${bytesVe.toString("base64")}`}
       width={canh}
       height={canh}
       style={xoay ? { objectFit: "contain", transform: xoay } : { objectFit: "contain" }}
