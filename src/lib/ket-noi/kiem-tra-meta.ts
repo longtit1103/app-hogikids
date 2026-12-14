@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { KEY_META_ACCESS_TOKEN } from "@/lib/tokens/luu-token-meta";
+import { coQuyenDocQuangCao } from "@/lib/tokens/meta-doi-token-dai-han";
 
 import { gopKetQua, KIEM_TRA_TIMEOUT_MS, type DongKiemTra, type KetQuaKiemTra } from "./kiem-tra-types";
 
@@ -25,6 +26,18 @@ function dongHan(nhan: string, epochGiay: number): DongKiemTra {
   };
 }
 
+function dongQuyenDocQuangCao(scopes: unknown): DongKiemTra {
+  return coQuyenDocQuangCao(scopes)
+    ? { nhan: "Quyền đọc quảng cáo", ok: true, chiTiet: "Có quyền đọc quảng cáo (ads_read hoặc ads_management)." }
+    : {
+        nhan: "Quyền đọc quảng cáo",
+        ok: false,
+        chiTiet:
+          "Token trong kho THIẾU quyền đọc quảng cáo (ads_read) — lượt kéo Meta Ads đêm sẽ lỗi. Tạo lại token TƯƠI, " +
+          "tick ads_read rồi dùng khối “Thay token”. GIỮ NGUYÊN App Secret — không đổi/Reset App Secret.",
+      };
+}
+
 export async function kiemTraMeta(): Promise<KetQuaKiemTra> {
   const rows = await prisma.setting.findMany({
     where: { key: { in: ["metaAdsAppId", "metaAdsAppSecret", KEY_META_ACCESS_TOKEN] } },
@@ -43,7 +56,7 @@ export async function kiemTraMeta(): Promise<KetQuaKiemTra> {
     ]);
   }
 
-  let dbg: { data?: { is_valid?: boolean; expires_at?: number; data_access_expires_at?: number; scopes?: string[] }; error?: { message?: string } };
+  let dbg: { data?: { is_valid?: boolean; expires_at?: number; data_access_expires_at?: number; scopes?: unknown }; error?: { message?: string } };
   try {
     dbg = (await (
       await fetch(
@@ -71,10 +84,13 @@ export async function kiemTraMeta(): Promise<KetQuaKiemTra> {
   const d = dbg.data;
   const dong: DongKiemTra[] = [
     d.is_valid
-      ? { nhan: "Token", ok: true, chiTiet: `Còn sống, ${(d.scopes ?? []).length} quyền.` }
+      ? { nhan: "Token", ok: true, chiTiet: `Còn sống, ${Array.isArray(d.scopes) ? d.scopes.length : 0} quyền.` }
       : { nhan: "Token", ok: false, chiTiet: "Token KHÔNG còn hiệu lực — lấy token tươi rồi dùng khối “Thay token”." },
     dongHan("Hạn token", Number(d.expires_at ?? 0)),
     dongHan("Hạn quyền đọc dữ liệu", Number(d.data_access_expires_at ?? 0)),
+    // Cùng hàm với cổng lưu token: token trong kho không đọc được quảng cáo ⇒ lượt kéo đêm sẽ lỗi.
+    // Chỉ xét khi token còn sống (token chết đã có dòng đỏ riêng, scopes khi đó vô nghĩa).
+    ...(d.is_valid ? [dongQuyenDocQuangCao(d.scopes)] : []),
   ];
   return gopKetQua(dong);
 }

@@ -48,4 +48,41 @@ describe("kiemTraMeta", () => {
     expect(toanBo).not.toContain(APP_SECRET);
     expect(toanBo).not.toContain(TOKEN);
   });
+
+  function stubDebug(data: Record<string, unknown>) {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ json: async () => ({ data }) })));
+  }
+  const HAN = Math.floor(Date.now() / 1000) + 40 * 86400;
+
+  it("token còn sống nhưng thiếu cả ads_read lẫn ads_management → thêm dòng đỏ báo thiếu quyền, cả probe đỏ", async () => {
+    seedKho();
+    stubDebug({ is_valid: true, expires_at: HAN, data_access_expires_at: HAN, scopes: ["public_profile"] });
+    const kq = await kiemTraMeta();
+    expect(kq.ok).toBe(false);
+    const dong = kq.dong.find((d) => d.nhan === "Quyền đọc quảng cáo");
+    expect(dong).toMatchObject({ ok: false });
+    expect(dong?.chiTiet).toContain("ads_read");
+    expect(dong?.chiTiet).toContain("GIỮ NGUYÊN App Secret");
+    const toanBo = JSON.stringify(kq);
+    expect(toanBo).not.toContain(APP_SECRET);
+    expect(toanBo).not.toContain(TOKEN);
+  });
+
+  it("scopes vắng → coi như thiếu ads_read (fail-closed)", async () => {
+    seedKho();
+    stubDebug({ is_valid: true, expires_at: HAN, data_access_expires_at: HAN });
+    const kq = await kiemTraMeta();
+    expect(kq.dong.find((d) => d.nhan === "Quyền đọc quảng cáo")).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    ["ads_read", ["public_profile", "ads_read"]],
+    ["chỉ ads_management", ["public_profile", "ads_management"]],
+  ])("token có %s → dòng quyền xanh, cả probe xanh", async (_ten, scopes) => {
+    seedKho();
+    stubDebug({ is_valid: true, expires_at: HAN, data_access_expires_at: HAN, scopes });
+    const kq = await kiemTraMeta();
+    expect(kq.dong.find((d) => d.nhan === "Quyền đọc quảng cáo")).toMatchObject({ ok: true });
+    expect(kq.ok).toBe(true);
+  });
 });

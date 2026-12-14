@@ -40,7 +40,20 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await truncateBusinessTables();
+  // `rebuildFromRaw` quét TOÀN BỘ kho thô, và một record raw hỏng còn sót (vd ảnh chụp chi phí TikTok
+  // payload `{}` do suite khác để lại — bảng này không nằm trong `truncateBusinessTables`) làm `skipped > 0`
+  // ⇒ lượt dựng lại GIỮ cờ backlog ĐÚNG như thiết kế, và ca "rebuild ⇒ hết cảnh báo" đỏ tuỳ thứ tự file.
+  // Nên dọn mọi bảng raw mà lượt dựng lại đọc, không chỉ bảng đơn.
   await prisma.rawPancakeOrder.deleteMany();
+  await prisma.rawPancakeProduct.deleteMany();
+  await prisma.rawTiktokShopStatement.deleteMany();
+  await prisma.rawTiktokShopTransaction.deleteMany();
+  await prisma.rawTiktokShopPayment.deleteMany();
+  await prisma.rawShopeeWalletTxn.deleteMany();
+  await prisma.rawTiktokBusinessInvoice.deleteMany();
+  await prisma.rawTiktokBusinessCost.deleteMany();
+  await prisma.rawTiktokBusinessReport.deleteMany();
+  await prisma.rawMetaAdsReport.deleteMany();
   // Cờ backlog (xem src/lib/bronze/bronze-only.ts BACKLOG_KEY) sống trong bảng Setting,
   // ngoài phạm vi truncateBusinessTables() — không xoá thì cờ sống sót giữa các lần chạy
   // và test backlog bên dưới có thể pass vì lý do sai (cờ cũ còn đó, không phải test vừa bật).

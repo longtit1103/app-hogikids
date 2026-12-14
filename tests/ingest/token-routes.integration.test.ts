@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Secret phải set TRƯỚC khi gọi handler (cổng bearer đọc `process.env` lúc chạy).
 // Từ 21/09/2026 hai route này dùng bearer RIÊNG `TOKEN_VAULT_SECRET`, KHÔNG còn `INGEST_SECRET`
@@ -15,6 +15,7 @@ import { GET as metaGet, POST as metaPost } from "@/app/api/ingest/meta-token/ro
 import { GET as tiktokGet, POST as tiktokPost } from "@/app/api/ingest/tiktok-token/route";
 import { thuGiuKhoaPhucHoi } from "@/lib/backup/khoa-bao-tri";
 import { prisma } from "@/lib/prisma";
+import { THONG_BAO_THIEU_QUYEN_DOC_QUANG_CAO, THONG_BAO_TOKEN_META_HET_HIEU_LUC } from "@/lib/tokens/meta-doi-token-dai-han";
 import { donKhoaPhucHoi } from "../helpers/khoa-bao-tri-reset";
 
 /**
@@ -39,6 +40,10 @@ const META_KEYS = [
   "metaAdsTokenSavedAt",
 ];
 
+// App ID/Secret Meta trong kho — route POST dùng để hỏi lại Facebook quyền của token trước khi lưu.
+const META_APP_KEYS = ["metaAdsAppId", "metaAdsAppSecret"];
+const META_APP_SECRET = "meta-app-secret-bi-mat";
+
 const jsonReq = (url: string, body: unknown, secret: string | null = SECRET) =>
   new Request(url, {
     method: "POST",
@@ -56,7 +61,7 @@ const getReq = (url: string, secret: string | null = SECRET) =>
   });
 
 async function cleanupTokens() {
-  await prisma.setting.deleteMany({ where: { key: { in: [...TIKTOK_KEYS, ...META_KEYS] } } });
+  await prisma.setting.deleteMany({ where: { key: { in: [...TIKTOK_KEYS, ...META_KEYS, ...META_APP_KEYS] } } });
 }
 
 beforeAll(async () => {
@@ -397,7 +402,31 @@ describe("kho token khi đang phục hồi dữ liệu", () => {
   });
 });
 
+/** Giả `debug_token` của Graph (KHÔNG gọi Facebook thật). Mặc định: token sống, có `ads_read`. */
+function stubDebugToken(data: Record<string, unknown> | null = { is_valid: true, scopes: ["ads_read"] }) {
+  const f = vi.fn(async (_url: string | URL) => ({ json: async () => (data ? { data } : { error: { message: "x" } }) }));
+  vi.stubGlobal("fetch", f);
+  return f;
+}
+
+async function seedAppMeta() {
+  for (const [key, value] of [
+    ["metaAdsAppId", "111"],
+    ["metaAdsAppSecret", META_APP_SECRET],
+  ] as const) {
+    await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+  }
+}
+
 describe("route /api/ingest/meta-token", () => {
+  beforeEach(async () => {
+    await seedAppMeta();
+    stubDebugToken();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("POST thiếu bearer → 401", async () => {
     const res = await metaPost(
       jsonReq(
@@ -482,5 +511,89 @@ describe("route /api/ingest/meta-token", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe("route POST /api/ingest/meta-token — cổng quyền đọc quảng cáo phía server", () => {
+  const TOKEN_CU = "meta-token-cu-dang-chay";
+
+  async function tokenTrongKho() {
+    return (await prisma.setting.findUnique({ where: { key: "metaAdsAccessToken" } }))?.value;
+  }
+  const post = (accessToken: string) =>
+    metaPost(jsonReq("http://t/api/ingest/meta-token", { accessToken, expireAt: 0, dataAccessExpireAt: 0 }));
+
+  beforeEach(async () => {
+    await seedAppMeta();
+    stubDebugToken();
+    expect((await post(TOKEN_CU)).status).toBe(200);
+    expect(await tokenTrongKho()).toBe(TOKEN_CU);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function kyVongTuChoi(res: Response, status: number, error: string) {
+    expect(res.status).toBe(status);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const text = await res.text();
+    expect(text).not.toContain("meta-token-moi-bi-mat");
+    expect(text).not.toContain(META_APP_SECRET);
+    expect(JSON.parse(text)).toEqual({ ok: false, error });
+    expect(await tokenTrongKho()).toBe(TOKEN_CU);
+  }
+
+  it("hỏi Facebook về ĐÚNG token được POST, xác thực bằng App ID|Secret trong kho", async () => {
+    const f = stubDebugToken();
+    expect((await post("meta-token-moi-bi-mat")).status).toBe(200);
+    expect(f).toHaveBeenCalledTimes(1);
+    const url = new URL(String(f.mock.calls[0]?.[0]));
+    expect(url.pathname).toMatch(/\/debug_token$/);
+    expect(url.searchParams.get("input_token")).toBe("meta-token-moi-bi-mat");
+    expect(url.searchParams.get("access_token")).toBe(`111|${META_APP_SECRET}`);
+    expect(await tokenTrongKho()).toBe("meta-token-moi-bi-mat");
+  });
+
+  it.each([
+    ["thiếu cả ads_read lẫn ads_management", { is_valid: true, scopes: ["public_profile", "business_management"] }],
+    ["scopes vắng", { is_valid: true }],
+    ["scopes không phải mảng", { is_valid: true, scopes: "ads_read" }],
+  ])("%s ⇒ 422, KHÔNG ghi, token cũ giữ nguyên", async (_ten, data) => {
+    stubDebugToken(data);
+    await kyVongTuChoi(await post("meta-token-moi-bi-mat"), 422, THONG_BAO_THIEU_QUYEN_DOC_QUANG_CAO);
+  });
+
+  it("chỉ có ads_management ⇒ 200, lưu", async () => {
+    stubDebugToken({ is_valid: true, scopes: ["ads_management"] });
+    expect((await post("meta-token-moi-bi-mat")).status).toBe(200);
+    expect(await tokenTrongKho()).toBe("meta-token-moi-bi-mat");
+  });
+
+  it.each([
+    ["is_valid=false", { is_valid: false, scopes: ["ads_read"] }],
+    ["Graph trả error (token không thuộc app)", null],
+  ])("token chết — %s ⇒ 422, KHÔNG ghi", async (_ten, data) => {
+    stubDebugToken(data);
+    await kyVongTuChoi(await post("meta-token-moi-bi-mat"), 422, THONG_BAO_TOKEN_META_HET_HIEU_LUC);
+  });
+
+  it("không gọi được Facebook ⇒ 502 (fail-closed), KHÔNG ghi", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error(`timeout ${META_APP_SECRET}`); }));
+    await kyVongTuChoi(
+      await post("meta-token-moi-bi-mat"),
+      502,
+      "Không hỏi được Facebook để kiểm quyền token — chưa lưu gì, thử lại sau ít phút",
+    );
+  });
+
+  it("kho thiếu App Secret ⇒ 422, KHÔNG gọi Facebook, KHÔNG ghi", async () => {
+    await prisma.setting.deleteMany({ where: { key: "metaAdsAppSecret" } });
+    const f = stubDebugToken();
+    await kyVongTuChoi(
+      await post("meta-token-moi-bi-mat"),
+      422,
+      "Kho chưa có App ID / App Secret của Meta — không kiểm được quyền token, chưa lưu gì",
+    );
+    expect(f).not.toHaveBeenCalled();
   });
 });

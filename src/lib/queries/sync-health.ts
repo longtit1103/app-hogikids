@@ -77,6 +77,34 @@ export async function getRecentDataErrorKinds(): Promise<SyncKind[]> {
   return DATA_SYNC_KINDS.filter((k) => found.has(k));
 }
 
+/** `stats.mode` của dòng do workflow n8n báo lượt hỏng (`POST /api/ingest/loi-luot-n8n`). */
+export const MODE_LOI_LUOT_N8N = "loi-luot-n8n";
+
+export type LoiLuotN8n = { luc: Date; error: string | null };
+
+/**
+ * Câu lỗi lượt n8n MỚI NHẤT của từng kind trong `ERROR_WINDOW_HOURS` — cho khối cảnh báo ở Cài đặt.
+ *
+ * Vì sao không trông vào bảng nhật ký: bảng chỉ giữ 10 dòng mới nhất mọi kind, một đêm đẻ hơn 400 dòng ⇒ dòng lỗi lượt
+ * 01:15 trôi khỏi bảng trước sáng (cùng lý do ở `NON_DATA_SYNC_KINDS`). Không có khối này thì banner đỏ bật mà chủ shop
+ * không đọc được câu lỗi trên app. Lọc JSON DƯƠNG (`path`/`equals`) ⇒ dòng `stats` NULL tự rơi ra.
+ */
+export async function getLoiLuotN8nGanNhat(): Promise<Map<SyncKind, LoiLuotN8n>> {
+  const since = new Date(Date.now() - ERROR_WINDOW_HOURS * 60 * 60 * 1000);
+  const rows = await prisma.syncLog.findMany({
+    where: {
+      status: "ERROR",
+      startedAt: { gte: since },
+      kind: { in: DATA_SYNC_KINDS },
+      stats: { path: ["mode"], equals: MODE_LOI_LUOT_N8N },
+    },
+    orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+    distinct: ["kind"],
+    select: { kind: true, startedAt: true, error: true },
+  });
+  return new Map(rows.map((r) => [r.kind, { luc: r.startedAt, error: r.error }]));
+}
+
 /**
  * Cache ngắn cho banner "trùng mốc phiên bản kho thô tiền". Đo 25/11 trên bản sao cỡ prod (13k dòng / 12,4k khoá ở
  * `RawTiktokShopTransaction`): ~50 ms + ~90 ms chỉ cho MỘT bảng — vượt xa ngân sách 20 ms của một nguồn cảnh báo ở layout

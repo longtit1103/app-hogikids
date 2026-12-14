@@ -24,6 +24,8 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { lyDoKhongLuuTokenMeta } from "@/lib/tokens/meta-doi-token-dai-han";
+
 import { ghiEnv } from "./lib/ghi-env";
 
 const ENV_PATH = path.resolve(process.cwd(), ".env");
@@ -64,10 +66,19 @@ async function main(): Promise<void> {
       `${GRAPH}/debug_token?input_token=${tokenMoi}&access_token=${appId}|${appSecret}`
     )
   ).json()) as {
-    data?: { expires_at?: number; is_valid?: boolean; scopes?: string[]; data_access_expires_at?: number };
+    data?: { expires_at?: number; is_valid?: boolean; scopes?: unknown; data_access_expires_at?: number };
   };
   const d = dbg.data ?? {};
   const hetHan = Number(d.expires_at ?? 0);
+
+  // Cùng cổng với app (route POST kiểm lại phía server — đây chỉ để báo sớm, rõ chữ): token chết hoặc
+  // không đọc được quảng cáo thì KHÔNG ghi `.env`, KHÔNG đẩy vào kho ⇒ token cũ giữ nguyên.
+  const lyDo = lyDoKhongLuuTokenMeta({ conSong: d.is_valid === true, quyen: d.scopes });
+  if (lyDo) {
+    console.error(`✗ ${lyDo}`);
+    process.exitCode = 1;
+    return;
+  }
 
   ghiEnv(ENV_PATH, {
     META_ADS_ACCESS_TOKEN: tokenMoi,
@@ -96,7 +107,11 @@ async function main(): Promise<void> {
         }),
       });
       dayVaoApp = r.ok;
-      if (!r.ok) console.warn(`  ⚠ App từ chối lưu token: HTTP ${r.status}`);
+      if (!r.ok) {
+        // Body lỗi của route là hằng chuỗi (không mang token/secret) — in để biết vì sao bị từ chối.
+        const loi = ((await r.json().catch(() => ({}))) as { error?: unknown }).error;
+        console.warn(`  ⚠ App từ chối lưu token: HTTP ${r.status}${typeof loi === "string" ? ` — ${loi}` : ""}`);
+      }
     } catch (e) {
       console.warn(`  ⚠ Không đẩy được token vào app: ${(e as Error).message}`);
     }
@@ -109,7 +124,7 @@ async function main(): Promise<void> {
   console.log("✓ Đã ghi token vào .env (không in ra đây)");
   console.log(`  vào kho app    : ${dayVaoApp ? "CÓ — workflow n8n đọc được ngay, không phải nạp lại" : "KHÔNG (phải nạp lại workflow vào n8n bằng tay)"}`);
   console.log(`  còn sống       : ${d.is_valid ? "có" : "KHÔNG"}`);
-  console.log(`  quyền          : ${(d.scopes ?? []).join(", ")}`);
+  console.log(`  quyền          : ${Array.isArray(d.scopes) ? d.scopes.join(", ") : ""}`);
   console.log(`  token hết hạn  : ${hh(hetHan)}  (còn ${conLai === Infinity ? "∞" : conLai} ngày)`);
   console.log(`  data access hạn: ${hh(Number(d.data_access_expires_at ?? 0))}`);
   if (conLai !== Infinity && conLai < 55) {

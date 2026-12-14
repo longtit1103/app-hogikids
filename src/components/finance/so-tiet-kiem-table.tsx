@@ -109,7 +109,10 @@ function LaiSuatText({ so }: { so: SoTietKiemRow }) {
   return (
     <>
       {so.annualRateBp ? `${(so.annualRateBp / 100).toLocaleString("vi-VN")}%/năm` : "—"}
-      {chenh && <p className="mt-0.5 text-xs font-normal text-muted-foreground">{chenh}</p>}
+      {/* `span` block, không phải `p`: ở thẻ mobile component này nằm TRONG một `<p>`, mà `<p>` lồng
+          `<p>` là HTML sai — trình duyệt tự đóng thẻ ngoài và React báo lệch hydration. `block` giữ
+          nguyên việc xuống dòng như trước. */}
+      {chenh && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{chenh}</span>}
     </>
   );
 }

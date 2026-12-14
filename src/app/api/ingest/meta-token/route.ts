@@ -10,6 +10,7 @@ import {
   KEY_META_SAVED_AT,
   luuTokenMetaVaoKho,
 } from "@/lib/tokens/luu-token-meta";
+import { hoiThongTinTokenMeta, lyDoKhongLuuTokenMeta } from "@/lib/tokens/meta-doi-token-dai-han";
 
 /**
  * Kho TOKEN Meta Ads (Setting) — nguồn sự thật duy nhất cho `meta-ads-nightly`.
@@ -72,6 +73,12 @@ async function xuLyPost(req: Request): Promise<Response> {
     );
   }
 
+  // Cổng quyền PHÍA SERVER (chung với action "Đổi & lưu token Meta"): không tin caller tự kiểm — hỏi
+  // lại Facebook bằng App ID/Secret trong kho. Token chết / không đọc được quảng cáo / không kiểm được
+  // ⇒ KHÔNG ghi, token cũ (đang chạy) giữ nguyên. Body lỗi là hằng chuỗi — không mang token/secret.
+  const loiCong = await chanTokenMetaKhongDuocLuu(parsed.data.accessToken);
+  if (loiCong) return noStore(loiCong);
+
   // Transaction 4 key nằm trong `luuTokenMetaVaoKho` — dùng chung với action "Đổi & lưu token
   // Meta" của trang Cài đặt, hai đường nhập một cách ghi.
   let savedAt: number;
@@ -83,6 +90,31 @@ async function xuLyPost(req: Request): Promise<Response> {
   }
 
   return noStore(Response.json({ ok: true, savedAt }));
+}
+
+/** `null` = cho lưu; ngược lại là response từ chối (FAIL-CLOSED ở mọi nhánh không kiểm được). */
+async function chanTokenMetaKhongDuocLuu(token: string): Promise<Response | null> {
+  const cauHinh = await prisma.setting.findMany({ where: { key: { in: ["metaAdsAppId", "metaAdsAppSecret"] } } });
+  const theoKey = new Map(cauHinh.map((r) => [r.key, r.value]));
+  const appId = theoKey.get("metaAdsAppId") ?? "";
+  const appSecret = theoKey.get("metaAdsAppSecret") ?? "";
+  if (!appId || !appSecret) {
+    return Response.json(
+      { ok: false, error: "Kho chưa có App ID / App Secret của Meta — không kiểm được quyền token, chưa lưu gì" },
+      { status: 422 },
+    );
+  }
+  let thongTin;
+  try {
+    thongTin = await hoiThongTinTokenMeta({ token, appId, appSecret });
+  } catch {
+    return Response.json(
+      { ok: false, error: "Không hỏi được Facebook để kiểm quyền token — chưa lưu gì, thử lại sau ít phút" },
+      { status: 502 },
+    );
+  }
+  const lyDo = lyDoKhongLuuTokenMeta(thongTin);
+  return lyDo ? Response.json({ ok: false, error: lyDo }, { status: 422 }) : null;
 }
 
 export async function GET(req: Request): Promise<Response> {

@@ -19,7 +19,10 @@ vi.mock("@/lib/prisma", () => {
   client.$transaction.mockImplementation(async (fn: (tx: typeof client) => unknown) => fn(client));
   return { prisma: client };
 });
-vi.mock("@/lib/tokens/meta-doi-token-dai-han", () => ({ doiTokenMetaDaiHan: vi.fn() }));
+vi.mock("@/lib/tokens/meta-doi-token-dai-han", async (goc) => ({
+  ...(await goc<typeof import("@/lib/tokens/meta-doi-token-dai-han")>()),
+  doiTokenMetaDaiHan: vi.fn(),
+}));
 vi.mock("@/lib/tokens/luu-token-meta", () => ({ luuTokenMetaVaoKho: vi.fn() }));
 vi.mock("@/lib/n8n/provision/provision-n8n", async (goc) => ({
   ...(await goc<typeof import("@/lib/n8n/provision/provision-n8n")>()),
@@ -34,7 +37,11 @@ import { provisionN8n } from "@/lib/n8n/provision/provision-n8n";
 import { prisma } from "@/lib/prisma";
 import { DANH_MUC_QUYEN } from "@/lib/quyen/danh-muc-quyen";
 import { docNguoiDungPhien } from "@/lib/quyen/nguoi-dung-phien";
-import { doiTokenMetaDaiHan } from "@/lib/tokens/meta-doi-token-dai-han";
+import {
+  doiTokenMetaDaiHan,
+  THONG_BAO_THIEU_QUYEN_DOC_QUANG_CAO,
+  THONG_BAO_TOKEN_META_HET_HIEU_LUC,
+} from "@/lib/tokens/meta-doi-token-dai-han";
 import { luuTokenMetaVaoKho } from "@/lib/tokens/luu-token-meta";
 import { nguoiDungGia } from "./helpers/nguoi-dung-gia";
 
@@ -109,6 +116,7 @@ describe("chủ shop ghi ⇒ dòng nhật ký OK trong transaction, không mang 
       conSong: true,
       hetHanEpoch: null,
       dataAccessHetHanEpoch: null,
+      quyen: ["public_profile", "ads_read"],
     } as never);
     // Giả hàm lưu: chạy callback ghi-thêm như transaction thật (truyền client giả làm `tx`).
     vi.mocked(luuTokenMetaVaoKho).mockImplementation(async (_t, ghiThem) => {
@@ -123,6 +131,65 @@ describe("chủ shop ghi ⇒ dòng nhật ký OK trong transaction, không mang 
     expect(vi.mocked(luuTokenMetaVaoKho).mock.calls[0]?.[1]).toEqual(expect.any(Function));
     expect(dongNhatKy()).toEqual([expect.objectContaining({ hanhDong: "KHOA_KET_NOI_THAY_META", ketQua: "OK" })]);
     expect(JSON.stringify(dongNhatKy())).not.toContain("bi-mat");
+  });
+
+  describe("doiVaLuuTokenMeta: cổng quyền đọc quảng cáo phía server", () => {
+    function seedCauHinhVaDoi(quyen: unknown, conSong = true) {
+      vi.mocked(prisma.setting.findMany).mockResolvedValue([
+        { key: "metaAdsAppId", value: "app" },
+        { key: "metaAdsAppSecret", value: "app-secret-bi-mat" },
+      ] as never);
+      vi.mocked(doiTokenMetaDaiHan).mockResolvedValue({
+        tokenMoi: "token-moi-bi-mat",
+        conSong,
+        hetHanEpoch: 0,
+        dataAccessHetHanEpoch: 0,
+        quyen,
+      } as never);
+      vi.mocked(luuTokenMetaVaoKho).mockReset().mockResolvedValue(1);
+    }
+
+    it.each([
+      ["thiếu cả ads_read lẫn ads_management", ["public_profile", "business_management"]],
+      ["mảng rỗng", []],
+      ["vắng (undefined)", undefined],
+      ["không phải mảng", "ads_read"],
+    ])("scopes %s ⇒ KHÔNG ghi kho, KHÔNG nhật ký OK, lỗi đúng chữ, không lộ khoá", async (_ten, quyen) => {
+      seedCauHinhVaDoi(quyen);
+
+      const r = await doiVaLuuTokenMeta("token-tuoi-bi-mat");
+
+      expect(r).toEqual({ ok: false, error: THONG_BAO_THIEU_QUYEN_DOC_QUANG_CAO });
+      expect(luuTokenMetaVaoKho).not.toHaveBeenCalled();
+      expect(prisma.setting.upsert).not.toHaveBeenCalled();
+      expect(dongNhatKy()).toEqual([]);
+      const loi = (r as { error: string }).error;
+      expect(loi).toContain("ads_read");
+      expect(loi).not.toContain("bi-mat");
+    });
+
+    it("token đổi ra đã chết (dù có quyền) ⇒ KHÔNG ghi kho, lỗi hết hiệu lực", async () => {
+      seedCauHinhVaDoi(["ads_read"], false);
+
+      const r = await doiVaLuuTokenMeta("token-tuoi-bi-mat");
+
+      expect(r).toEqual({ ok: false, error: THONG_BAO_TOKEN_META_HET_HIEU_LUC });
+      expect(luuTokenMetaVaoKho).not.toHaveBeenCalled();
+      expect(dongNhatKy()).toEqual([]);
+    });
+
+    it.each([
+      ["ads_read", ["public_profile", "ads_read"]],
+      ["chỉ ads_management", ["public_profile", "ads_management"]],
+    ])("có %s ⇒ ghi kho như cũ", async (_ten, quyen) => {
+      seedCauHinhVaDoi(quyen);
+
+      const r = await doiVaLuuTokenMeta("token-tuoi-bi-mat");
+
+      expect(r.ok).toBe(true);
+      expect(luuTokenMetaVaoKho).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(luuTokenMetaVaoKho).mock.calls[0]?.[0]).toMatchObject({ accessToken: "token-moi-bi-mat" });
+    });
   });
 
   it("luuKetNoiN8n ⇒ N8N_LUU_KET_NOI kèm số ô", async () => {

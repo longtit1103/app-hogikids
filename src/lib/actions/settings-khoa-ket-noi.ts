@@ -18,7 +18,7 @@ import { HANH_DONG } from "@/lib/nhat-ky/hanh-dong";
 import { prisma } from "@/lib/prisma";
 import { congChuShopAction } from "@/lib/quyen/cong-action";
 import { luuTokenMetaVaoKho } from "@/lib/tokens/luu-token-meta";
-import { doiTokenMetaDaiHan } from "@/lib/tokens/meta-doi-token-dai-han";
+import { doiTokenMetaDaiHan, lyDoKhongLuuTokenMeta } from "@/lib/tokens/meta-doi-token-dai-han";
 
 // ---- Cài đặt › Kết nối & Đồng bộ › Khóa kết nối nguồn dữ liệu ----------------
 //
@@ -161,9 +161,11 @@ export async function doiVaLuuTokenMeta(tokenTuoi: string): Promise<ActionResult
       // Message của `doiTokenMetaDaiHan` cam kết không chứa token/secret — hiện được nguyên văn.
       return { ok: false, error: err instanceof Error ? err.message : "Đổi token thất bại" };
     }
-    if (!doi.conSong) {
-      return { ok: false, error: "Facebook báo token đổi ra KHÔNG còn hiệu lực — lấy lại token tươi rồi thử lại" };
-    }
+    // Cổng chung với route `POST /api/ingest/meta-token`: token chết hoặc không đọc được quảng cáo
+    // (thiếu cả `ads_read` lẫn `ads_management`) mà vẫn lưu thì lượt kéo Meta Ads đêm lỗi còn token
+    // cũ (đang chạy được) bị đè mất. Chặn TRƯỚC khi ghi kho ⇒ không ghi, không nhật ký OK.
+    const lyDo = lyDoKhongLuuTokenMeta(doi);
+    if (lyDo) return { ok: false, error: lyDo };
 
     try {
       // Nhật ký OK ghi TRONG transaction lưu 4 key token: một trong hai ném ⇒ rollback cả hai, không

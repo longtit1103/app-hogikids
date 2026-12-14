@@ -85,6 +85,8 @@ describe("TheTinDungSection", () => {
     expect(html).toContain('data-testid="the-canh-bao-hoa-don-tiktok"');
     expect(html).toContain("Chưa có hoá đơn TikTok trừ thẻ từ 17/11");
     expect(html).toContain("dư nợ ước tính đang THIẾU");
+    // Nguyên nhân hay gặp nhất là lượt n8n TikTok Business hỏng (nay có dòng lỗi ở Cài đặt) — câu phải trỏ tới đó.
+    expect(html).toContain("lỗi lượt TikTok Business ở Cài đặt");
     expect(render(the({}))).not.toContain("the-canh-bao-hoa-don-tiktok");
     expect(render(the({}), { canhBaoHoaDonTiktok: null })).not.toContain("the-canh-bao-hoa-don-tiktok");
   });

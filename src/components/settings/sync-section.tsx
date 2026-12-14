@@ -3,7 +3,8 @@ import type { SyncLog } from "@/generated/prisma/client";
 import { Badge } from "@/components/ui/badge";
 import { hasBronzeBacklog } from "@/lib/bronze/bronze-only";
 import { giaiUrlSyncNow } from "@/lib/n8n/giai-url-sync-now";
-import { ERROR_WINDOW_HOURS, getRecentDataErrorKinds } from "@/lib/queries/sync-health";
+import { formatNgayVn } from "@/lib/dinh-dang-ngay-gio-vn";
+import { ERROR_WINDOW_HOURS, getLoiLuotN8nGanNhat, getRecentDataErrorKinds } from "@/lib/queries/sync-health";
 import { KIND_LABEL, SyncLogTable } from "./sync-log-table";
 
 /** Che secret: KHÔNG BAO GIỜ trả full giá trị — chỉ 4 ký tự cuối. */
@@ -29,9 +30,10 @@ function maskIngestSecret(secret: string | undefined): string {
  * tín hiệu bền là thẻ "Sao lưu" + nhánh riêng của banner toàn app (xem `NON_DATA_SYNC_KINDS`).
  */
 export async function SyncSection({ syncLogs }: { syncLogs: SyncLog[] }) {
-  const [errorKinds, bronzeBacklog] = await Promise.all([
+  const [errorKinds, bronzeBacklog, loiLuotN8n] = await Promise.all([
     getRecentDataErrorKinds(),
     hasBronzeBacklog(),
+    getLoiLuotN8nGanNhat(),
   ]);
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
@@ -75,12 +77,23 @@ export async function SyncSection({ syncLogs }: { syncLogs: SyncLog[] }) {
 
       {errorKinds.length > 0 && (
         <div className="flex flex-col gap-1 rounded-lg bg-error/10 p-3 text-sm text-error">
-          {errorKinds.map((kind) => (
-            <p key={kind}>
-              Đồng bộ {KIND_LABEL[kind]} có lỗi trong {ERROR_WINDOW_HOURS} giờ gần đây — thường do token hết hạn.
-              Kiểm tra credentials trong n8n và xem log bên dưới.
-            </p>
-          ))}
+          {errorKinds.map((kind) => {
+            const loiLuot = loiLuotN8n.get(kind);
+            return (
+              <div key={kind} className="flex flex-col gap-1">
+                <p>
+                  Đồng bộ {KIND_LABEL[kind]} có lỗi trong {ERROR_WINDOW_HOURS} giờ gần đây — thường do token hết hạn.
+                  Kiểm tra credentials trong n8n và xem log bên dưới.
+                </p>
+                {/* Dòng lỗi lượt n8n trôi khỏi bảng 10 dòng trước sáng ⇒ nêu câu mới nhất ngay đây. */}
+                {loiLuot && (
+                  <p className="whitespace-pre-wrap break-words text-xs" data-testid={`loi-luot-n8n-${kind}`}>
+                    Lượt n8n hỏng gần nhất ({formatNgayVn(loiLuot.luc, "dd/MM HH:mm")}): {loiLuot.error ?? "—"}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 

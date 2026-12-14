@@ -96,8 +96,8 @@ export function TheTinDungSection({
       </div>
       {canhBaoHoaDonTiktok !== null && (
         <p className="mt-2 text-sm font-medium text-warning" data-testid="the-canh-bao-hoa-don-tiktok">
-          Chưa có hoá đơn TikTok trừ thẻ từ {nhanNgay(canhBaoHoaDonTiktok.tuNgay)} — dư nợ ước tính đang THIẾU (kiểm quyền
-          finance BC / chạy dựng lại Silver hoá đơn)
+          Chưa có hoá đơn TikTok trừ thẻ từ {nhanNgay(canhBaoHoaDonTiktok.tuNgay)} — dư nợ ước tính đang THIẾU (xem lỗi lượt TikTok
+          Business ở Cài đặt / kiểm quyền finance BC / chạy dựng lại Silver hoá đơn)
         </p>
       )}
       <CanhBaoTheDongConNo the={locTheDongConNo(the)} />

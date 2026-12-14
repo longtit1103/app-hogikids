@@ -208,6 +208,7 @@ export const BEARER_ROUTE_INGEST: Readonly<Record<string, HamBearer>> = {
   "src/app/api/ingest/ads/route.ts#POST": "requireIngestSecret",
   "src/app/api/ingest/backup-log/route.ts#POST": "requireIngestSecret",
   "src/app/api/ingest/dem-gia-von/route.ts#POST": "requireIngestSecret",
+  "src/app/api/ingest/loi-luot-n8n/route.ts#POST": "requireIngestSecret",
   "src/app/api/ingest/luot-hoa-don-tiktok/route.ts#POST": "requireIngestSecret",
   "src/app/api/ingest/raw/route.ts#POST": "requireIngestSecret",
   "src/app/api/ingest/reconcile-orders/route.ts#POST": "requireIngestSecret",
