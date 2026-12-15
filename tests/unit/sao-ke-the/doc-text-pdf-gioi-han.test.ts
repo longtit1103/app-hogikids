@@ -16,10 +16,11 @@ type Item = { str: string; hasEOL?: boolean };
 
 /**
  * Trang giả: chữ đẩy theo LÔ như pdfjs (`streamTextContent`); `getTextContent` = đọc trọn luồng rồi mới trả (y pdfjs).
- * `dem.keo` = số lô pdfjs đã phải dựng, `dem.huy` = luồng bị huỷ. `treo` = luồng không bao giờ ra lô nào.
+ * `dem.keo` = số lô pdfjs đã phải dựng, `dem.huy` = luồng bị huỷ, `dem.lyDoHuy` = lý do truyền vào `cancel` (pdfjs thật
+ * từ chối huỷ KHÔNG kèm lý do `Error` — luồng không dừng). `treo` = luồng không bao giờ ra lô nào.
  */
 function trangGia(lo: Item[][], treo = false) {
-  const dem = { keo: 0, huy: false };
+  const dem: { keo: number; huy: boolean; lyDoHuy?: unknown } = { keo: 0, huy: false };
   const streamTextContent = () =>
     new ReadableStream<{ items: Item[] }>(
       {
@@ -28,8 +29,9 @@ function trangGia(lo: Item[][], treo = false) {
           if (dem.keo >= lo.length) ctrl.close();
           else ctrl.enqueue({ items: lo[dem.keo++] });
         },
-        cancel: () => {
+        cancel: (lyDo) => {
           dem.huy = true;
+          dem.lyDoHuy = lyDo;
         },
       },
       { highWaterMark: 0 },
@@ -104,6 +106,7 @@ describe("docTextPdf — giới hạn", () => {
     await expect(docTextPdf(PDF)).rejects.toThrow(/quá nhiều chữ/);
     expect(tl.cacTrang[0].dem.keo).toBe(3);
     expect(tl.cacTrang[0].dem.huy).toBe(true);
+    expect(tl.cacTrang[0].dem.lyDoHuy).toBeInstanceOf(Error);
     expect(tl.loadingTask.destroy).toHaveBeenCalled();
   });
 

@@ -1,7 +1,7 @@
 /**
  * Trích lớp chữ từ file PDF sao kê (chạy trong server action Node — không DOM, không worker file).
  *
- * Thư viện: `unpdf` (MIT, 0 dependency) — bản build PDF.js 6.5 (unpdf 2.2.x) "serverless" đóng gói sẵn worker
+ * Thư viện: `unpdf` (MIT, 0 dependency) — bản build PDF.js 6.5 (unpdf 3.x) "serverless" đóng gói sẵn worker
  * vào một file, chạy thẳng trên event loop của Node; không cần `window`, không cần file worker riêng,
  * không native. Vì sao không chọn:
  *  - `pdf-parse` v2: dependency CỨNG `@napi-rs/canvas` (native binary) — trái yêu cầu pure JS;
@@ -99,7 +99,9 @@ async function docChuTrangCoTran(trang: TrangPdf, conLai: number, daHuy: () => b
       phan.push(chu);
     }
   } catch (e) {
-    await doc.cancel().catch(() => {});
+    // pdfjs TỪ CHỐI huỷ luồng không kèm lý do `Error` ("cancel must have a valid reason") ⇒ luồng không dừng,
+    // PDF vượt trần treo tới hết giờ rồi báo nhầm "quá lâu" (đo trên pdfjs thật: 20 giây thay vì vài chục ms).
+    await doc.cancel(e instanceof Error ? e : new Error(String(e))).catch(() => {});
     throw e;
   }
 }
@@ -164,7 +166,7 @@ export async function docTextPdf(buf: Uint8Array, opts: { hetGioMs?: number } = 
         }
         return chu;
       } finally {
-        // PDF.js 6.x (unpdf 2.2.x) bỏ `PDFDocumentProxy.destroy()`; giải phóng qua loading task.
+        // PDF.js 6.x (unpdf 2.2.x trở đi) bỏ `PDFDocumentProxy.destroy()`; giải phóng qua loading task.
         await pdf.loadingTask.destroy().catch(() => {});
       }
     })(),
