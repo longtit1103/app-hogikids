@@ -94,27 +94,41 @@ export type SoQuyThang = {
   thu: number;
   chi: number;
   cuoiKy: number;
+  /**
+   * Thu / chi trong kỳ nhưng CHỈ tới hôm nay — bỏ khoản ghi ngày sau hôm nay (ghi tay trước, kỳ trả nợ duyệt
+   * trước). Tháng đang chạy: `dauKy + thuToiHomNay − chiToiHomNay = quyHomNay` (chủ shop chốt 15/12: các ô
+   * cộng lại phải ra đúng số "Hôm nay"). Kỳ đã qua: bằng đúng `thu` / `chi`.
+   */
+  thuToiHomNay: number;
+  chiToiHomNay: number;
   /** Số dư quỹ tới HÔM NAY (không phụ thuộc kỳ đang xem). */
   quyHomNay: number;
   /** Kỳ đang xem nằm TRỌN trước ngày mở sổ ⇒ chưa có sổ, đừng hiện 4 số 0 như thật. */
   truocMoSo: boolean;
 };
 
-/** Ghép 3 tổng (trước from · trong tháng · tới hôm nay) thành 4 số sổ quỹ. `truocThang` đã là tổng [D0, from). */
+/**
+ * Ghép các tổng (trước from · trong tháng · tới hôm nay) thành số sổ quỹ. `truocThang` đã là tổng [D0, from).
+ * `trongThangToiHomNay` = tổng [from, hôm nay] — bỏ trống khi kỳ đã kết thúc (khi đó bằng `trongThang`).
+ */
 export function ghepSoQuyThang(
   d0: Date | null,
   truocThang: TongNguon,
   trongThang: TongNguon,
   toiHomNay: TongNguon,
-  truocMoSo: boolean
+  truocMoSo: boolean,
+  trongThangToiHomNay: TongNguon = trongThang
 ): SoQuyThang {
   const dauKy = tinhQuyTuTong(truocThang);
   const { thu, chi } = thuChiTuTong(trongThang);
+  const toiNay = thuChiTuTong(trongThangToiHomNay);
   return {
     d0,
     dauKy,
     thu,
     chi,
+    thuToiHomNay: toiNay.thu,
+    chiToiHomNay: toiNay.chi,
     cuoiKy: dauKy + thu - chi,
     quyHomNay: tinhQuyTuTong(toiHomNay),
     truocMoSo,

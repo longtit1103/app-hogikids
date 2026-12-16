@@ -61,9 +61,9 @@ export function TrendTab({ trend }: { trend: MonthlyTrend }) {
     const monthDate = parse(monthStr, "yyyy-MM", new Date());
     const monthRange = normalizeCustomRange({ from: startOfMonth(monthDate), to: endOfMonth(monthDate) });
     // Bấm dòng tháng là DRILL: chỉ mang tu/den trên URL — bộ chọn ngày toàn cục tự nhận khoảng này
-    // từ URL để HIỂN THỊ (P&L month-picker đọc từ đó) và KHÔNG lưu sang phiên sau (hợp đồng 29/09).
+    // từ URL để HIỂN THỊ (tab Lãi/Lỗ đọc kỳ từ đó) và KHÔNG lưu sang phiên sau (hợp đồng 29/09).
     const { tu, den } = serializeDateRange(monthRange);
-    // P&L đã dời sang hub Tài chính → click dòng tháng mở /tai-chinh?tab=loi-lo.
+    // P&L đã dời sang hub Tài chính → click dòng tháng mở /tai-chinh?tab=loi-lo (tu/den trọn tháng — cơ chế kỳ #254).
     const params = new URLSearchParams(searchParams);
     params.set("tab", "loi-lo");
     params.set("tu", tu);

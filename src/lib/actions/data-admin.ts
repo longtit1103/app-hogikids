@@ -142,8 +142,8 @@ export async function deleteAllData(shopNameConfirm: string): Promise<ActionResu
         // TRỪ kind BACKUP — xem khối "GIỮ LẠI" ở đầu file: đó là nguồn trạng thái sao lưu, không phải
         // log giao dịch. Xoá cả bảng thì màn Cài đặt kêu "Chưa sao lưu lần nào" ngay sau lượt xoá.
         await tx.syncLog.deleteMany({ where: { kind: { not: "BACKUP" } } });
-        // 4 bảng Silver "Tiền đã về" (/tai-chinh?tab=dong-tien) — cũng là sổ sách giao dịch,
-        // bỏ sót thì màn Dòng tiền vẫn còn số trong khi đơn đã sạch.
+        // 4 bảng Silver "Tiền đã về" (/tai-chinh?tab=tien#tien-san) — cũng là sổ sách giao dịch,
+        // bỏ sót thì khối Tiền sàn vẫn còn số trong khi đơn đã sạch.
         await tx.tiktokSettlement.deleteMany();
         await tx.tiktokAdsSettlement.deleteMany();
         await tx.tiktokPayment.deleteMany();

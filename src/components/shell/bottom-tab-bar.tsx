@@ -76,7 +76,7 @@ export function BottomTabBar({
                 onClick={(e) => {
                   // Mở tab mới (giữ phím/chuột giữa) thì trang này không đổi — đừng tô nhầm.
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  // Chạm lại ĐÚNG trang đang đứng (vd đang ở Sổ quỹ `/tai-chinh?tab=so-quy`, chạm "Tài
+                  // Chạm lại ĐÚNG trang đang đứng (vd đang ở Tiền & quỹ `/tai-chinh?tab=tien`, chạm "Tài
                   // chính"): pathname không đổi ⇒ trạng thái chờ không bao giờ hết hiệu lực ⇒ vạch kẹt.
                   if (pathname === item.href) return;
                   setDangToi({ href: item.href, tu: pathname });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 
+import { moFormGhiKhoanTien } from "./doc-so-tai-chinh";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
@@ -83,10 +84,7 @@ test.describe("Hộp xác nhận bỏ thay đổi", () => {
     });
 
     await login(page);
-    await page.goto("/tai-chinh?tab=dong-tien");
-    await page.locator("#ghi-tay").getByRole("button", { name: "+ Nhập quỹ" }).click();
-    const form = page.getByRole("dialog");
-    await expect(form.getByText("Nhập quỹ / rút quỹ", { exact: true })).toBeVisible();
+    const form = await moFormGhiKhoanTien(page);
     await form.getByPlaceholder("0").fill("4242");
 
     await page.keyboard.press("Escape");

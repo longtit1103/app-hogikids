@@ -1,12 +1,13 @@
-import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
+import { expect, test, type Locator, type Page } from "./fixture-cho-trang-stream-xong";
 import { addMonths, format, subMonths } from "date-fns";
 
+import { chonLoaiKhoanTien, moFormGhiKhoanTien } from "./doc-so-tai-chinh";
 import { testPrisma } from "./ingest-raw";
 import { luuQuaCongD0 } from "./luu-qua-cong-d0";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * E2E "Sổ quỹ + Khoản vay" — tab Dòng tiền. Đi TRỌN vòng qua UI: tạo khoản vay khai lùi 3 tháng →
+ * E2E "Sổ quỹ + Khoản vay" — tab Vay & nợ (khối Khoản vay). Đi TRỌN vòng qua UI: tạo khoản vay khai lùi 3 tháng →
  * app tự xếp 3 kỳ đã tới hạn vào hàng chờ duyệt → sửa số lãi → duyệt → lãi vào Sổ chi phí (danh mục
  * Lãi vay), gốc vào dòng tiền, dư nợ giảm đúng 1.200.000 / 12 kỳ = 100.000. Rồi banner shell nhắc
  * việc ở Dashboard, và nút "Ngân hàng không thu kỳ này" đóng dấu kỳ + để vết vào ghi chú.
@@ -27,17 +28,16 @@ const TEN_KHOAN = "E2E VPBank";
 const TEN_THAU_CHI = "E2E Thấu chi";
 const TEN_GOC_CUOI_KY = "E2E Gốc cuối kỳ";
 
+/** Thẻ của một khoản vay trong khối Khoản vay (tab Vay & nợ) — khoản đã tất toán nằm trong mục gập "Đã tất toán". */
+function theKhoan(khoiVay: Locator, ten: string): Locator {
+  return khoiVay.locator('[data-testid^="the-khoan-vay-"]').filter({ hasText: ten });
+}
+
 /** Mùng 10 kế tiếp — bản sao literal của `mongMuoiKeTiep` ở UI, cố ý KHÔNG import (kiểm số bằng
  *  chính hàm đang kiểm là phép kiểm rỗng). */
 function mongMuoiKeTiep(ngay: Date): string {
   const thang = ngay.getDate() < 10 ? ngay : addMonths(ngay, 1);
   return format(new Date(thang.getFullYear(), thang.getMonth(), 10), "yyyy-MM-dd");
-}
-
-/** Chọn 1 mục trong base-ui Select trong dialog (trigger hiện `placeholder`) — cùng helper với chi-phi.spec. */
-async function pickSelectOption(page: Page, placeholder: string, optionName: string): Promise<void> {
-  await page.getByText(placeholder, { exact: true }).click();
-  await page.getByRole("option", { name: optionName, exact: true }).click();
 }
 
 async function login(page: Page): Promise<void> {
@@ -50,7 +50,7 @@ async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL("/", { timeout: 15000 });
 }
 
-test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
+test.describe("Sổ quỹ + Khoản vay — tab Vay & nợ", () => {
   test.beforeAll(async () => {
     const prisma = testPrisma();
     await prisma.expense.deleteMany({ where: { description: { contains: "E2E" } } });
@@ -76,7 +76,7 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     const ngayGiaiNgan = format(subMonths(homNay, 3), "yyyy-MM-dd");
     const ngayKyDau = format(subMonths(homNay, 2), "yyyy-MM-dd");
 
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoiVay = page.locator("#khoan-vay");
     await expect(khoiVay).toBeVisible();
 
@@ -97,10 +97,11 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     await luuQuaCongD0(form);
 
     await expect(page.getByText(`Đã thêm khoản vay ${TEN_KHOAN}`)).toBeVisible();
-    const dongKhoan = khoiVay.locator("tbody tr").filter({ hasText: TEN_KHOAN });
+    const dongKhoan = theKhoan(khoiVay, TEN_KHOAN);
     await expect(dongKhoan).toContainText("1.200.000");
     await expect(dongKhoan).toContainText("10,5%/năm");
-    await expect(dongKhoan).toContainText("Đang vay");
+    // Đang vay = thẻ nằm ở danh sách đang mở, không mang dấu "Đã tất toán".
+    await expect(dongKhoan).not.toContainText("Đã tất toán");
 
     // --- Thẻ kỳ trả nợ chờ duyệt --------------------------------------------------------
     await expect(khoiVay.getByText(/kỳ \d{2}\/\d{2} → \d{2}\/\d{2}/)).toBeVisible();
@@ -121,14 +122,16 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     await expect(khoiVay.getByLabel("Lãi", { exact: true })).not.toHaveValue("12.345");
 
     // --- Dư nợ giảm đúng 100.000 ---------------------------------------------------------
-    await expect(khoiVay.locator("tbody tr").filter({ hasText: TEN_KHOAN })).toContainText("1.100.000");
-    // Thẻ Quỹ đã mở sổ (dòng LOAN_IN là dòng ghi tay đầu tiên nếu DB e2e còn trống).
-    await expect(page.getByText(/tính từ \d{2}\/\d{2}\/\d{4} — ngày nhập quỹ đầu tiên/)).toBeVisible();
+    await expect(theKhoan(khoiVay, TEN_KHOAN)).toContainText("1.100.000");
+    // Khối Quỹ đã mở sổ (dòng LOAN_IN là dòng ghi tay đầu tiên nếu DB e2e còn trống).
+    await page.goto("/tai-chinh?tab=tien");
+    await expect(page.getByTestId("khoi-quy")).toBeVisible();
+    await expect(page.getByTestId("khoi-quy")).not.toContainText("Chưa mở sổ quỹ");
 
     // --- Lãi nằm ở Sổ chi phí, danh mục Lãi vay ------------------------------------------
     const tu = format(subMonths(homNay, 3), "yyyy-MM-dd");
     const den = format(homNay, "yyyy-MM-dd");
-    await page.goto(`/tai-chinh?tab=so-chi-phi&danh_muc=interest&tu=${tu}&den=${den}`);
+    await page.goto(`/tai-chinh?tab=chi-phi&danh_muc=interest&tu=${tu}&den=${den}`);
     const dongLai = page.locator("tbody tr").filter({ hasText: `Lãi vay ${TEN_KHOAN}` });
     await expect(dongLai).toHaveCount(1);
     await expect(dongLai).toContainText("12.345");
@@ -140,7 +143,7 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
    * từ đầu — không có ca chạy test này trên dữ liệu nửa vời.
    */
   test("kỳ đã duyệt sinh ĐÚNG 1 dòng trả gốc; ô chọn khoản vay hiện dư nợ hiện hành", async ({ page }) => {
-    // Banner shell là đường DUY NHẤT chủ shop biết có việc phải duyệt khi không mở tab Dòng tiền —
+    // Banner shell là đường DUY NHẤT chủ shop biết có việc phải duyệt khi không mở tab Vay & nợ —
     // `beforeEach` vừa đăng nhập nên đang đứng ở Dashboard.
     await expect(
       page.getByRole("link", { name: /khoản vay có kỳ trả nợ tới hạn chưa ghi/ })
@@ -161,7 +164,7 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     // Menu ⋯: khoản đã ghi kỳ thì KHÔNG xoá được — nhưng mục "Xoá" vẫn HIỆN và bấm vào phải nói
     // thẳng lý do. Bản cũ ẩn hẳn mục đó: chủ shop khai nhầm không thấy đường nào, cũng không biết vì
     // sao. Luật chặn không đổi — hộp này không có nút ghi, chỉ có "Đã hiểu".
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoiVay = page.locator("#khoan-vay");
     await khoiVay.getByRole("button", { name: `Thao tác ${TEN_KHOAN}` }).click();
     await expect(page.getByRole("menuitem", { name: "Tất toán", exact: true })).toBeVisible();
@@ -171,11 +174,9 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     await expect(hopXoa.getByText("đã có dòng trả gốc", { exact: false })).toBeVisible();
     await hopXoa.getByRole("button", { name: "Đã hiểu", exact: true }).click();
 
-    // Ô chọn khoản vay trong modal ghi tay đọc CÙNG con số dư nợ với bảng khoản vay.
-    await page.locator("#ghi-tay").getByRole("button", { name: "+ Nhập quỹ" }).click();
-    const modal = page.getByRole("dialog");
-    await expect(modal.getByText("Nhập quỹ / rút quỹ", { exact: true })).toBeVisible();
-    await pickSelectOption(page, "Chọn loại khoản", "Trả nợ gốc");
+    // Ô chọn khoản vay trong form ghi khoản tiền đọc CÙNG con số dư nợ với thẻ khoản vay.
+    const modal = await moFormGhiKhoanTien(page);
+    await chonLoaiKhoanTien(modal, "Tiền ra", "Trả nợ gốc");
     await modal.getByText("Chọn khoản vay", { exact: true }).click();
     await expect(
       page.getByRole("option", { name: `${TEN_KHOAN} — dư nợ 1.100.000 ₫`, exact: true })
@@ -192,15 +193,19 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     // Màn thấp để khối Khoản vay chắc chắn nằm DƯỚI mép màn khi đứng ở đầu tab.
     await page.setViewportSize({ width: 1280, height: 480 });
 
-    // Chống xanh rỗng: mở tab KHÔNG kèm neo thì khối phải nằm ngoài màn — nếu không, phép kiểm
-    // `toBeInViewport` bên dưới đúng sẵn dù không có cú cuộn nào.
-    await page.goto("/tai-chinh?tab=dong-tien");
+    // Chống xanh rỗng: mở tab KHÔNG kèm neo thì ĐẦU khối phải nằm thấp hẳn dưới mép trên (khối Khoản vay đứng sau
+    // dải tóm tắt của tab — chỉ ló mép ở màn thấp) — nếu không, phép kiểm cuộn bên dưới đúng sẵn dù không cuộn.
+    // Đo vị trí ĐẦU khối thay `toBeInViewport`: khối cao hơn màn nên "nằm trong màn" theo tỉ lệ không ổn định.
+    const dauKhoi = async () => (await page.locator("#khoan-vay").boundingBox())?.y ?? Number.NaN;
+    await page.goto("/tai-chinh?tab=vay-no");
     await expect(page.locator("#khoan-vay")).toBeAttached();
-    await expect(page.locator("#khoan-vay")).not.toBeInViewport();
+    expect(await dauKhoi()).toBeGreaterThan(300);
 
     await page.goto("/");
     await page.getByRole("link", { name: /khoản vay có kỳ trả nợ tới hạn chưa ghi/ }).click();
-    await expect(page).toHaveURL(/\/tai-chinh\?tab=dong-tien#khoan-vay$/);
+    await expect(page).toHaveURL(/\/tai-chinh\?tab=vay-no#khoan-vay$/);
+    // Cuộn tới khối: đầu khối nằm sát dưới thanh dính (scroll-margin 112px), không còn ở dưới màn.
+    await expect.poll(dauKhoi).toBeLessThan(200);
     await expect(page.locator("#khoan-vay")).toBeInViewport();
   });
 
@@ -215,7 +220,7 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     // cộng tháng ra 28/02 nhưng trừ tháng từ hôm nay ra 31/01) — CI sẽ đỏ giả vài ngày mỗi năm.
     const homNay = new Date();
     const ngayKyDau = subMonths(homNay, 2);
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoiVay = page.locator("#khoan-vay");
     await expect(khoiVay).toContainText(`kỳ ${format(ngayKyDau, "dd/MM")} →`);
 
@@ -253,7 +258,7 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     const mocKyDauLai = subMonths(homNay, 1);
     const ngayKyDauLai = format(mocKyDauLai, "yyyy-MM-dd");
 
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoiVay = page.locator("#khoan-vay");
     await expect(khoiVay).toBeVisible();
 
@@ -276,8 +281,8 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     await luuQuaCongD0(form);
 
     await expect(page.getByText(`Đã thêm khoản vay ${TEN_THAU_CHI}`)).toBeVisible();
-    const dongThauChi = khoiVay.locator("tbody tr").filter({ hasText: TEN_THAU_CHI });
-    await expect(dongThauChi).toContainText("thấu chi");
+    const dongThauChi = theKhoan(khoiVay, TEN_THAU_CHI);
+    await expect(dongThauChi).toContainText(/thấu chi/i);
     await expect(dongThauChi).toContainText("1.000.000");
 
     // --- Thẻ kỳ LÃI chờ duyệt (lọc riêng khoản này, khoản "E2E VPBank" vẫn còn thẻ trên trang) ---
@@ -313,10 +318,14 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     await hopTatToan.getByRole("button", { name: "Đã chuyển tiền — tất toán" }).click();
 
     await expect(page.getByText(new RegExp(`Đã tất toán ${TEN_THAU_CHI}: lãi .* \\+ gốc 1\\.000\\.000`))).toBeVisible();
+    // Khoản đã tất toán chuyển vào mục gập "Đã tất toán (N)" — mở ra mới thấy thẻ.
+    await khoiVay.locator("summary", { hasText: /^Đã tất toán \(\d+\)$/ }).click();
     await expect(dongThauChi).toContainText("Đã tất toán");
-    // Neo ĐÚNG ô "Dư nợ gốc" (cột 6) và so BẰNG: `toContainText("0 ₫")` là phép kiểm mù — mọi số
-    // tròn nghìn đều chứa chuỗi đó, dư nợ 1.000.000 còn treo vẫn xanh.
-    await expect(dongThauChi.locator("td").nth(5)).toHaveText("0 ₫");
+    // Neo ĐÚNG số "Dư nợ gốc" (số lớn ngay dưới nhãn) và so BẰNG: `toContainText("0 ₫")` là phép kiểm mù —
+    // mọi số tròn nghìn đều chứa chuỗi đó, dư nợ 1.000.000 còn treo vẫn xanh.
+    await expect(
+      dongThauChi.locator("p", { hasText: /^Dư nợ gốc/ }).locator("xpath=following-sibling::p[1]"),
+    ).toHaveText("0 ₫");
   });
 
   /**
@@ -337,7 +346,7 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     const ngayGiaiNgan = format(new Date(homNay.getFullYear(), homNay.getMonth() - 4, 1), "yyyy-MM-dd");
     const ngayKyDau = format(new Date(homNay.getFullYear(), homNay.getMonth() - 3, 1), "yyyy-MM-dd");
 
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoiVay = page.locator("#khoan-vay");
     await khoiVay.getByRole("button", { name: "+ Thêm khoản vay" }).click();
     const form = page.getByRole("dialog");
@@ -369,7 +378,7 @@ test.describe("Sổ quỹ + Khoản vay — tab Dòng tiền", () => {
     await luuQuaCongD0(form);
 
     await expect(page.getByText(`Đã thêm khoản vay ${TEN_GOC_CUOI_KY}`)).toBeVisible();
-    const dongKhoan = khoiVay.locator("tbody tr").filter({ hasText: TEN_GOC_CUOI_KY });
+    const dongKhoan = theKhoan(khoiVay, TEN_GOC_CUOI_KY);
     await expect(dongKhoan).toContainText("200.000.000");
     await expect(dongKhoan).toContainText("36 kỳ");
   });

@@ -65,9 +65,13 @@ export function BatDaBatTomTat({
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        Thẻ, phiếu nợ và dòng điều chỉnh xem ở{" "}
-        <Link href="/tai-chinh?tab=dong-tien" className="underline">
-          Tài chính › Dòng tiền
+        Thẻ, phiếu nợ xem ở{" "}
+        <Link href="/tai-chinh?tab=vay-no" className="underline">
+          Tài chính › Vay &amp; nợ
+        </Link>
+        ; dòng điều chỉnh xem ở{" "}
+        <Link href="/tai-chinh?tab=tien#so-quy" className="underline">
+          Tài chính › Tiền &amp; quỹ
         </Link>
         .
       </p>
@@ -162,8 +166,8 @@ function CanhBaoTroiQuy({ nhanM, troi }: { nhanM: string; troi: TroiQuyHienThi }
       )}
       <p className="text-xs text-muted-foreground">
         Đối chiếu xong, nếu quỹ từ ngày {nhanM} lệch tiền thật thì sửa dòng điều chỉnh ngày bật ở{" "}
-        <Link href="/tai-chinh?tab=dong-tien" className="underline">
-          Tài chính › Dòng tiền
+        <Link href="/tai-chinh?tab=tien#so-quy" className="underline">
+          Tài chính › Tiền &amp; quỹ
         </Link>{" "}
         (chỉ chủ shop) — lệch đúng phần chênh này thì {cao ? "giảm" : "tăng"} tổng tác động {tien}.
       </p>

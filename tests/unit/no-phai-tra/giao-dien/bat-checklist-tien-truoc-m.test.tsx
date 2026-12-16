@@ -49,19 +49,19 @@ describe("BatChecklist — tiền trước ngày bật", () => {
 
     const kyVay = screen.getByTestId("bat-ly-do-CON_KY_VAY_TRUOC_M");
     expect(kyVay.textContent).toContain("còn kỳ 01/10/2026");
-    expect(within(kyVay).getByRole("link").getAttribute("href")).toBe("/tai-chinh?tab=dong-tien#khoan-vay");
+    expect(within(kyVay).getByRole("link").getAttribute("href")).toBe("/tai-chinh?tab=vay-no#khoan-vay");
     expect(muc("kỳ khoản vay / lãi thấu chi")?.textContent).toContain("✗");
 
     const dinhKy = screen.getByTestId("bat-ly-do-CON_DINH_KY_CHUA_GHI_TRUOC_M");
     const link = within(dinhKy).getByRole("link");
-    expect(link.getAttribute("href")).toBe("/tai-chinh?tab=so-chi-phi&tu=2026-09-01&den=2026-10-31");
+    expect(link.getAttribute("href")).toBe("/tai-chinh?tab=chi-phi&tu=2026-09-01&den=2026-10-31");
     expect(link.textContent).toContain("09/2026, 10/2026");
 
     expect(muc("sổ tiết kiệm đáo hạn trước ngày bật")?.textContent).toContain("✓");
 
     const tienGui = screen.getByTestId("bat-ly-do-CON_TIEN_GUI_CHUA_TAT_TOAN_TRUOC_M");
     expect(tienGui.textContent).toContain("Vay chính sách");
-    expect(within(tienGui).getByRole("link").getAttribute("href")).toBe("/tai-chinh?tab=dong-tien#khoan-vay");
+    expect(within(tienGui).getByRole("link").getAttribute("href")).toBe("/tai-chinh?tab=vay-no#khoan-vay");
     expect(muc("chưa tất toán tiền gửi bắt buộc")?.textContent).toContain("✗");
   });
 
@@ -78,7 +78,7 @@ describe("BatChecklist — tiền trước ngày bật", () => {
     );
     const lyDo = screen.getByTestId("bat-ly-do-CON_LAI_NHAP_GOC_CHUA_CAP_TRUOC_M");
     expect(lyDo.textContent).toContain("kỳ 01/10/2026 lãi 643.836");
-    expect(within(lyDo).getByRole("link").getAttribute("href")).toBe("/tai-chinh?tab=dong-tien#khoan-vay");
+    expect(within(lyDo).getByRole("link").getAttribute("href")).toBe("/tai-chinh?tab=vay-no#khoan-vay");
     expect(muc("Thấu chi lãi nhập gốc")?.textContent).toContain("✗");
     expect(muc("kỳ khoản vay / lãi thấu chi")?.textContent).toContain("✓");
   });

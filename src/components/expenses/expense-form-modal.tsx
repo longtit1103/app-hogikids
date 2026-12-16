@@ -5,10 +5,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { LOP_CHAN_FORM, LOP_HOP_THOAI_FORM, LOP_NUT_FORM } from "@/components/tai-chinh/ghi-nhanh/lop-hop-thoai-form";
+import { DoanChon, LuoiChip } from "@/components/tai-chinh/ghi-nhanh/nhom-chon-chip-doan";
+import { TieuDeHopThoaiForm } from "@/components/tai-chinh/ghi-nhanh/tieu-de-hop-thoai-form";
 import { XacNhanHopThoai } from "@/components/ui/xac-nhan-hop-thoai";
 import { createExpense, stopRecurring, updateExpense } from "@/lib/actions/expenses";
 import type { ExpenseRow } from "@/lib/expenses/expense-queries";
@@ -22,11 +25,11 @@ const NONE = "__none__"; // sentinel: Select không nhận value="" cho "Không 
 const DANH_MUC_LAI_VAY = "interest";
 const QUERY_DATE_FORMAT = "yyyy-MM-dd" as const;
 
-const ADS_SOURCE_OPTIONS: { value: string; label: string }[] = [
-  { value: "META", label: "Meta" },
-  { value: "TIKTOK_ADS", label: "TikTok Ads" },
-  { value: "SHOPEE_ADS", label: "Shopee Ads" },
-];
+const ADS_SOURCE_OPTIONS = [
+  { value: "META", nhan: "Meta" },
+  { value: "TIKTOK_ADS", nhan: "TikTok Ads" },
+  { value: "SHOPEE_ADS", nhan: "Shopee Ads" },
+] as const;
 
 // Danh mục "ads" tự đề xuất kênh theo nguồn con — chỉ áp khi user chưa tự tay đổi Kênh.
 const ADS_CHANNEL_SUGGESTION: Record<string, string> = {
@@ -333,12 +336,20 @@ export function ExpenseFormModal({
   const showRecurringToggle = !isEdit && categoryId !== "ads";
   const showStopRecurring = isEdit && Boolean(expense?.recurringId);
 
+  // Chip danh mục. Dòng đang sửa mang danh mục không còn trong danh sách (đã ẩn) vẫn có chip của nó — không thì
+  // mở form Sửa mà không chip nào sáng.
+  const luaChonDanhMuc = [
+    ...categories.map((c) => ({ value: c.id, nhan: c.name })),
+    ...(expense && !categories.some((c) => c.id === expense.categoryId)
+      ? [{ value: expense.categoryId, nhan: expense.categoryName || expense.categoryId }]
+      : []),
+  ];
+  const luaChonKenh = [{ value: NONE, nhan: "Không gắn kênh" }, ...channels.map((c) => ({ value: c.id, nhan: c.name }))];
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Sửa chi phí" : "Thêm chi phí"}</DialogTitle>
-        </DialogHeader>
+      <DialogContent showCloseButton={false} className={LOP_HOP_THOAI_FORM}>
+        <TieuDeHopThoaiForm>{isEdit ? "Sửa chi phí" : "Thêm chi phí"}</TieuDeHopThoaiForm>
 
         <div className="flex flex-col gap-4">
           <Field label="Ngày" error={fieldErrors.date}>
@@ -360,43 +371,30 @@ export function ExpenseFormModal({
           </Field>
 
           <Field label="Danh mục" error={fieldErrors.categoryId}>
-            <Select
+            <LuoiChip
+              nhanNhom="Danh mục"
+              lua={luaChonDanhMuc}
               value={categoryId}
-              onValueChange={handleCategoryChange}
-              disabled={preset?.lockCategory || khoaTheoKyVay}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Chọn danh mục" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={handleCategoryChange}
+              tatCa={preset?.lockCategory || khoaTheoKyVay}
+              thuocTinhGiaTri="danh-muc"
+            />
           </Field>
 
           {categoryId === "ads" && (
             <Field label="Nguồn ads" error={fieldErrors.adsSource}>
-              <Select value={adsSource} onValueChange={handleAdsSourceChange}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Chọn nguồn" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ADS_SOURCE_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <DoanChon
+                nhanNhom="Nguồn ads"
+                lua={ADS_SOURCE_OPTIONS.map((o) => ({ value: o.value, nhan: o.nhan }))}
+                value={adsSource}
+                onChange={handleAdsSourceChange}
+                thuocTinhGiaTri="nguon-ads"
+              />
             </Field>
           )}
 
           {categoryId === "ads" && mocM !== null && (
-            <p className="text-xs text-warning" data-testid="expense-canh-bao-tra-sao-ke">
+            <p className="rounded-lg bg-warning/10 px-2.5 py-2 text-xs text-warning" data-testid="expense-canh-bao-tra-sao-ke">
               Trả sao kê thẻ ghi ở Sổ quỹ → Trả thẻ; KHÔNG ghi ở đây — chi phí quảng cáo đã được ghi theo từng
               ngày chạy, ghi thêm là tính hai lần.
             </p>
@@ -405,15 +403,15 @@ export function ExpenseFormModal({
           {categoryId === "ads" && mocM === null && (
             // Ads trả bằng thẻ tín dụng đã vào sổ theo từng ngày chạy (tự về mỗi đêm / import) — ghi thêm
             // khoản THANH TOÁN SAO KÊ thẻ ở đây là chi phí quảng cáo bị tính HAI LẦN (lãi hụt, quỹ tụt đôi).
-            <p className="text-xs text-warning" data-testid="expense-canh-bao-the-tin-dung">
+            <p className="rounded-lg bg-warning/10 px-2.5 py-2 text-xs text-warning" data-testid="expense-canh-bao-the-tin-dung">
               KHÔNG ghi khoản thanh toán sao kê thẻ tín dụng ở đây — chi phí quảng cáo đã được ghi theo từng
               ngày chạy; ghi thêm là tính hai lần.
             </p>
           )}
 
           {categoryId === "shipping" && (
-            <p className="text-xs text-muted-foreground">
-              Nhập tổng phí ship shop chịu theo kỳ — app không theo dõi ship per đơn
+            <p className="rounded-lg bg-muted/60 px-2.5 py-2 text-xs text-muted-foreground" data-testid="expense-ghi-chu-van-chuyen">
+              Nhập tổng phí ship shop chịu theo kỳ — app không theo dõi ship từng đơn
             </p>
           )}
 
@@ -424,9 +422,9 @@ export function ExpenseFormModal({
                 value={formatAmountInput(amount)}
                 onChange={(e) => setAmount(parseAmountInput(e.target.value))}
                 placeholder="0"
-                className="pr-8 text-right"
+                className="h-12 pr-9 text-right text-xl font-semibold tabular-nums"
               />
-              <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-sm text-muted-foreground">
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-base text-muted-foreground">
                 ₫
               </span>
             </div>
@@ -455,23 +453,14 @@ export function ExpenseFormModal({
           )}
 
           <Field label="Kênh" error={fieldErrors.channelId}>
-            <Select
+            <DoanChon
+              nhanNhom="Kênh"
+              lua={luaChonKenh}
               value={khoaKenhLaiVay ? NONE : (channelId ?? NONE)}
-              onValueChange={handleChannelChange}
-              disabled={preset?.lockChannel || khoaKenhLaiVay}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Chọn kênh" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Không gắn kênh</SelectItem>
-                {channels.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={handleChannelChange}
+              tatCa={preset?.lockChannel || khoaKenhLaiVay}
+              thuocTinhGiaTri="kenh"
+            />
             {khoaKenhLaiVay && (
               <p className="text-xs text-muted-foreground">
                 Lãi vay không phân bổ theo kênh bán — luôn để trống kênh.
@@ -511,19 +500,20 @@ export function ExpenseFormModal({
           )}
 
           {showStopRecurring && (
-            <Button type="button" variant="destructive" disabled={stoppingRecurring} onClick={handleStopRecurring}>
+            <Button type="button" variant="destructive" className={LOP_NUT_FORM} disabled={stoppingRecurring} onClick={handleStopRecurring}>
               {stoppingRecurring ? "Đang dừng…" : "Dừng lặp lại"}
             </Button>
           )}
         </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+        <DialogFooter className={LOP_CHAN_FORM}>
+          <Button type="button" variant="outline" className={LOP_NUT_FORM} onClick={() => handleOpenChange(false)}>
             Hủy
           </Button>
           <Button
             type="button"
             variant={canhBaoTrung ? "destructive" : "default"}
+            className={LOP_NUT_FORM}
             disabled={!canSave}
             onClick={handleSubmit}
           >

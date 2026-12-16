@@ -23,13 +23,13 @@ function queryOf(href: string): Record<string, string> {
 }
 
 describe("resolvePnlDrillHref — link sổ chi phí /tai-chinh", () => {
-  const ADS_HREF = "/tai-chinh?tab=so-chi-phi&danh_muc=ads";
+  const ADS_HREF = "/tai-chinh?tab=chi-phi&danh_muc=ads";
 
   it("gắn tu/den = đầu/cuối tháng đang hiển thị khi URL không có param nào", () => {
     const out = resolvePnlDrillHref(ADS_HREF, MONTH);
     expect(out.split("?")[0]).toBe("/tai-chinh");
     expect(queryOf(out)).toEqual({
-      tab: "so-chi-phi",
+      tab: "chi-phi",
       danh_muc: "ads",
       tu: "2026-06-01",
       den: "2026-06-30",
@@ -37,7 +37,7 @@ describe("resolvePnlDrillHref — link sổ chi phí /tai-chinh", () => {
   });
 
   it("ghi đè tu/den có sẵn trong href bằng tháng đang hiển thị (không để kỳ lạ lọt qua)", () => {
-    const out = resolvePnlDrillHref("/tai-chinh?tab=so-chi-phi&tu=2026-01-05&den=2026-01-09", MONTH);
+    const out = resolvePnlDrillHref("/tai-chinh?tab=chi-phi&tu=2026-01-05&den=2026-01-09", MONTH);
     expect(queryOf(out)).toMatchObject({ tu: "2026-06-01", den: "2026-06-30" });
   });
 
@@ -60,8 +60,8 @@ describe("resolvePnlDrillHref — link sổ chi phí /tai-chinh", () => {
 
   it("giữ nguyên danh_muc của cả 7 dòng chi phí", () => {
     for (const cat of ["ads", "shipping", "packaging", "return_bom", "fixed", "interest", "other"]) {
-      const out = resolvePnlDrillHref(`/tai-chinh?tab=so-chi-phi&danh_muc=${cat}`, MONTH);
-      expect(queryOf(out)).toMatchObject({ tab: "so-chi-phi", danh_muc: cat, tu: "2026-06-01", den: "2026-06-30" });
+      const out = resolvePnlDrillHref(`/tai-chinh?tab=chi-phi&danh_muc=${cat}`, MONTH);
+      expect(queryOf(out)).toMatchObject({ tab: "chi-phi", danh_muc: cat, tu: "2026-06-01", den: "2026-06-30" });
     }
   });
 
@@ -80,7 +80,7 @@ describe("resolvePnlDrillHref — link COGS sang /bao-cao cũng neo tháng", () 
 
   it("neo cùng tháng với link sổ chi phí — 2 đích không được lệch kỳ nhau", () => {
     const cogs = queryOf(resolvePnlDrillHref(COGS_HREF, MONTH));
-    const ledger = queryOf(resolvePnlDrillHref("/tai-chinh?tab=so-chi-phi&danh_muc=ads", MONTH));
+    const ledger = queryOf(resolvePnlDrillHref("/tai-chinh?tab=chi-phi&danh_muc=ads", MONTH));
     expect([cogs.tu, cogs.den]).toEqual([ledger.tu, ledger.den]);
   });
 });
@@ -110,7 +110,7 @@ describe("resolvePnlDrillHref — link đơn hàng /don-hang", () => {
 
   it("neo cùng tháng với các đích khác — chỉ khác tên param, không lệch kỳ", () => {
     const orders = queryOf(resolvePnlDrillHref(ORDERS_HREF, MONTH));
-    const ledger = queryOf(resolvePnlDrillHref("/tai-chinh?tab=so-chi-phi&danh_muc=ads", MONTH));
+    const ledger = queryOf(resolvePnlDrillHref("/tai-chinh?tab=chi-phi&danh_muc=ads", MONTH));
     expect([orders.ngay_tu, orders.ngay_den]).toEqual([ledger.tu, ledger.den]);
   });
 
@@ -195,10 +195,10 @@ describe("resolvePnlDrillHref — dòng đơn hoàn/hủy tự set trang_thai ri
  */
 describe("resolvePnlDrillHref — giữ nguyên neo #… của href drill", () => {
   it("neo #tiet-kiem sống sót, KHÔNG lọt vào giá trị param tab", () => {
-    const out = resolvePnlDrillHref("/tai-chinh?tab=dong-tien#tiet-kiem", MONTH);
+    const out = resolvePnlDrillHref("/tai-chinh?tab=vay-no#tiet-kiem", MONTH);
     expect(out.endsWith("#tiet-kiem")).toBe(true);
     const params = new URLSearchParams(out.split("?")[1].split("#")[0]);
-    expect(params.get("tab")).toBe("dong-tien");
+    expect(params.get("tab")).toBe("vay-no");
     expect(params.get("tu")).toBe("2026-06-01");
     expect(params.get("den")).toBe("2026-06-30");
     expect(out).not.toContain("%23");
@@ -211,6 +211,6 @@ describe("resolvePnlDrillHref — giữ nguyên neo #… của href drill", () =
   });
 
   it("href không có neo thì không mọc dấu # thừa", () => {
-    expect(resolvePnlDrillHref("/tai-chinh?tab=so-chi-phi&danh_muc=ads", MONTH)).not.toContain("#");
+    expect(resolvePnlDrillHref("/tai-chinh?tab=chi-phi&danh_muc=ads", MONTH)).not.toContain("#");
   });
 });

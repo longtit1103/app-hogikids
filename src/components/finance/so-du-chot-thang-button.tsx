@@ -7,14 +7,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { xoaSoDuChotThang } from "@/lib/actions/so-du-chot-thang";
-import type { BanChot, KhoanCauTruc } from "@/lib/so-quy/doi-chieu-so-du-chot";
+import type { BanChot, KhoanCauTruc } from "@/lib/so-quy/chenh-lech-chot";
 import { NGU_CANH_CHOT_CU, type NguCanhChot } from "@/lib/so-quy/ngu-canh-chot-no-phai-tra";
 
 import { SoDuChotThangFormModal } from "./so-du-chot-thang-form-modal";
 
 /**
  * Cụm nút của thẻ Chốt số dư: "Chốt số dư" (chưa có) hoặc "Sửa" + "Xoá" (đã có). Client wrapper vì
- * thẻ là server component (mẫu `cash-movement-add-button.tsx`). Xoá là xoá thẳng, cố ý không thùng
+ * thẻ là server component (nút client mở modal). Xoá là xoá thẳng, cố ý không thùng
  * rác (3 con số, gõ lại 10 giây). Lỗi xoá luôn đi `toast.error` bất kể `field` — không có ô nào để tô.
  * `thangNhan` do server tính (TZ VN) — client KHÔNG parse lại ISO, kẻo in sai tháng theo TZ trình duyệt.
  */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
-import { startOfMonth } from "date-fns";
+import { addDays, startOfMonth, subMonths } from "date-fns";
 
 import { cauChenhLech } from "@/lib/so-quy/doi-chieu-so-du-chot";
 
@@ -7,8 +7,12 @@ import { testPrisma } from "./ingest-raw";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * E2E "Chốt số dư cuối tháng" — tab Dòng tiền. Đi trọn luồng qua UI: chốt → thẻ hiện chênh lệch có
+ * E2E "Chốt số dư cuối tháng" — khối Quỹ tab Tiền & quỹ. Đi trọn luồng qua UI: chốt → thẻ hiện chênh lệch có
  * CHỮ đúng dấu → sửa cho khớp → "Khớp sổ" → sửa thêm 2tr tiền mặt → "Tiền thật NHIỀU HƠN sổ" → xoá.
+ *
+ * Kỳ chốt = THÁNG TRƯỚC: từ 15/12 thẻ chốt chỉ hiện sẵn (kể cả khi chưa chốt) cho tháng ĐÃ QUA — tháng đang chạy
+ * chốt qua "+ Ghi" khi tháng trước đã chốt (spec trang Tài chính §4). Dòng mở sổ ghi ngày 02 tháng trước để sổ
+ * đã mở trong tháng đó cả trên DB e2e mới tinh.
  *
  * DB e2e tích luỹ dữ liệu từ spec khác nên KHÔNG giả định số cuối kỳ: đọc "Cuối kỳ (sổ quỹ)" từ chính
  * thẻ rồi suy số cần gõ. `beforeAll` đảm bảo có sổ (một dòng CAPITAL_IN mang tiền tố E2E, dọn sau).
@@ -20,6 +24,8 @@ import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
  * khoản lẫn quỹ đều đã gồm tiền vay) nên bỏ qua khoản cấu trúc ở đây là AN TOÀN cho `nhan`.
  */
 const MO_TA = "E2E chot so du — mo so";
+/** Tháng được chốt (đầu tháng trước, giờ máy test = giờ VN như các spec khác dùng `startOfMonth`). */
+const THANG_CHOT = startOfMonth(subMonths(new Date(), 1));
 
 async function login(page: Page): Promise<void> {
   await page.goto("/dang-nhap");
@@ -36,22 +42,22 @@ function docTien(text: string): number {
   return am ? -n : n;
 }
 
-test.describe("Chốt số dư cuối tháng — tab Dòng tiền", () => {
+test.describe("Chốt số dư cuối tháng — khối Quỹ tab Tiền & quỹ", () => {
   test.beforeAll(async () => {
     const prisma = testPrisma();
-    await prisma.soDuChotThang.deleteMany({ where: { thang: startOfMonth(new Date()) } });
+    await prisma.soDuChotThang.deleteMany({ where: { thang: THANG_CHOT } });
     await prisma.cashMovement.deleteMany({ where: { description: MO_TA } });
     await prisma.cashMovement.create({
       // 100tr chứ không phải 1tr: DB e2e tích luỹ Expense từ spec khác, seed mỏng là `cuoiKy` có thể âm
       // và assert "cuối kỳ dương" đỏ ồn ào vì lý do không liên quan.
-      data: { date: new Date(), kind: "CAPITAL_IN", amount: 100_000_000, description: MO_TA },
+      data: { date: addDays(THANG_CHOT, 1), kind: "CAPITAL_IN", amount: 100_000_000, description: MO_TA },
     });
     await prisma.$disconnect();
   });
 
   test.afterAll(async () => {
     const prisma = testPrisma();
-    await prisma.soDuChotThang.deleteMany({ where: { thang: startOfMonth(new Date()) } });
+    await prisma.soDuChotThang.deleteMany({ where: { thang: THANG_CHOT } });
     await prisma.cashMovement.deleteMany({ where: { description: MO_TA } });
     await prisma.$disconnect();
   });
@@ -61,7 +67,7 @@ test.describe("Chốt số dư cuối tháng — tab Dòng tiền", () => {
   });
 
   test("chốt → chênh lệch đúng chữ → sửa khớp → thêm tiền mặt → xoá", async ({ page }) => {
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=tien&range=last_month");
     const card = page.getByTestId("so-du-chot-card");
     await expect(card).toBeVisible();
     await expect(card.getByText(/Chưa chốt tháng/)).toBeVisible();

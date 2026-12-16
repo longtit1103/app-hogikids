@@ -47,6 +47,8 @@ import { CashMovementFormModal } from "@/components/finance/cash-movement-form-m
 import type { CashMovementRow } from "@/lib/cash-movements/cash-movement-queries";
 import type { LuaChonDongTienNo } from "@/lib/no-phai-tra/lua-chon-dong-tien-no";
 
+import { chonChipLoai } from "../../tai-chinh/ho-tro-chip-loai-khoan-tien";
+
 const BANK = "Nạp từ ngân hàng (không qua thẻ)";
 const homNay = new Date();
 const NO: LuaChonDongTienNo = {
@@ -97,7 +99,7 @@ afterEach(() => {
 describe("Nạp ví quảng cáo — nguồn nạp ngân hàng / thẻ", () => {
   it("tạo mới, chọn loại Nạp ví ⇒ mặc định 'Nạp từ ngân hàng', có thẻ để chọn", () => {
     mo();
-    fireEvent.click(screen.getByRole("option", { name: "Nạp ví quảng cáo" }));
+    chonChipLoai("RA", "Nạp ví quảng cáo");
     const o = oNguonNap();
     expect(daChon(o)).toEqual([BANK]);
     expect(within(o).getByRole("option", { name: "Thẻ VCB" })).toBeTruthy();
@@ -105,7 +107,7 @@ describe("Nạp ví quảng cáo — nguồn nạp ngân hàng / thẻ", () => {
 
   it("chọn thẻ rồi bỏ chọn về ngân hàng được", () => {
     mo();
-    fireEvent.click(screen.getByRole("option", { name: "Nạp ví quảng cáo" }));
+    chonChipLoai("RA", "Nạp ví quảng cáo");
     fireEvent.click(within(oNguonNap()).getByRole("option", { name: "Thẻ VCB" }));
     expect(daChon(oNguonNap())).toEqual(["Thẻ VCB"]);
     fireEvent.click(within(oNguonNap()).getByRole("option", { name: BANK }));
@@ -124,7 +126,7 @@ describe("Nạp ví quảng cáo — nguồn nạp ngân hàng / thẻ", () => {
 
   it("Trả thẻ tín dụng: thẻ BẮT BUỘC ⇒ không có mục ngân hàng", () => {
     mo();
-    fireEvent.click(screen.getByRole("option", { name: "Trả thẻ tín dụng" }));
+    chonChipLoai("RA", "Trả thẻ tín dụng");
     expect(screen.queryByRole("option", { name: BANK })).toBeNull();
     expect(screen.getByRole("option", { name: "Thẻ VCB" })).toBeTruthy();
   });

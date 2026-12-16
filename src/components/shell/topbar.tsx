@@ -12,9 +12,10 @@ import { SyncNowButton } from "./sync-now-button";
 export function Topbar({ choPhepDongBo = false }: { choPhepDongBo?: boolean }) {
   const pathname = usePathname();
   const title = getPageTitle(pathname);
-  // `/don-hang` tự có h1 trong nội dung từ md (cùng kiểu trang chủ) ⇒ tiêu đề thanh trên chỉ còn ở điện
-  // thoại, tránh "Đơn hàng" lặp hai lần. Các trang khác giữ nguyên.
-  const anTieuDeTuMd = pathname === "/don-hang";
+  // `/don-hang` và `/tai-chinh` tự có h1 trong nội dung từ md (cùng kiểu trang chủ) ⇒ tiêu đề thanh trên chỉ
+  // còn ở điện thoại, tránh tên trang lặp hai lần. Bộ chọn kỳ bên dưới KHÔNG đổi (Tài chính giữ bộ chọn kỳ
+  // #254 — chủ shop chốt 15/12). Các trang khác giữ nguyên.
+  const anTieuDeTuMd = pathname === "/don-hang" || pathname === "/tai-chinh";
 
   return (
     // Dưới xl: 2 hàng — tiêu đề + đồng bộ ở hàng 1, bộ chọn kỳ tụt xuống hàng 2 cuộn ngang toàn

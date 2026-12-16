@@ -31,10 +31,11 @@ import { ExpenseDeleteDialog } from "@/components/expenses/expense-delete-dialog
 import { KhoanVayFormModal } from "@/components/finance/khoan-vay-form-modal";
 import { KhoanVayTable } from "@/components/finance/khoan-vay-table";
 import { KyTraNoCard } from "@/components/finance/ky-tra-no-card";
-import { LichTraNoDuKienCard } from "@/components/finance/lich-tra-no-du-kien-card";
+import { LichKyVay } from "@/components/tai-chinh/vay-no/lich-ky-vay";
 import type { ExpenseRow } from "@/lib/expenses/expense-queries";
 import type { KhoanVayRow } from "@/lib/so-quy/khoan-vay-queries";
 import { kyChoDuyet } from "@/lib/so-quy/lich-tra-no";
+import { kyDuKienCuaKhoan } from "@/lib/tai-chinh/tom-tat-vay-no";
 
 const vn = (ngay: string) => new Date(`${ngay}T00:00:00+07:00`);
 const NHAN_O = /Ngân hàng cộng lãi vào dư nợ \(lãi nhập gốc\)/;
@@ -231,9 +232,14 @@ describe("bảng khoản vay", () => {
   });
 });
 
+/** Lịch 6 kỳ tới của một khoản ở tab Vay & nợ — cùng bộ dựng kỳ mà thẻ khoản vay dùng. */
+function moLich(loan: KhoanVayRow) {
+  render(<LichKyVay loan={loan} ds={kyDuKienCuaKhoan(loan, vn("2026-10-05"), 6)} />);
+}
+
 describe("lịch trả nợ dự kiến", () => {
   it("khoản nhập gốc: mỗi kỳ ghi lãi cộng vào dư nợ, tiền thật chuyển 0, có câu giải thích", () => {
-    render(<LichTraNoDuKienCard loans={[khoanThauChi()]} homNay={vn("2026-10-05")} />);
+    moLich(khoanThauChi());
     expect(screen.getByTestId("lich-du-kien-lai-vao-goc-1").textContent).toBe("cộng vào dư nợ 676.027 ₫");
     expect(screen.getByTestId("lich-du-kien-tong-tc1").textContent).toBe("0 ₫");
     expect(screen.getByTestId("lich-du-kien-giai-thich-nhap-goc-tc1").textContent).toMatch(/không trừ tài khoản/);
@@ -243,7 +249,7 @@ describe("lịch trả nợ dự kiến", () => {
   });
 
   it("thấu chi thường: không có chú thích lãi vào gốc", () => {
-    render(<LichTraNoDuKienCard loans={[khoanThauChi({ laiNhapGoc: false })]} homNay={vn("2026-10-05")} />);
+    moLich(khoanThauChi({ laiNhapGoc: false }));
     expect(screen.queryByTestId("lich-du-kien-lai-vao-goc-1")).toBeNull();
     expect(screen.queryByTestId("lich-du-kien-giai-thich-nhap-goc-tc1")).toBeNull();
     // Lãi trả bằng tiền: Σ 6 kỳ khác 0 và dư nợ sau kỳ 1 vẫn 100.000.000.

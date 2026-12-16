@@ -88,7 +88,7 @@ test.describe("Cổng D0 — form Khoản vay + Sổ tiết kiệm", () => {
   });
 
   test("Sổ tiết kiệm: ngày gửi sớm hơn D0 → hỏi lại 2 lượt bấm, lượt đầu CHƯA tạo", async ({ page }) => {
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoi = page.locator("#tiet-kiem");
     await khoi.getByRole("button", { name: "+ Thêm sổ tiết kiệm" }).click();
     const form = page.getByRole("dialog");
@@ -115,7 +115,7 @@ test.describe("Cổng D0 — form Khoản vay + Sổ tiết kiệm", () => {
   test('Khoản vay chế độ "mới": ngày giải ngân sớm hơn D0 → hỏi lại; chế độ "mang sang" cùng ngày → KHÔNG hỏi', async ({
     page,
   }) => {
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoiVay = page.locator("#khoan-vay");
 
     // --- Ca 2: chế độ "Khoản vay mới" — SINH dòng LOAN_IN, phải hỏi ----------------------------
@@ -164,7 +164,7 @@ test.describe("Cổng D0 — form Khoản vay + Sổ tiết kiệm", () => {
   });
 
   test("Đúng ngày D0 → không hỏi (sổ tiết kiệm lưu ngay lượt đầu)", async ({ page }) => {
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoi = page.locator("#tiet-kiem");
     await khoi.getByRole("button", { name: "+ Thêm sổ tiết kiệm" }).click();
     const form = page.getByRole("dialog");

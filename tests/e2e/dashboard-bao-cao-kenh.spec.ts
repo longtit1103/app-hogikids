@@ -107,9 +107,10 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
 
   test("/tai-chinh?tab=loi-lo hiện dòng LN ròng + badge tạm tính", async ({ page }) => {
     await page.goto("/tai-chinh?tab=loi-lo");
-    await expect(page.getByText("LN ròng").first()).toBeVisible();
-    // `exact` vì chú thích bản in (ẩn trên màn) cũng chứa cụm "tạm tính".
-    await expect(page.getByText("tạm tính", { exact: true })).toBeVisible();
+    const dongLnRong = page.getByRole("region", { name: "Bảng Lãi/Lỗ" }).getByRole("row", { name: /^Lợi nhuận ròng/ });
+    await expect(dongLnRong).toBeVisible();
+    // Neo vào dấu "?" của nhãn "tạm tính" (chỉ có trên màn) — chú thích bản in ẩn trên màn cũng chứa cụm này.
+    await expect(dongLnRong.getByRole("button", { name: "Giải thích: tạm tính" })).toBeVisible();
   });
 
   /**
@@ -124,11 +125,12 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
   test("/tai-chinh?tab=loi-lo — dấu ? mở chú thích khi rê chuột, đóng khi rời", async ({ page }) => {
     await page.goto("/tai-chinh?tab=loi-lo");
 
-    const nut = page.getByRole("button", { name: /^Giải thích: Doanh thu$/ });
+    // Thẻ "Bốn số chính" phía trên cũng có dấu "?" cùng tên — kiểm dấu "?" của chính bảng Lãi/Lỗ.
+    const nut = page.getByRole("region", { name: "Bảng Lãi/Lỗ" }).getByRole("button", { name: /^Giải thích: Doanh thu$/ });
     // Neo vào ĐÚNG popup, không phải text bất kỳ: bản sao chú thích dành cho máy
     // in luôn nằm sẵn trong DOM (chỉ ẩn trên màn) nên đếm theo text sẽ ra 1 kể cả
     // khi popup chưa mở — phép kiểm thành vô nghĩa.
-    const popup = page.locator('[data-slot="popover-content"]', { hasText: /Tiền hàng shop thực bán được/ });
+    const popup = page.getByRole("tooltip").filter({ hasText: /Tiền hàng shop thực bán được/ });
     await expect(nut).toBeVisible();
     await expect(popup).toHaveCount(0); // chưa đụng vào thì không được hiện sẵn
 
@@ -143,7 +145,9 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
   test("/bao-cao?tab=pnl (URL cũ) redirect sang hub Tài chính", async ({ page }) => {
     await page.goto("/bao-cao?tab=pnl");
     await expect(page).toHaveURL(/\/tai-chinh\?tab=loi-lo/);
-    await expect(page.getByText("LN ròng").first()).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Bảng Lãi/Lỗ" }).getByRole("row", { name: /^Lợi nhuận ròng/ }),
+    ).toBeVisible();
   });
 
   test("/kenh hiện card Shopee", async ({ page }) => {
@@ -181,7 +185,7 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
 
   test("picker toàn cục theo kịp URL khi drill client-side đổi tu/den (không kẹt nhãn cũ)", async ({ page }) => {
     // Bug: DateRangeProvider chỉ đọc URL lúc mount → điều hướng soft đổi
-    // ?tu=&den= không cập nhật nhãn picker. Kịch bản thật: drill dòng P&L (COGS)
+    // ?tu=&den= không cập nhật nhãn picker. Kịch bản thật: drill dòng P&L (Giá vốn hàng bán)
     // sang /bao-cao?tab=san-pham&tu=&den= — cùng là route áp picker toàn cục.
     await page.goto("/tai-chinh?tab=loi-lo");
     const picker = page.getByRole("group", { name: "Chọn khoảng thời gian" });
@@ -190,12 +194,12 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
     const customLabel = picker.getByText(/\d{2}\/\d{2}\s*[–-]\s*\d{2}\/\d{2}/);
     await expect(customLabel).toHaveCount(0);
 
-    // Dòng "COGS" luôn hiện khi tháng có doanh thu (đơn seed hôm nay) → là Next
+    // Dòng "Giá vốn hàng bán" luôn hiện khi tháng có doanh thu (đơn seed hôm nay) → là Next
     // <Link> (soft-nav, KHÔNG remount provider) sang /bao-cao?tab=san-pham gắn
     // tu/den = trọn tháng đang xem. Soft-nav là điều kiện ĐANG được kiểm: chỉ
-    // effect sync (không phải mount effect) mới cập nhật nhãn — nếu COGS đổi
+    // effect sync (không phải mount effect) mới cập nhật nhãn — nếu dòng giá vốn đổi
     // thành full-reload, mount effect sẽ che mất effect sync hỏng.
-    await page.getByRole("link", { name: "COGS" }).click();
+    await page.getByRole("link", { name: "Giá vốn hàng bán" }).click();
     await expect(page).toHaveURL(/\/bao-cao\?.*tab=san-pham/);
     await expect(page).toHaveURL(/tu=\d{4}-\d{2}-\d{2}/);
 

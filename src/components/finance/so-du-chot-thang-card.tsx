@@ -40,10 +40,10 @@ function ONho({ nhan, tien, testId }: { nhan: string; tien: number; testId?: str
   );
 }
 
-/** Link tới tab Dòng tiền của một tháng — để nhắc "tháng trước chưa chốt" bấm là tới nơi. */
+/** Link tới tab Tiền & quỹ (khối Quỹ, nơi có thẻ chốt) của một tháng — để nhắc "tháng trước chưa chốt" bấm là tới nơi. */
 function hrefThang(thang: Date): string {
   const { tu, den } = serializeDateRange({ from: thang, to: endOfMonth(thang) });
-  return `/tai-chinh?tab=dong-tien&tu=${tu}&den=${den}`;
+  return `/tai-chinh?tab=tien&tu=${tu}&den=${den}#quy`;
 }
 
 function NhacThangTruoc({ thang }: { thang: Date | null }) {

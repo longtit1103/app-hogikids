@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 import { addMonths, format, subMonths } from "date-fns";
 
+import { timDongSoQuy } from "./doc-so-tai-chinh";
 import { testPrisma } from "./ingest-raw";
 import { luuQuaCongD0 } from "./luu-qua-cong-d0";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * E2E "Sổ tiết kiệm sinh lãi" — tab Dòng tiền. Đi TRỌN vòng qua UI thật: gửi sổ → bảng hiện đúng số
+ * E2E "Sổ tiết kiệm sinh lãi" — tab Vay & nợ (trước 15/12: tab Dòng tiền). Đi TRỌN vòng qua UI thật: gửi sổ → bảng hiện đúng số
  * → tất toán → GỐC về quỹ còn LÃI nhảy vào dòng "Thu nhập tài chính" của bảng Lãi/Lỗ. Rồi một sổ
  * thứ hai đi đường RÚT TRƯỚC HẠN (lãi nhập tay, app KHÔNG đoán).
  *
@@ -74,7 +75,7 @@ test.describe("Sổ tiết kiệm sinh lãi — tab Dòng tiền", () => {
     const ngayGui = format(subMonths(homNay, 6), "yyyy-MM-dd");
     const ngayDaoHan = format(homNay, "yyyy-MM-dd");
 
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoi = page.locator("#tiet-kiem");
     await expect(khoi).toBeVisible();
 
@@ -96,8 +97,8 @@ test.describe("Sổ tiết kiệm sinh lãi — tab Dòng tiền", () => {
 
     await expect(page.getByText(`Đã thêm sổ tiết kiệm ${TEN_SO}`)).toBeVisible();
 
-    // --- Bảng hiện đúng sổ vừa gửi -------------------------------------------------------
-    const dong = khoi.getByRole("row").filter({ hasText: TEN_SO });
+    // --- Khối hiện đúng sổ vừa gửi (thẻ sổ, tab Vay & nợ) -----------------------------------
+    const dong = khoi.locator('[data-testid^="the-so-tiet-kiem-"]').filter({ hasText: TEN_SO });
     await expect(dong).toBeVisible();
     await expect(dong).toContainText("200.000.000 ₫");
     // Dòng tổng của bảng — "đang gửi" phải cộng đúng sổ vừa tạo.
@@ -120,29 +121,26 @@ test.describe("Sổ tiết kiệm sinh lãi — tab Dòng tiền", () => {
     await hopTatToan.getByRole("button", { name: "Tất toán", exact: true }).click();
     await expect(page.getByText(`Đã tất toán ${TEN_SO}`)).toBeVisible();
 
-    // --- Dòng gốc về quỹ ở bảng "Khoản tiền khác" mang TÊN sổ --------------------------------
-    // Gốc tất toán hôm nay nên nằm trong bảng ghi tay của tháng này; thiếu tên sổ thì chủ shop có
-    // nhiều sổ không biết khoản "Nhận lại gốc tiết kiệm" là của sổ nào.
-    const dongGocVe = page
-      .locator("#ghi-tay")
-      .getByRole("row")
-      .filter({ hasText: "Nhận lại gốc tiết kiệm" })
-      .filter({ hasText: TEN_SO });
+    // --- Dòng gốc về quỹ ở Sổ quỹ (tab Tiền & quỹ) mang TÊN sổ ---------------------------------
+    // Gốc tất toán hôm nay nên nằm trong Sổ quỹ tháng này (thay bảng ghi tay `#ghi-tay` cũ); thiếu tên sổ thì
+    // chủ shop có nhiều sổ không biết khoản "Nhận lại gốc tiết kiệm" là của sổ nào.
+    await page.goto("/tai-chinh?tab=tien");
+    const dongGocVe = (await timDongSoQuy(page, TEN_SO)).filter({ hasText: "Nhận lại gốc tiết kiệm" });
     await expect(dongGocVe).toBeVisible();
 
     // --- Lãi vào bảng Lãi/Lỗ của THÁNG NÀY ------------------------------------------------
-    await page.goto("/tai-chinh");
-    const bangPnl = page.getByRole("table").first();
-    await expect(bangPnl).toContainText("Thu nhập tài chính");
-
-    // Neo bằng accessible name có ^ — lọc theo `hasText` khớp CẢ dòng "LN ròng", vì chú thích của
-    // dòng đó (Phase 06) cố ý chứa cụm "thu nhập tài chính" khi kỳ có khoản này.
+    await page.goto("/tai-chinh?tab=loi-lo");
+    // Neo bằng accessible name có ^ — lọc theo `hasText` có thể khớp nhầm dòng khác nhắc cụm này.
     const dongThuNhap = page.getByRole("row", { name: /^Thu nhập tài chính/ });
     await expect(dongThuNhap).toContainText(laiDeXuat);
 
-    // Và chính cái "vướng" ở trên là bằng chứng chú thích LN ròng đang chạy: kỳ có lãi tiết kiệm
-    // thì dòng LN ròng phải NÓI RA, kẻo biên ròng nhảy vọt mà không ai giải thích được vì sao.
-    await expect(page.getByRole("row", { name: /^LN ròng/ })).toContainText("thu nhập tài chính");
+    // Kỳ có lãi tiết kiệm thì dòng Lợi nhuận ròng phải NÓI RA (chú thích nay nằm trong "?" của dòng), kẻo biên
+    // ròng nhảy vọt mà không ai giải thích được vì sao.
+    await page
+      .getByRole("row", { name: /^Lợi nhuận ròng/ })
+      .getByRole("button", { name: "Giải thích: Lợi nhuận ròng" })
+      .click();
+    await expect(page.getByRole("tooltip")).toContainText("thu nhập tài chính");
   });
 
   test("rút TRƯỚC HẠN: app ghi đúng số lãi gõ tay, không tự tính lại", async ({ page }) => {
@@ -150,7 +148,7 @@ test.describe("Sổ tiết kiệm sinh lãi — tab Dòng tiền", () => {
     const ngayGui = format(subMonths(homNay, 1), "yyyy-MM-dd");
     const ngayDaoHan = format(addMonths(homNay, 5), "yyyy-MM-dd");
 
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     const khoi = page.locator("#tiet-kiem");
 
     await khoi.getByRole("button", { name: "+ Thêm sổ tiết kiệm" }).click();
@@ -171,8 +169,8 @@ test.describe("Sổ tiết kiệm sinh lãi — tab Dòng tiền", () => {
     await hop.getByRole("button", { name: "Rút trước hạn", exact: true }).click();
     await expect(page.getByText(`Đã rút trước hạn ${TEN_SO_RUT_SOM}`)).toBeVisible();
 
-    // Bảng đánh dấu sổ này là rút trước hạn và in ĐÚNG số lãi đã gõ.
-    const dong = khoi.getByRole("row").filter({ hasText: TEN_SO_RUT_SOM });
+    // Mục "Đã tất toán" đánh dấu sổ này là rút trước hạn và in ĐÚNG số lãi đã gõ.
+    const dong = khoi.locator('[data-testid^="so-da-tat-toan-"]').filter({ hasText: TEN_SO_RUT_SOM });
     await expect(dong).toContainText("rút trước hạn");
     await expect(dong).toContainText("123.456 ₫");
   });

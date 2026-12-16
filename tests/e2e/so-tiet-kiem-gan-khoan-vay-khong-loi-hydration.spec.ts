@@ -5,13 +5,12 @@ import { testPrisma } from "./ingest-raw";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * Sổ tiết kiệm GẮN khoản vay ⇒ hiện dòng phụ "Từ khoản vay … → chênh …" cạnh lãi suất. Dòng đó nằm
- * trong thẻ dọc của màn hẹp, mà thẻ đó đã bọc lãi suất trong một thẻ đoạn văn: nếu dòng phụ cũng là
- * thẻ đoạn văn thì HTML lồng đoạn trong đoạn, trình duyệt tự đóng thẻ ngoài, cây DOM lệch HTML
- * server gửi và React báo lỗi hydration ở tab Dòng tiền.
+ * Sổ tiết kiệm GẮN khoản vay ⇒ hiện dòng phụ "Từ khoản vay … → chênh …" dưới dòng lãi suất của thẻ
+ * sổ. Dòng lãi đã là một thẻ đoạn văn: nếu dòng phụ bị lồng vào trong nó thì HTML lồng đoạn trong
+ * đoạn, trình duyệt tự đóng thẻ ngoài, cây DOM lệch HTML server gửi và React báo lỗi hydration.
  *
- * Spec này mở thẳng tab Dòng tiền với một sổ gắn khoản vay, tải lại nhiều lượt, đòi 0 lỗi hydration
- * ở console/pageerror — rồi khẳng định dòng phụ vẫn hiện ở cả bảng (màn rộng) lẫn thẻ dọc (màn hẹp)
+ * Spec này mở thẳng tab Vay & nợ với một sổ gắn khoản vay, tải lại nhiều lượt, đòi 0 lỗi hydration
+ * ở console/pageerror — rồi khẳng định dòng phụ vẫn hiện trong thẻ sổ ở cả màn rộng lẫn màn hẹp
  * để chốt cách hiển thị không đổi.
  *
  * Dữ liệu seed thẳng bằng `testPrisma()` (guard chỉ cho đụng DB e2e): khoản vay kỳ hạn lãi 10%/năm,
@@ -87,7 +86,7 @@ function batLoi(page: Page): string[] {
   return loi;
 }
 
-test.describe("Sổ tiết kiệm gắn khoản vay — tab Dòng tiền", () => {
+test.describe("Sổ tiết kiệm gắn khoản vay — tab Vay & nợ", () => {
   test.beforeAll(async () => {
     await don();
     await seed();
@@ -98,13 +97,13 @@ test.describe("Sổ tiết kiệm gắn khoản vay — tab Dòng tiền", () =>
     await login(page);
   });
 
-  test("không lỗi hydration khi tải lại tab Dòng tiền; dòng 'Từ khoản vay' vẫn hiện ở bảng và thẻ dọc", async ({
+  test("không lỗi hydration khi tải lại tab Vay & nợ; dòng 'Từ khoản vay' vẫn hiện ở màn rộng và màn hẹp", async ({
     page,
   }) => {
     const loi = batLoi(page);
 
     // Mở thẳng + tải lại 2 lượt: mỗi lượt là một lần hydrate lại từ HTML server.
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     await page.reload();
     await page.reload();
 
@@ -114,14 +113,15 @@ test.describe("Sổ tiết kiệm gắn khoản vay — tab Dòng tiền", () =>
     const loiHydration = loi.filter((l) => MAU_LOI_HYDRATION.test(l));
     expect(loiHydration, `lỗi hydration/HTML lồng sai:\n${loiHydration.join("\n")}`).toEqual([]);
 
-    // Màn rộng: dòng phụ nằm trong ô Lãi suất của bảng.
-    await expect(khoi.locator("tbody").getByText(DONG_PHU)).toBeVisible();
+    // Màn rộng: dòng phụ nằm trong thẻ của chính sổ đó.
+    const theSo = khoi.locator('[data-testid^="the-so-tiet-kiem-"]').filter({ hasText: TEN_SO });
+    await expect(theSo.getByText(DONG_PHU)).toBeVisible();
 
-    // Màn hẹp: bảng ẩn, thẻ dọc hiện — dòng phụ vẫn phải hiện, và cũng không lỗi sau khi tải lại.
+    // Màn hẹp: thẻ sổ vẫn phải hiện dòng phụ, và cũng không lỗi sau khi tải lại.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(khoi).toBeVisible();
-    await expect(khoi.locator("div.md\\:hidden").getByText(DONG_PHU)).toBeVisible();
+    await expect(theSo.getByText(DONG_PHU)).toBeVisible();
 
     const loiSauMobile = loi.filter((l) => MAU_LOI_HYDRATION.test(l));
     expect(loiSauMobile, `lỗi hydration/HTML lồng sai:\n${loiSauMobile.join("\n")}`).toEqual([]);

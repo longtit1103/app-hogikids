@@ -2,6 +2,7 @@ import { endOfMonth, format, startOfMonth, subMonths } from "date-fns";
 
 import type { KetQuaChe, QuyenGiaVon } from "@/lib/queries/che-gia-von-types";
 import { calcPnl } from "@/lib/reports/pnl";
+import { giaTriDongOpex } from "@/lib/reports/pnl-line-items";
 import { pnlPercentBase } from "@/lib/reports/pnl-percent-base";
 
 /**
@@ -24,6 +25,10 @@ export interface MonthlyTrendRow extends MonthlyTrendRowChe {
   /** Thu nhập tài chính của tháng — để cột Biên ròng nói được "số này có gồm khoản nào". */
   financialIncome: number;
   marginPct: number | null;
+  /** Doanh thu = mẫu số % của bảng Lãi/Lỗ (`pnlPercentBase`) — cột "Doanh thu" biểu đồ 12 tháng trang Tài chính. */
+  doanhThu: number;
+  /** Giá trị dòng "Chi phí vận hành" của bảng Lãi/Lỗ (`giaTriDongOpex`). */
+  chiPhiVanHanh: number;
 }
 
 export type MonthlyTrend = KetQuaChe<{ rows: MonthlyTrendRow[] }, { rows: MonthlyTrendRowChe[] }>;
@@ -31,7 +36,7 @@ export type MonthlyTrend = KetQuaChe<{ rows: MonthlyTrendRow[] }, { rows: Monthl
 /**
  * Thiếu `gia-von-loi-nhuan:xem`: `calcPnl` VẪN tính đủ (ngoại lệ chốt 30/09, spec phân quyền §4.1 —
  * không tách công thức khỏi `pnl.ts`), rồi chiếu sang DTO chỉ-pick TRƯỚC khi trả — không lãi ròng,
- * biên, thu nhập tài chính.
+ * biên, thu nhập tài chính, doanh thu/chi phí vận hành của biểu đồ Tài chính.
  */
 export async function computeMonthlyTrend(months: 6 | 12, quyen: QuyenGiaVon): Promise<MonthlyTrend> {
   const now = new Date();
@@ -50,6 +55,8 @@ export async function computeMonthlyTrend(months: 6 | 12, quyen: QuyenGiaVon): P
         netProfit: b.netProfit,
         financialIncome: b.financialIncome,
         marginPct: pnlPercentBase(b) ? (b.netProfit / pnlPercentBase(b)) * 100 : null,
+        doanhThu: pnlPercentBase(b),
+        chiPhiVanHanh: giaTriDongOpex(b),
         orderCount: b.orderCount,
         returnBomRatePct: returnDenom ? (b.returnBomOrderCount / returnDenom) * 100 : 0,
       };

@@ -12,6 +12,7 @@ import { GhiNhanPhieuVaoSoNo } from "@/components/no-phai-tra/ghi-nhan-phieu-vao
 import { NoPhieuNhapSection } from "@/components/no-phai-tra/no-phieu-nhap-section";
 import { TheTinDungSection } from "@/components/no-phai-tra/the-tin-dung-section";
 import { ViAdsSection } from "@/components/no-phai-tra/vi-ads-section";
+import { DauTrangConTaiChinh } from "@/components/tai-chinh/dau-trang-con-tai-chinh";
 import { docDanhSachBcTiktok } from "@/lib/no-phai-tra/bc-tiktok-hoa-don";
 import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
 import { kiemDieuKienBat } from "@/lib/no-phai-tra/dieu-kien-bat-no-phai-tra";
@@ -152,12 +153,11 @@ export default async function NoPhaiTraPage({ searchParams }: { searchParams: Pr
 
 function TieuDe() {
   return (
-    <div className="flex flex-col gap-1">
-      <h1 className="font-serif text-2xl text-ink">Nợ phải trả</h1>
-      <p className="text-sm text-muted-foreground">
-        Theo dõi tiền hàng nhà cung cấp, thẻ tín dụng và ví quảng cáo trả trước để quỹ khớp số dư ngân hàng thật.
-      </p>
-    </div>
+    <DauTrangConTaiChinh
+      tieuDe="Nợ phải trả"
+      href="/tai-chinh?tab=vay-no"
+      dongPhu="Theo dõi tiền hàng nhà cung cấp, thẻ tín dụng và ví quảng cáo trả trước để quỹ khớp số dư ngân hàng thật."
+    />
   );
 }
 

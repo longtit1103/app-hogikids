@@ -58,6 +58,8 @@ vi.mock("@/components/ui/select", () => {
 import { CashMovementFormModal } from "@/components/finance/cash-movement-form-modal";
 import { createCashMovement, updateCashMovement } from "@/lib/actions/cash-movements";
 
+import { docMoiChipLoai } from "../tai-chinh/ho-tro-chip-loai-khoan-tien";
+
 const KIND_GHI_TAY = ["CARD_PAY", "SUPPLIER_PAY", "SUPPLIER_REFUND", "ADS_TOPUP"] as const;
 const KIND_CUTOVER = ["CUTOVER_ADJ_IN", "CUTOVER_ADJ_OUT"] as const;
 const KIND_MOI = [...KIND_GHI_TAY, ...KIND_CUTOVER];
@@ -103,7 +105,7 @@ describe("action ghi tay thường — kind nợ phải trả mở theo cổng b
 });
 
 describe("form + Nhập quỹ — kind nợ phải trả theo trạng thái bật", () => {
-  const hien = () => screen.getAllByRole("option").map((o) => o.getAttribute("data-value"));
+  const hien = () => docMoiChipLoai().values;
 
   it.each([false, true])("chưa bật (không noPhaiTra), choPhepLoaiSoQuy=%s ⇒ không option nào là kind mới", (choPhepLoaiSoQuy) => {
     render(

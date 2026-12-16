@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
-import { format, startOfDay, startOfMonth, subDays } from "date-fns";
+import { format, startOfDay, startOfMonth, subDays, subMonths } from "date-fns";
 
 import { SHOP_KHO } from "../helpers/shop-ids-fixture";
+import { chonLoaiKhoanTien, moFormGhiKhoanTien, timDongSoQuy } from "./doc-so-tai-chinh";
 import { testPrisma } from "./ingest-raw";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
@@ -97,6 +98,7 @@ async function donDep(): Promise<void> {
     await prisma.rawPancakePurchase.deleteMany({ where: { externalId: PHIEU_UUID } });
     await prisma.viAdsTraTruoc.deleteMany({ where: { note: { startsWith: TIEN_TO }, movements: { none: {} } } });
     // Công tắc chỉ spec này bật trên DB e2e (spec khác chạy sau giả định chưa bật).
+    await prisma.soDuChotThang.deleteMany({ where: { note: MO_TA_MO_SO } });
     await prisma.setting.deleteMany({ where: { key: "noPhaiTraTuNgay" } });
   } finally {
     await prisma.$disconnect();
@@ -134,6 +136,21 @@ async function lyDoKhongChayDuoc(): Promise<string | null> {
     if (viLa > 0) return "DB e2e có hồ sơ ví Shopee Ads của spec khác — spec không tạo được ví của mình";
     if (duNoThauChi !== 0) return "DB e2e có thấu chi còn dư nợ (spec khác) — phần chưa giải thích sẽ khác 0";
     return null;
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+/**
+ * Chốt tháng trước bằng một bản mang dấu `MO_TA_MO_SO` (nếu tháng đó chưa có bản chốt) — `donDep` xoá theo dấu,
+ * bản chốt thật của người khác không bị đụng.
+ */
+async function chotSanThangTruoc(): Promise<void> {
+  const prisma = testPrisma();
+  try {
+    const thang = startOfMonth(subMonths(new Date(), 1));
+    if ((await prisma.soDuChotThang.count({ where: { thang } })) > 0) return;
+    await prisma.soDuChotThang.create({ data: { thang, soDuBank: 0, tienMat: 0, note: MO_TA_MO_SO } });
   } finally {
     await prisma.$disconnect();
   }
@@ -261,14 +278,13 @@ test.describe("Nợ phải trả — bật một lần rồi dùng", () => {
     await expect(page.getByTestId("no-phai-tra-da-bat")).toBeVisible();
     await expect(page.getByTestId("no-phai-tra-lich-su-dieu-chinh")).toContainText(TEN_THE);
 
-    // ③ Dòng tiền: dòng điều chỉnh mở sổ (vào quỹ đúng nợ thẻ) hiện trong bảng ghi tay.
-    await page.goto("/tai-chinh?tab=dong-tien");
-    await expect(page.locator("#ghi-tay")).toContainText(`nợ thẻ ${TEN_THE}`);
+    // ③ Tiền & quỹ: dòng điều chỉnh mở sổ (vào quỹ đúng nợ thẻ) hiện trong Sổ quỹ.
+    await page.goto("/tai-chinh?tab=tien");
+    await expect((await timDongSoQuy(page, `nợ thẻ ${TEN_THE}`)).first()).toBeVisible();
 
     // ④ Trả thẻ 2tr.
-    await page.locator("#ghi-tay").getByRole("button", { name: "+ Nhập quỹ" }).click();
-    const formTien = page.getByRole("dialog");
-    await pickSelectOption(page, "Chọn loại khoản", "Trả thẻ tín dụng");
+    const formTien = await moFormGhiKhoanTien(page);
+    await chonLoaiKhoanTien(formTien, "Tiền ra", "Trả thẻ tín dụng");
     await pickSelectOption(page, "Chọn thẻ", TEN_THE);
     await formTien.getByPlaceholder("0").fill("2000000");
     await formTien.getByRole("button", { name: "Lưu" }).click();
@@ -288,8 +304,8 @@ test.describe("Nợ phải trả — bật một lần rồi dùng", () => {
     await expect(page.getByText("Đã ghi nhận 1 phiếu vào sổ nợ.")).toBeVisible();
 
     // ⑥ Trả tiền hàng gộp 3tr vào đúng phiếu đó.
-    await page.goto("/tai-chinh?tab=dong-tien");
-    await page.getByRole("button", { name: "Trả tiền hàng" }).click();
+    await page.goto("/tai-chinh?tab=vay-no");
+    await page.locator("#no-phieu-nhap").getByRole("button", { name: "Trả tiền hàng" }).click();
     const formTra = page.getByRole("dialog");
     await formTra.getByLabel("Tổng số tiền trả").fill("3000000");
     const oPhieu = formTra.getByRole("textbox", { name: /^Trả phiếu / });
@@ -301,9 +317,12 @@ test.describe("Nợ phải trả — bật một lần rồi dùng", () => {
     await formTra.getByRole("button", { name: "Ghi trả tiền hàng" }).click();
     await expect(formTra).toBeHidden();
 
-    // ⑦ Chốt số dư tháng có mốc bật: KHÔNG còn câu "trừ nợ thẻ".
-    const card = page.getByTestId("so-du-chot-card");
-    await card.getByRole("button", { name: "Chốt số dư" }).click();
+    // ⑦ Chốt số dư tháng có mốc bật: KHÔNG còn câu "trừ nợ thẻ". "+ Ghi › Chốt số dư cuối tháng" mở tháng trước
+    // khi tháng đó còn chưa chốt — chốt sẵn tháng trước (nếu chưa có) để form mở đúng tháng chứa M.
+    await chotSanThangTruoc();
+    await page.goto("/tai-chinh?tab=tien");
+    await page.getByTestId("nut-ghi-nhanh").click();
+    await page.getByRole("menuitem", { name: /^Chốt số dư cuối tháng/ }).click();
     const formChot = page.getByRole("dialog");
     await expect(formChot.getByTestId("so-du-chot-sau-bat-no-phai-tra")).toBeVisible();
     await expect(formChot.getByTestId("so-du-chot-nhac-the-tin-dung")).toHaveCount(0);

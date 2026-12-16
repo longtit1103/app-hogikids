@@ -2,37 +2,45 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Filter } from "lucide-react";
+import { ChevronDown, Filter, Search, X } from "lucide-react";
 
 import { useOTimKiemUrl } from "@/components/shell/use-o-tim-kiem-url";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { NHAN_NGUON, type NguonHienThi } from "@/lib/expenses/nhan-nguon-chi-phi";
 import { cn } from "@/lib/utils";
 
-const SOURCE_OPTIONS: { slug: string; label: string }[] = [
-  { slug: "nhap_tay", label: "Nhập tay" },
-  { slug: "dinh_ky", label: "Định kỳ" },
-  { slug: "import", label: "Import" },
-  { slug: "ads_api", label: "Ads API" },
+/** Slug `?nguon=` → nhãn. Ba nguồn có slug riêng ở URL; "Kỳ vay" là nhãn hiển thị của dòng, không lọc được. */
+const SOURCE_OPTIONS: { slug: string; nhan: keyof typeof NHAN_NGUON }[] = [
+  { slug: "nhap_tay", nhan: "nhap-tay" },
+  { slug: "dinh_ky", nhan: "dinh-ky" },
+  { slug: "import", nhan: "import" },
+  { slug: "ads_api", nhan: "ads-api" },
 ];
+
+const nhanNguon = (n: NguonHienThi) => NHAN_NGUON[n];
+
+/** Nút mở popover lọc — cao ≥44px trên cảm ứng, gọn từ 768. */
+const NUT_LOC =
+  "hidden min-h-11 items-center gap-1.5 rounded-lg border border-hairline bg-white px-3 text-[13px] text-tq-chu hover:bg-surface-soft md:inline-flex md:min-h-9";
 
 type ExpenseTableToolbarProps = {
   categories: { id: string; name: string }[];
   channels: { id: string; name: string; color: string }[];
+  /** Nút bên phải thanh lọc: "+ Thêm chi phí" và menu ⋯ (server dựng, quyền do server quyết). */
+  hanhDong?: React.ReactNode;
 };
 
 /**
- * Toolbar lọc riêng của `ExpenseTable` (search + Danh mục/Kênh/Nguồn + Xóa
- * lọc), tách khỏi `expense-table.tsx` cho gọn (>200 dòng — quy ước
- * modularize). Đọc/ghi trực tiếp query string `?q=&danh_muc=&kenh=&nguon=` —
- * là 1 trong 2 sibling client component cùng đọc chung URL, không cần props qua lại với
- * `ExpenseTable`. Đổi filter luôn xóa `trang` (reset về trang 1); KHÔNG đụng
- * `sap_xep` (thuộc bảng, không phải toolbar).
+ * Thanh lọc của `ExpenseTable`: ô tìm + Danh mục/Kênh/Nguồn (popover từ 768; dưới đó gom "Lọc · N" vào
+ * bottom-sheet) + hàng chip lọc đang bật. Đọc/ghi trực tiếp query string `?q=&danh_muc=&kenh=&nguon=` — cùng
+ * nguồn sự thật với bảng và thanh tỉ lệ danh mục, không truyền props qua lại. Đổi bộ lọc luôn xóa `trang` (về
+ * trang 1) và ghi `tab=chi-phi`; KHÔNG đụng `sap_xep`/kỳ.
  */
-export function ExpenseTableToolbar({ categories, channels }: ExpenseTableToolbarProps) {
+export function ExpenseTableToolbar({ categories, channels, hanhDong }: ExpenseTableToolbarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -55,6 +63,7 @@ export function ExpenseTableToolbar({ categories, channels }: ExpenseTableToolba
       else params.delete(k);
     }
     params.delete("trang");
+    params.set("tab", "chi-phi");
     router.replace(`${pathname}?${params.toString()}`);
   }
 
@@ -81,22 +90,41 @@ export function ExpenseTableToolbar({ categories, channels }: ExpenseTableToolba
   }
 
   const categoryLabel = selectedCategoryIds.length ? `Danh mục · ${selectedCategoryIds.length}` : "Danh mục";
-  const channelLabel = !selectedChannel
-    ? "Kênh"
-    : selectedChannel === "none"
-      ? "Không gắn kênh"
-      : (channels.find((c) => c.id === selectedChannel)?.name ?? "Kênh");
+  const tenKenh =
+    selectedChannel === "none" ? "Không gắn kênh" : (channels.find((c) => c.id === selectedChannel)?.name ?? "Kênh");
+  const channelLabel = selectedChannel ? tenKenh : "Kênh";
   const sourceLabel = selectedSources.length ? `Nguồn · ${selectedSources.length}` : "Nguồn";
-  const popoverTriggerClass = cn(buttonVariants({ variant: "outline", size: "sm" }));
 
-  // Gọi như hàm thường (`{renderX()}`) — KHÔNG dùng thẻ JSX `<RenderX />` —
-  // xem ghi chú tương tự ở expense-table.tsx (tránh remount subtree mỗi
-  // lần gõ phím tìm kiếm).
+  // Chip lọc đang bật. Danh mục ẩn (id từ link drill của bảng Lãi/Lỗ) không có trong `categories` ⇒ nói thẳng.
+  const tenDanhMucDangLoc = selectedCategoryIds.map(
+    (id) => categories.find((c) => c.id === id)?.name ?? "danh mục ẩn",
+  );
+  const chipLoc: { khoa: string; nhan: string; bo: () => void }[] = [];
+  if (selectedCategoryIds.length > 0) {
+    chipLoc.push({
+      khoa: "danh_muc",
+      nhan: `Danh mục: ${tenDanhMucDangLoc.join(", ")}`,
+      bo: () => setParams({ danh_muc: undefined }),
+    });
+  }
+  if (selectedChannel) {
+    chipLoc.push({ khoa: "kenh", nhan: `Kênh: ${tenKenh}`, bo: () => setParams({ kenh: undefined }) });
+  }
+  if (selectedSources.length > 0) {
+    const ten = selectedSources.map((slug) => {
+      const o = SOURCE_OPTIONS.find((s) => s.slug === slug);
+      return o ? nhanNguon(o.nhan) : slug;
+    });
+    chipLoc.push({ khoa: "nguon", nhan: `Nguồn: ${ten.join(", ")}`, bo: () => setParams({ nguon: undefined }) });
+  }
+
+  // Gọi như hàm thường (`{renderX()}`) — KHÔNG dùng thẻ JSX `<RenderX />` — để không remount cả cây mỗi lần
+  // gõ phím tìm kiếm (hàm khai báo trong thân component là "kiểu component mới" ở mỗi lần render).
   function renderCategoryFilterList() {
     return (
       <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
         {categories.map((c) => (
-          <label key={c.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-soft">
+          <label key={c.id} className="flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-soft md:min-h-9">
             <Checkbox checked={selectedCategoryIds.includes(c.id)} onCheckedChange={() => toggleCategory(c.id)} />
             {c.name}
           </label>
@@ -106,15 +134,13 @@ export function ExpenseTableToolbar({ categories, channels }: ExpenseTableToolba
   }
 
   function renderChannelFilterList() {
+    const lop = "flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-soft md:min-h-9";
     return (
       <div className="flex flex-col gap-1">
         <button
           type="button"
           onClick={() => selectChannel("none")}
-          className={cn(
-            "rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-soft",
-            selectedChannel === "none" && "bg-surface-soft font-medium",
-          )}
+          className={cn(lop, selectedChannel === "none" && "bg-surface-soft font-medium")}
         >
           Không gắn kênh
         </button>
@@ -123,10 +149,7 @@ export function ExpenseTableToolbar({ categories, channels }: ExpenseTableToolba
             key={c.id}
             type="button"
             onClick={() => selectChannel(c.id)}
-            className={cn(
-              "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-soft",
-              selectedChannel === c.id && "bg-surface-soft font-medium",
-            )}
+            className={cn(lop, selectedChannel === c.id && "bg-surface-soft font-medium")}
           >
             <span className="size-2 rounded-full" style={{ backgroundColor: c.color }} />
             {c.name}
@@ -140,47 +163,91 @@ export function ExpenseTableToolbar({ categories, channels }: ExpenseTableToolba
     return (
       <div className="flex flex-col gap-1">
         {SOURCE_OPTIONS.map((s) => (
-          <label key={s.slug} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-soft">
+          <label key={s.slug} className="flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-soft md:min-h-9">
             <Checkbox checked={selectedSources.includes(s.slug)} onCheckedChange={() => toggleSource(s.slug)} />
-            {s.label}
+            {nhanNguon(s.nhan)}
           </label>
         ))}
       </div>
     );
   }
 
+  function renderOTim(className: string) {
+    return (
+      <div className={cn("relative", className)}>
+        <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-tq-chu-phu" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Tìm mô tả…"
+          aria-label="Tìm theo mô tả"
+          className="h-11 w-full pl-9 md:h-9"
+        />
+      </div>
+    );
+  }
+
   return (
     <>
-      {/* Toolbar desktop */}
-      <div className="hidden flex-wrap items-center gap-2 md:flex">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm mô tả…" className="w-full max-w-xs" />
-        <Popover>
-          <PopoverTrigger className={popoverTriggerClass}>{categoryLabel}</PopoverTrigger>
-          <PopoverContent className="w-56">{renderCategoryFilterList()}</PopoverContent>
-        </Popover>
-        <Popover>
-          <PopoverTrigger className={popoverTriggerClass}>{channelLabel}</PopoverTrigger>
-          <PopoverContent className="w-56">{renderChannelFilterList()}</PopoverContent>
-        </Popover>
-        <Popover>
-          <PopoverTrigger className={popoverTriggerClass}>{sourceLabel}</PopoverTrigger>
-          <PopoverContent className="w-48">{renderSourceFilterList()}</PopoverContent>
-        </Popover>
-        {hasAnyFilter && (
-          <button type="button" onClick={clearFilters} className="text-sm text-primary hover:underline">
-            Xóa lọc
-          </button>
-        )}
-      </div>
-
-      {/* Toolbar mobile */}
-      <div className="flex items-center gap-2 md:hidden">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm mô tả…" className="w-full" />
-        <Button type="button" variant="outline" size="sm" onClick={() => setMobileOpen(true)}>
+      {/* MỘT hàng flex-wrap dùng chung mọi cỡ (hành động chỉ dựng một lần): dưới 768 ô tìm chiếm riêng một
+          hàng rồi tới "Lọc · N" + hành động; từ 768 ô tìm + ba popover + hành động nằm cùng hàng. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {renderOTim("w-full md:w-auto md:max-w-sm md:min-w-[220px] md:flex-1")}
+        <Button type="button" variant="outline" className="h-11 px-3 md:hidden" onClick={() => setMobileOpen(true)}>
           <Filter className="size-4" />
           Lọc{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
         </Button>
+        <Popover>
+          <PopoverTrigger className={NUT_LOC}>
+            {categoryLabel}
+            <ChevronDown aria-hidden="true" className="size-3.5" />
+          </PopoverTrigger>
+          <PopoverContent className="w-56">{renderCategoryFilterList()}</PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger className={NUT_LOC}>
+            {channelLabel}
+            <ChevronDown aria-hidden="true" className="size-3.5" />
+          </PopoverTrigger>
+          <PopoverContent className="w-56">{renderChannelFilterList()}</PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger className={NUT_LOC}>
+            {sourceLabel}
+            <ChevronDown aria-hidden="true" className="size-3.5" />
+          </PopoverTrigger>
+          <PopoverContent className="w-48">{renderSourceFilterList()}</PopoverContent>
+        </Popover>
+        {hanhDong && <div className="ml-auto flex items-center gap-2">{hanhDong}</div>}
       </div>
+
+      {hasAnyFilter && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="chip-loc-dang-bat">
+          {chipLoc.map((c) => (
+            <span
+              key={c.khoa}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-hairline bg-surface-soft pr-1 pl-3 text-[13px] text-tq-chu"
+            >
+              {c.nhan}
+              <button
+                type="button"
+                aria-label={`Bỏ lọc ${c.nhan}`}
+                onClick={c.bo}
+                className="inline-grid size-8 place-items-center rounded-full hover:bg-white md:size-6"
+              >
+                <X className="size-3.5" />
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="inline-flex min-h-11 items-center px-1 text-[13px] text-primary underline md:min-h-8"
+          >
+            Xóa lọc
+          </button>
+        </div>
+      )}
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto">
@@ -203,11 +270,11 @@ export function ExpenseTableToolbar({ categories, channels }: ExpenseTableToolba
           </div>
           <SheetFooter>
             {hasAnyFilter && (
-              <Button type="button" variant="ghost" onClick={clearFilters}>
+              <Button type="button" variant="ghost" className="h-11" onClick={clearFilters}>
                 Xóa lọc
               </Button>
             )}
-            <Button type="button" onClick={() => setMobileOpen(false)}>
+            <Button type="button" className="h-11" onClick={() => setMobileOpen(false)}>
               Xong
             </Button>
           </SheetFooter>

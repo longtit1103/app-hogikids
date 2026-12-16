@@ -5,6 +5,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -13,13 +14,17 @@ import {
 } from "recharts";
 
 import { formatVnd, formatVndShort } from "@/lib/format";
-import type { DiemSoDu } from "@/lib/so-quy/du-bao-quy-types";
+import type { DiemSoDu, KhoaNgay, KhoanDuKien } from "@/lib/so-quy/du-bao-quy-types";
 
 /**
  * Biểu đồ quỹ: 90 ngày gần nhất (đường liền, số ĐÃ xảy ra) nối tiếp dự báo 30 ngày (đường đứt) +
  * đường ngang ngưỡng "Quỹ tối thiểu". Nối liền tại hôm nay bằng cách lặp lại điểm CUỐI của `lichSu`
  * làm điểm NEO đầu tiên của nhánh dự báo — hai đường san sẻ đúng một toạ độ nên recharts vẽ liền
  * mạch, không có khoảng hở giữa nét liền và nét đứt.
+ *
+ * Props tuỳ chọn (trang Tài chính mới; không truyền ⇒ biểu đồ y như cũ): `soNgayLichSu` cắt lịch sử còn N ngày
+ * gần nhất, `khoanLon` đánh dấu khoản chi lớn trên đường dự báo, `suKien` đánh dấu sổ tiết kiệm đáo hạn (chỉ để
+ * biết — không nằm trong dự báo), `cao` đổi chiều cao (px). Tooltip kể tên khoản của đúng ngày đang chỉ.
  */
 
 const MAU_THUC = "#141413"; // --ink — số đã xảy ra
@@ -56,14 +61,19 @@ function buildDiem(lichSu: DiemSoDu[], duBao: DiemSoDu[]): DiemBieuDo[] {
  * của recharts, cùng khuôn `channel-trend-tooltip.tsx`. */
 type ChartTooltipPayloadItem = { dataKey?: unknown; value?: unknown };
 
+/** Khoản/sự kiện của từng ngày để tooltip kể tên (chuỗi đã định dạng sẵn). */
+type ChuThichNgay = ReadonlyMap<KhoaNgay, readonly string[]>;
+
 function TooltipNoiDung({
   active,
   payload,
   label,
+  chuThich,
 }: {
   active?: boolean;
   payload?: readonly ChartTooltipPayloadItem[];
   label?: unknown;
+  chuThich?: ChuThichNgay;
 }) {
   if (!active || !payload || payload.length === 0) return null;
   // Điểm neo (hôm nay) mang CẢ HAI key `thuc` + `duBao` — ưu tiên `thuc` trước để không gắn nhầm
@@ -81,8 +91,17 @@ function TooltipNoiDung({
         {formatVnd(Number(diem.value))}
         {laDuBao ? " (dự báo)" : ""}
       </p>
+      {(chuThich?.get(String(label)) ?? []).map((dong) => (
+        <p key={dong} className="mt-0.5 text-muted-foreground">
+          {dong}
+        </p>
+      ))}
     </div>
   );
+}
+
+function dinhDangKhoan(moTa: string, soTien: number, ghiChu = ""): string {
+  return `${moTa} ${soTien > 0 ? "+" : "−"}${formatVnd(Math.abs(soTien))}${ghiChu}`;
 }
 
 export function SoQuyBieuDoDuBao({
@@ -90,14 +109,32 @@ export function SoQuyBieuDoDuBao({
   duBao,
   nguong,
   nguongDaDat,
+  soNgayLichSu,
+  khoanLon = [],
+  suKien = [],
+  cao,
 }: {
   lichSu: DiemSoDu[];
   duBao: DiemSoDu[];
   nguong: number;
   nguongDaDat: boolean;
+  /** Chỉ vẽ N ngày lịch sử gần nhất (thiếu ⇒ toàn bộ). */
+  soNgayLichSu?: number;
+  /** Khoản chi lớn cần đánh dấu (ngày + số tiền có dấu). */
+  khoanLon?: readonly KhoanDuKien[];
+  /** Sự kiện chỉ để biết (sổ tiết kiệm đáo hạn) — không cộng vào dự báo. */
+  suKien?: readonly { ngay: KhoaNgay; soTien: number; moTa: string }[];
+  /** Chiều cao biểu đồ (px); thiếu ⇒ 256 như cũ. */
+  cao?: number;
 }) {
-  const diem = buildDiem(lichSu, duBao);
+  const lichSuHienThi = soNgayLichSu === undefined ? lichSu : lichSu.slice(-Math.max(1, soNgayLichSu));
+  const diem = buildDiem(lichSuHienThi, duBao);
   if (diem.length === 0) return null;
+  const soDuTheoNgay = new Map(diem.map((p) => [p.ngay, p.duBao ?? p.thuc]));
+  const chuThich = new Map<KhoaNgay, string[]>();
+  const them = (ngay: KhoaNgay, dong: string) => chuThich.set(ngay, [...(chuThich.get(ngay) ?? []), dong]);
+  for (const k of khoanLon) them(k.ngay, dinhDangKhoan(k.moTa, k.soTien));
+  for (const s of suKien) them(s.ngay, dinhDangKhoan(s.moTa, s.soTien, " · chưa tính vào dự báo"));
 
   return (
     <div>
@@ -119,9 +156,21 @@ export function SoQuyBieuDoDuBao({
             Quỹ tối thiểu
           </span>
         )}
+        {khoanLon.length > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full" style={{ backgroundColor: MAU_NGUONG }} />
+            Khoản chi lớn
+          </span>
+        )}
+        {suKien.length > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full border-2 border-[#7a7a7a] bg-white" />
+            Tiết kiệm đáo hạn (chưa tính)
+          </span>
+        )}
       </div>
 
-      <div className="mt-2 h-64 w-full">
+      <div className={cao === undefined ? "mt-2 h-64 w-full" : "mt-2 w-full"} style={cao === undefined ? undefined : { height: cao }}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={diem} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e6dfd8" vertical={false} />
@@ -140,7 +189,7 @@ export function SoQuyBieuDoDuBao({
               tickLine={false}
               width={64}
             />
-            <Tooltip content={TooltipNoiDung} />
+            <Tooltip content={(p) => <TooltipNoiDung {...p} chuThich={chuThich} />} />
             {nguongDaDat && (
               <ReferenceLine
                 y={nguong}
@@ -153,6 +202,18 @@ export function SoQuyBieuDoDuBao({
                 label={{ value: "Quỹ tối thiểu", position: "insideTopLeft", fill: MAU_NGUONG, fontSize: 11 }}
               />
             )}
+            {khoanLon.map((k, i) => {
+              const y = soDuTheoNgay.get(k.ngay);
+              return y === undefined ? null : (
+                <ReferenceDot key={`lon-${k.ngay}-${i}`} x={k.ngay} y={y} r={5} fill={MAU_NGUONG} stroke="#fff" strokeWidth={1.5} />
+              );
+            })}
+            {suKien.map((s, i) => {
+              const y = soDuTheoNgay.get(s.ngay);
+              return y === undefined ? null : (
+                <ReferenceDot key={`tk-${s.ngay}-${i}`} x={s.ngay} y={y} r={5} fill="#fff" stroke="#7a7a7a" strokeWidth={2} />
+              );
+            })}
             {/* Tắt hiệu ứng vẽ: đường "chạy" dần ~1,5s khiến khung trông TRỐNG ngay lúc trang hiện ra (và
                 ảnh chụp/e2e bắt nhầm lúc trống) — số dư quỹ cần đọc ngay, không cần diễn hoạt. Bậc thang
                 (`stepAfter`) chứ không cong mượt: số dư đổi theo TỪNG khoản, đường cong vẽ ra những số dư

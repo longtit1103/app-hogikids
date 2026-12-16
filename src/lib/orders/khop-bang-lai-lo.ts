@@ -10,7 +10,7 @@ import type { BoLocDonHang } from "@/lib/orders/don-hang-kieu-du-lieu";
  *
  * Chỉ dùng để quyết định câu chú thích cho người đọc — KHÔNG tham gia tính tiền (tiền do truy vấn trả,
  * Lãi/Lỗ do `pnl.ts` tính). Tên dòng trong câu chú thích là ĐÚNG nhãn bảng Lãi/Lỗ đang hiện
- * (`pnl-line-items.ts`): "Doanh thu" (đã trừ voucher), "Phí sàn", "Thực nhận từ sàn", "LN gộp",
+ * (`pnl-line-items.ts` qua `thayChuCam` của `/tai-chinh`): "Doanh thu" (đã trừ voucher), "Phí sàn", "Thực nhận từ sàn", "Lợi nhuận gộp",
  * "Phí sàn đơn hoàn/hủy". Bảng không có dòng nào bằng Σ tiền hàng, nên câu nói "Tiền hàng − voucher".
  * Lưới `tests/queries/orders-the-so-khop-calc-pnl.integration.test.ts` khẳng định từng đẳng thức với `calcPnl`.
  */
@@ -42,9 +42,9 @@ export function isFullCalendarMonth(range: { from: Date; to: Date }): boolean {
 /**
  * Bốn trạng thái đối chiếu (điều kiện chung: trọn một tháng dương lịch ∧ không kênh ∧ không tìm ∧ không chip;
  * sắp xếp/trang/đơn đang mở không đổi tập đơn):
- *  - `khop_tron`: đúng {hợp lệ} ⇒ mọi thẻ khớp, Lãi đơn = "LN gộp";
+ *  - `khop_tron`: đúng {hợp lệ} ⇒ mọi thẻ khớp, Lãi đơn = "Lợi nhuận gộp";
  *  - `khop_tru_phi_hoan_huy`: không lọc trạng thái (hoặc chọn đủ năm — bộ đọc URL đã bỏ trùng) ⇒ các thẻ tiền
- *    vẫn khớp, nhưng Lãi đơn = "LN gộp" − "Phí sàn đơn hoàn/hủy" (thẻ Lãi trừ phí sàn sàn giữ của đơn hoàn/hủy);
+ *    vẫn khớp, nhưng Lãi đơn = "Lợi nhuận gộp" − "Phí sàn đơn hoàn/hủy" (thẻ Lãi trừ phí sàn sàn giữ của đơn hoàn/hủy);
  *  - `khop_phi_hoan_huy`: đúng {hoàn, hủy} (đường bấm từ dòng "Phí sàn đơn hoàn/hủy") ⇒ chỉ số phí sàn đơn
  *    hoàn/hủy khớp dòng cùng tên;
  *  - `khong_khop`: còn lại.
@@ -66,7 +66,7 @@ export function khopBangLaiLo(b: BoLocDonHang): KhopBangLaiLo {
 /**
  * Câu chú thích dưới hàng thẻ (chữ thường, đọc được trên điện thoại — không dựa vào `title`). `null` khi
  * không khớp (thẻ tự hiện câu cảnh báo "Đang lọc"). Người thiếu quyền giá vốn không thấy thẻ Lãi ⇒ câu không
- * nhắc "Lãi đơn"/"LN gộp".
+ * nhắc "Lãi đơn"/"Lợi nhuận gộp".
  */
 export function chuThichKhopBangLaiLo(khop: KhopBangLaiLo, phiSanGiuHoanHuy: number, coQuyenGiaVon: boolean): string | null {
   if (khop.kieu === "khong_khop") return null;
@@ -75,8 +75,8 @@ export function chuThichKhopBangLaiLo(khop: KhopBangLaiLo, phiSanGiuHoanHuy: num
     return `Phí sàn đơn hoàn/hủy tháng ${khop.thang} (${phiHoanHuy}) khớp dòng “Phí sàn đơn hoàn/hủy” của bảng Lãi/Lỗ. Đơn hoàn/hủy không tính vào thẻ Tiền hàng và thẻ Tiền sau voucher và phí sàn.`;
   }
   const chung = `Số trên thẻ khớp bảng Lãi/Lỗ tháng ${khop.thang}: Tiền hàng − voucher = “Doanh thu” · phí sàn = “Phí sàn” · Tiền sau voucher và phí sàn = “Thực nhận từ sàn”`;
-  if (khop.kieu === "khop_tron") return coQuyenGiaVon ? `${chung} · Lãi đơn = “LN gộp”.` : `${chung}.`;
+  if (khop.kieu === "khop_tron") return coQuyenGiaVon ? `${chung} · Lãi đơn = “Lợi nhuận gộp”.` : `${chung}.`;
   return coQuyenGiaVon
-    ? `${chung} · Lãi đơn = “LN gộp” − “Phí sàn đơn hoàn/hủy” (${phiHoanHuy}).`
+    ? `${chung} · Lãi đơn = “Lợi nhuận gộp” − “Phí sàn đơn hoàn/hủy” (${phiHoanHuy}).`
     : `${chung} · phí sàn đơn hoàn/hủy (${phiHoanHuy}) = “Phí sàn đơn hoàn/hủy”.`;
 }

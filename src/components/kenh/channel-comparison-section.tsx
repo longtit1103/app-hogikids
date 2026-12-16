@@ -19,8 +19,8 @@ type ViewMode = "card" | "table";
 /**
  * Header "Kênh" + toggle "So với kỳ trước" + segmented Card⇄Bảng,
  * và vùng so sánh bên dưới (card grid mặc định hoặc bảng). Cả 2 control cùng
- * ảnh hưởng cách render vùng so sánh nên sở hữu state ở 1 component (khớp
- * pattern `expense-structure-chart.tsx`: toggle + nội dung trong cùng 1 file).
+ * ảnh hưởng cách render vùng so sánh nên sở hữu state ở 1 component (toggle +
+ * nội dung trong cùng 1 file).
  *
  * `channels` = MỌI kênh ĐANG BẬT trong Cài đặt, đã zero-fill ở page.tsx —
  * kênh 0 hoạt động trong kỳ vẫn phải có thẻ 0 ₫ (không được biến mất như kết
@@ -44,7 +44,7 @@ export function ChannelComparisonSection({
   const [viewMode, setViewMode] = useState<ViewMode>("card");
 
   // Đọc lựa chọn Card/Bảng đã nhớ trong phiên (chỉ ở client — tránh mismatch
-  // hydration nên đặt trong effect thay vì initializer, giống expense-structure-chart.tsx).
+  // hydration nên đặt trong effect thay vì initializer).
   useEffect(() => {
     const stored = window.sessionStorage.getItem(VIEW_MODE_STORAGE_KEY);
     if (stored === "card" || stored === "table") {

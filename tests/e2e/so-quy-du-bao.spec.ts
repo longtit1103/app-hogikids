@@ -2,11 +2,12 @@ import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 
 import { KEY_QUY_TOI_THIEU } from "@/lib/so-quy/du-bao-quy-queries";
 
+import { chonLoaiKhoanTien, moFormGhiKhoanTien } from "./doc-so-tai-chinh";
 import { testPrisma } from "./ingest-raw";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * E2E dự báo quỹ 30 ngày + cảnh báo "sắp cạn" — tab `/tai-chinh?tab=so-quy` + banner toàn app
+ * E2E dự báo quỹ + cảnh báo "sắp cạn" — khối Lịch tiền của tab `/tai-chinh?tab=tien` + banner toàn app
  * (`docCanhBaoSapCan` ở `(app)/layout.tsx`).
  *
  * Ngưỡng `Setting` (`soQuyQuyToiThieu`) là state TOÀN CỤC dùng chung với mọi spec khác đọc tab Sổ
@@ -31,13 +32,6 @@ async function login(page: Page): Promise<void> {
   await page.getByLabel("Mật khẩu", { exact: true }).fill(TEST_USER_PASSWORD);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).toHaveURL("/");
-}
-
-/** Chọn 1 mục trong base-ui Select trong dialog (trigger hiện `placeholder`) — cùng helper với
- * `so-quy-dong-chay.spec.ts`. */
-async function pickSelectOption(page: Page, placeholder: string, optionName: string): Promise<void> {
-  await page.getByText(placeholder, { exact: true }).click();
-  await page.getByRole("option", { name: optionName, exact: true }).click();
 }
 
 /** Mở form sửa ngưỡng, gõ `raw`, bấm Lưu. */
@@ -85,10 +79,8 @@ test.describe("Dự báo quỹ + cảnh báo sắp cạn", () => {
     page,
   }) => {
     // ① Đảm bảo sổ ĐÃ MỞ — ghi 1 dòng Thu khác qua UI (khuôn `so-quy-dong-chay.spec.ts`).
-    await page.goto("/tai-chinh?tab=dong-tien");
-    await page.locator("#ghi-tay").getByRole("button", { name: "+ Nhập quỹ" }).click();
-    const dialogGhiTay = page.getByRole("dialog");
-    await pickSelectOption(page, "Chọn loại khoản", "Thu khác");
+    const dialogGhiTay = await moFormGhiKhoanTien(page);
+    await chonLoaiKhoanTien(dialogGhiTay, "Tiền vào", "Thu khác");
     await dialogGhiTay.getByPlaceholder("0").fill("100000");
     await dialogGhiTay.locator("textarea").fill(descMoSo);
     await dialogGhiTay.getByRole("button", { name: "Lưu" }).click();
@@ -97,17 +89,15 @@ test.describe("Dự báo quỹ + cảnh báo sắp cạn", () => {
     // ①b Bơm THÊM 1 tỷ Thu khác — kéo sàn dự báo 30 ngày lên dương chắc chắn cho bước ⑥, bất kể DB
     // đang chạy tích luỹ bao lâu (xem docstring đầu file). Không ảnh hưởng bước ③–⑤: ngưỡng gần trần
     // vẫn chạm bình thường dù quỹ có thêm khoản này.
-    await page.goto("/tai-chinh?tab=dong-tien");
-    await page.locator("#ghi-tay").getByRole("button", { name: "+ Nhập quỹ" }).click();
-    const dialogBom = page.getByRole("dialog");
-    await pickSelectOption(page, "Chọn loại khoản", "Thu khác");
+    const dialogBom = await moFormGhiKhoanTien(page);
+    await chonLoaiKhoanTien(dialogBom, "Tiền vào", "Thu khác");
     await dialogBom.getByPlaceholder("0").fill("1000000000");
     await dialogBom.locator("textarea").fill(descBomThu);
     await dialogBom.getByRole("button", { name: "Lưu" }).click();
     await expect(page.getByText(/Đã ghi Thu khác/)).toBeVisible();
 
-    // ② Tab Sổ quỹ: khối dự báo hiện, biểu đồ render (có svg).
-    await page.goto("/tai-chinh?tab=so-quy");
+    // ② Tab Tiền & quỹ (khối Lịch tiền): khối dự báo hiện, biểu đồ render (có svg).
+    await page.goto("/tai-chinh?tab=tien");
     const khoiDuBao = page.getByTestId("so-quy-du-bao");
     await expect(khoiDuBao).toBeVisible();
     await expect(khoiDuBao.locator("svg").first()).toBeVisible();
@@ -122,14 +112,14 @@ test.describe("Dự báo quỹ + cảnh báo sắp cạn", () => {
     await expect(page.getByText(/Dự báo THẬN TRỌNG/)).toBeVisible();
 
     // ⑤ Banner toàn app hiện Ở TRANG KHÁC (dashboard) — chứng minh banner đọc từ layout, không
-    // phải trạng thái cục bộ của tab Sổ quỹ.
+    // phải trạng thái cục bộ của tab Tiền & quỹ.
     await page.goto("/");
     await expect(page.getByTestId("banner-du-bao-quy-sap-can")).toBeVisible();
 
     // ⑥ Đặt lại ngưỡng THẤP (1 — chỉ cần một ngưỡng chắc chắn dưới sàn dự báo; đặt đúng 0 kiểm riêng ở
     // bước ⑨) ⇒ hết cảnh báo ở CẢ HAI chỗ. Tất định nhờ khoản bơm ở bước ①b: sàn dự
     // báo giờ cao hơn ngưỡng 1 rất nhiều, không phụ thuộc dữ liệu nền tích luỹ.
-    await page.goto("/tai-chinh?tab=so-quy");
+    await page.goto("/tai-chinh?tab=tien");
     await datNguong(page, "1");
     await expect(page.getByText("Đã đặt quỹ tối thiểu")).toBeVisible();
     await expect(page.getByTestId("so-quy-du-bao-canh-bao")).toHaveCount(0);
@@ -138,7 +128,7 @@ test.describe("Dự báo quỹ + cảnh báo sắp cạn", () => {
     await expect(page.getByTestId("banner-du-bao-quy-sap-can")).toHaveCount(0);
 
     // ⑦ Nhập ngưỡng ÂM ⇒ lỗi hiện đúng ô, KHÔNG lưu (không có toast thành công).
-    await page.goto("/tai-chinh?tab=so-quy");
+    await page.goto("/tai-chinh?tab=tien");
     await datNguong(page, "-100000");
     await expect(page.getByTestId("so-quy-quy-toi-thieu-error")).toBeVisible();
     await expect(page.getByTestId("so-quy-quy-toi-thieu-error")).toContainText("âm");

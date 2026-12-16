@@ -10,7 +10,7 @@ import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
  * E2E hai chỗ giao diện của lượt báo lỗi n8n + cảnh báo hoá đơn TikTok trễ:
  *  (a) `/cai-dat` — khối cảnh báo từng luồng nêu CÂU LỖI lượt n8n mới nhất trong 48h
  *      (`SyncLog` ERROR có `stats.mode = "loi-luot-n8n"`, testid `loi-luot-n8n-<KIND>`);
- *  (b) khối Thẻ tín dụng ở `/tai-chinh?tab=dong-tien` — câu "Chưa có hoá đơn TikTok trừ thẻ từ …" kèm
+ *  (b) khối Thẻ tín dụng ở `/tai-chinh?tab=vay-no` (trước 15/12 nằm ở tab Dòng tiền) — câu "Chưa có hoá đơn TikTok trừ thẻ từ …" kèm
  *      chỉ dẫn xem lỗi lượt TikTok Business ở Cài đặt (testid `the-canh-bao-hoa-don-tiktok`).
  * Mỗi chỗ có ca dương và ca ngược (không có dữ liệu kích hoạt ⇒ không hiện).
  *
@@ -198,7 +198,7 @@ test.describe("Khối Thẻ tín dụng — cảnh báo hoá đơn TikTok trễ"
   test("chi tiêu TikTok vẫn về, không hoá đơn trừ thẻ ⇒ câu cảnh báo kèm chỉ dẫn xem lỗi lượt ở Cài đặt", async ({ page }) => {
     await dungDuLieu(false);
     await dangNhap(page);
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     await choTrangStreamXong(page); // ca "vắng" chỉ có nghĩa khi nội dung stream đã vào trang
     const canhBao = page.getByTestId("the-canh-bao-hoa-don-tiktok");
     await expect(canhBao).toBeVisible();
@@ -209,7 +209,7 @@ test.describe("Khối Thẻ tín dụng — cảnh báo hoá đơn TikTok trễ"
   test("có hoá đơn trừ thẻ từ D − 2 ⇒ khối Thẻ hiện thẻ nhưng không cảnh báo", async ({ page }) => {
     await dungDuLieu(true);
     await dangNhap(page);
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     await choTrangStreamXong(page); // ca "vắng" chỉ có nghĩa khi nội dung stream đã vào trang
     await expect(page.locator("#the-tin-dung").getByText(TEN_THE).first()).toBeVisible();
     await expect(page.getByTestId("the-canh-bao-hoa-don-tiktok")).toHaveCount(0);

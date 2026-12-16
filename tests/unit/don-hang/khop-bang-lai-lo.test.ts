@@ -6,8 +6,8 @@ import { chuThichKhopBangLaiLo, khopBangLaiLo } from "@/lib/orders/khop-bang-lai
 /**
  * Chú thích dưới bốn thẻ số chỉ được nói "khớp bảng Lãi/Lỗ" khi tập đơn đúng bằng tập bảng Lãi/Lỗ cộng
  * (trọn một tháng dương lịch, không kênh, không tìm, không chip), và phải nói ĐÚNG thẻ nào khớp dòng nào:
- *  - đúng tập đơn hợp lệ ⇒ khớp trọn (Lãi đơn = "LN gộp");
- *  - mọi trạng thái ⇒ vẫn khớp, nhưng Lãi đơn = "LN gộp" − "Phí sàn đơn hoàn/hủy" (nêu số);
+ *  - đúng tập đơn hợp lệ ⇒ khớp trọn (Lãi đơn = "Lợi nhuận gộp");
+ *  - mọi trạng thái ⇒ vẫn khớp, nhưng Lãi đơn = "Lợi nhuận gộp" − "Phí sàn đơn hoàn/hủy" (nêu số);
  *  - đúng tập hoàn/hủy ⇒ chỉ phí sàn đơn hoàn/hủy khớp dòng cùng tên;
  *  - còn lại ⇒ không khớp.
  * Sai một điều kiện mà vẫn khẳng định "khớp" là trấn an sai.
@@ -83,7 +83,7 @@ describe("chuThichKhopBangLaiLo — nói đúng thẻ nào khớp dòng nào c�
 
   it("khớp trọn, có quyền giá vốn: Tiền hàng − voucher = Doanh thu · Phí sàn · Tiền sau voucher và phí sàn · Lãi đơn = LN gộp", () => {
     expect(chuThichKhopBangLaiLo(tron, 26_000, true)).toBe(
-      "Số trên thẻ khớp bảng Lãi/Lỗ tháng 11/2026: Tiền hàng − voucher = “Doanh thu” · phí sàn = “Phí sàn” · Tiền sau voucher và phí sàn = “Thực nhận từ sàn” · Lãi đơn = “LN gộp”.",
+      "Số trên thẻ khớp bảng Lãi/Lỗ tháng 11/2026: Tiền hàng − voucher = “Doanh thu” · phí sàn = “Phí sàn” · Tiền sau voucher và phí sàn = “Thực nhận từ sàn” · Lãi đơn = “Lợi nhuận gộp”.",
     );
   });
 
@@ -92,12 +92,12 @@ describe("chuThichKhopBangLaiLo — nói đúng thẻ nào khớp dòng nào c�
     expect(chu).toBe(
       "Số trên thẻ khớp bảng Lãi/Lỗ tháng 11/2026: Tiền hàng − voucher = “Doanh thu” · phí sàn = “Phí sàn” · Tiền sau voucher và phí sàn = “Thực nhận từ sàn”.",
     );
-    expect(chu).not.toMatch(/Lãi đơn|LN gộp/);
+    expect(chu).not.toMatch(/Lãi đơn|LN gộp|Lợi nhuận gộp/);
   });
 
   it("mọi trạng thái, có quyền: nêu khoản chênh bằng số", () => {
     expect(chuThichKhopBangLaiLo(macDinh, 26_000, true)).toBe(
-      "Số trên thẻ khớp bảng Lãi/Lỗ tháng 11/2026: Tiền hàng − voucher = “Doanh thu” · phí sàn = “Phí sàn” · Tiền sau voucher và phí sàn = “Thực nhận từ sàn” · Lãi đơn = “LN gộp” − “Phí sàn đơn hoàn/hủy” (26.000 ₫).",
+      "Số trên thẻ khớp bảng Lãi/Lỗ tháng 11/2026: Tiền hàng − voucher = “Doanh thu” · phí sàn = “Phí sàn” · Tiền sau voucher và phí sàn = “Thực nhận từ sàn” · Lãi đơn = “Lợi nhuận gộp” − “Phí sàn đơn hoàn/hủy” (26.000 ₫).",
     );
   });
 
@@ -106,7 +106,7 @@ describe("chuThichKhopBangLaiLo — nói đúng thẻ nào khớp dòng nào c�
     expect(chu).toBe(
       "Số trên thẻ khớp bảng Lãi/Lỗ tháng 11/2026: Tiền hàng − voucher = “Doanh thu” · phí sàn = “Phí sàn” · Tiền sau voucher và phí sàn = “Thực nhận từ sàn” · phí sàn đơn hoàn/hủy (26.000 ₫) = “Phí sàn đơn hoàn/hủy”.",
     );
-    expect(chu).not.toMatch(/Lãi đơn|LN gộp/);
+    expect(chu).not.toMatch(/Lãi đơn|LN gộp|Lợi nhuận gộp/);
   });
 
   it("đúng tập hoàn/hủy: phí sàn đơn hoàn/hủy khớp dòng cùng tên (cả hai nhánh quyền)", () => {

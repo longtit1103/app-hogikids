@@ -27,7 +27,13 @@ const VUNG_STREAM_AN = 'div[hidden][id^="S\\3A"]';
  * Người dùng không thấy gì trong cả hai khe (vùng `hidden` không được vẽ) — đây là chuyện đọc DOM
  * sớm của test, không phải lỗi hiển thị.
  *
- * Điều kiện "xong": không còn khung chờ trang VÀ không còn vùng stream ẩn nào.
+ *  3. Stream xong CHƯA có nghĩa là React đã HYDRATE (gắn handler) — dev server CI biên dịch chunk JS
+ *     theo yêu cầu nên tới chậm hơn HTML. Bấm trong khe đó thì cú bấm mất: nút không mở hộp thoại,
+ *     "Xuất Excel" không tải, `<details>` không mở (trace CI 15/12: nút "+ Ghi" còn xám lúc bấm,
+ *     0,2s sau mới đen). Người dùng thật cũng có thể gặp nhưng bấm lại là được; test chỉ bấm một lần.
+ *
+ * Điều kiện "xong": không còn khung chờ trang, không còn vùng stream ẩn nào, VÀ mọi phần tử bấm được
+ * đã có fiber React (`__reactFiber$…` — React gắn lúc hydrate từng nút DOM).
  */
 export async function choTrangStreamXong(page: Page): Promise<void> {
   await expect(page.getByTestId("khung-cho-trang"), "khung chờ trang phải nhường chỗ cho nội dung").toHaveCount(0, {
@@ -37,6 +43,25 @@ export async function choTrangStreamXong(page: Page): Promise<void> {
     0,
     { timeout: 15_000 }
   );
+  await expect
+    // Trang đang chuyển hướng (redirect server/client) ⇒ ngữ cảnh JS cũ bị huỷ giữa chừng: coi như "chưa xong", hỏi lại.
+    .poll(() => page.evaluate(demPhanTuBamDuocChuaHydrate).catch(() => -1), {
+      message: "mọi nút/link/ô nhập phải được React hydrate trước khi test bấm",
+      timeout: 30_000,
+    })
+    .toBe(0);
+}
+
+/** Chạy TRONG trình duyệt: đếm phần tử bấm được mà React chưa gắn fiber (chưa hydrate). */
+function demPhanTuBamDuocChuaHydrate(): number {
+  const BAM_DUOC = 'button, summary, a[href], input, select, textarea, [role="tab"], [role="button"]';
+  // Tài liệu mới của lượt chuyển hướng chưa có <body> ⇒ chưa xong.
+  if (!document.body) return -1;
+  let chua = 0;
+  for (const el of document.body.querySelectorAll(BAM_DUOC)) {
+    if (!Object.keys(el).some((k) => k.startsWith("__reactFiber$"))) chua++;
+  }
+  return chua;
 }
 
 /**

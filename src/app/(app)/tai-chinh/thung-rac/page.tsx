@@ -1,6 +1,5 @@
 import { chuanHoaSearchParams, type SearchParamsTho } from "@/lib/chuan-hoa-search-params";
-import Link from "next/link";
-
+import { DauTrangConTaiChinh } from "@/components/tai-chinh/dau-trang-con-tai-chinh";
 import { ThungRacTable } from "@/components/thung-rac/thung-rac-table";
 import { docSoTrang, veTrangCuoiNeuVuot } from "@/lib/pagination";
 import { yeuCauQuyenTrang } from "@/lib/quyen/cong-trang";
@@ -35,13 +34,7 @@ export default async function ThungRacPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link href="/tai-chinh" className="w-fit text-sm text-muted-foreground hover:underline">
-          ‹ Tài chính
-        </Link>
-        <h1 className="font-serif text-2xl text-ink">Thùng rác</h1>
-        <p className="text-sm text-muted-foreground">{total} mục đã xoá</p>
-      </div>
+      <DauTrangConTaiChinh tieuDe="Thùng rác" href="/tai-chinh" dongPhu={`${total} mục đã xoá`} />
 
       {rows.length === 0 ? (
         <div className="rounded-xl border border-hairline p-8 text-center">

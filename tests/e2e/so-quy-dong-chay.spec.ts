@@ -2,13 +2,13 @@ import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 
 import { formatVnd } from "@/lib/format";
 
+import { chonLoaiKhoanTien, chonTrongNhom, docTienVnd, moFormGhiKhoanTien, timDongSoQuy } from "./doc-so-tai-chinh";
 import { testPrisma } from "./ingest-raw";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * E2E tab "Sổ quỹ" (dòng chạy) — `/tai-chinh?tab=so-quy`: mở sổ bằng một dòng ghi tay + thêm một
- * khoản chi qua UI ⇒ Sổ quỹ hiện đúng 2 dòng, số dư chạy đúng, "Cuối kỳ" khớp thẻ Quỹ tab Dòng tiền
- * cùng tháng.
+ * E2E khối Sổ quỹ (dòng chạy) của tab "Tiền & quỹ" — `/tai-chinh?tab=tien`: mở sổ bằng một dòng ghi tay +
+ * thêm một khoản chi qua UI ⇒ Sổ quỹ hiện đúng 2 dòng, số dư chạy đúng, cuối kỳ khớp khối Quỹ cùng tháng.
  *
  * DB e2e local tích luỹ CashMovement/Expense từ spec khác, còn DB e2e trên CI có thể CHƯA mở sổ
  * (mới tinh) — không giả định số tuyệt đối, chỉ so DELTA quanh khoản chi tự thêm SAU khi sổ đã mở. Trạng thái CHƯA MỞ SỔ CỐ Ý
@@ -25,31 +25,22 @@ async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL("/");
 }
 
-/** Chọn 1 mục trong base-ui Select trong dialog (trigger hiện `placeholder`) — cùng helper với các spec khác. */
-async function pickSelectOption(page: Page, placeholder: string, optionName: string): Promise<void> {
-  await page.getByText(placeholder, { exact: true }).click();
-  await page.getByRole("option", { name: optionName, exact: true }).click();
-}
-
-/** "1.234.567 ₫" / "−1.234.567 ₫" ⇒ số — cùng helper với `chot-so-du-cuoi-thang.spec.ts`. */
-function docTien(text: string): number {
-  const am = /[-−]/.test(text);
-  const n = Number(text.replace(/\D/g, ""));
-  return am ? -n : n;
-}
-
 /**
- * Đọc "Cuối kỳ" của thẻ Quỹ (tab Dòng tiền, `so-quy-card.tsx`) bằng text + DOM sibling — thẻ đó
- * không có `data-testid` riêng cho số này. Regex loại trừ nhãn "Cuối kỳ (sổ quỹ)" của thẻ Chốt số dư
- * cuối tháng (khác thẻ, trùng chữ đầu). Chỉ gọi khi sổ ĐÃ mở — chưa mở thì thẻ không có ô này.
+ * Cuối kỳ sổ quỹ tháng này trên khối Quỹ: ô "Hôm nay" khi không có khoản ghi trước, hoặc số "cuối tháng dự kiến"
+ * khi có — cả hai mang chung `so-quy-dong-chay-cuoi-ky`. Chỉ gọi khi sổ ĐÃ mở.
  */
-async function docCuoiKyTheQuy(page: Page): Promise<number> {
-  const nhan = page.locator("p", { hasText: /^Cuối kỳ(?!\s\(sổ)/ }).first();
-  const gia = nhan.locator("xpath=following-sibling::p[1]");
-  return docTien((await gia.innerText()).trim());
+async function docCuoiKyKhoiQuy(page: Page): Promise<number> {
+  return docTienVnd((await page.getByTestId("khoi-quy").getByTestId("so-quy-dong-chay-cuoi-ky").innerText()).trim());
 }
 
-test.describe("Sổ quỹ (dòng chạy) — tab Sổ quỹ", () => {
+/** Số dòng nhóm "Đã ghi trước — chưa tới ngày (N)" (0 khi không có nhóm). */
+async function soDongGhiTruoc(page: Page): Promise<number> {
+  const nhom = page.locator("#so-quy").getByText(/^Đã ghi trước — chưa tới ngày \(\d+\)$/);
+  if ((await nhom.count()) === 0) return 0;
+  return Number(/\((\d+)\)/.exec(await nhom.innerText())?.[1] ?? "0");
+}
+
+test.describe("Sổ quỹ (dòng chạy) — tab Tiền & quỹ", () => {
   const descThu = `E2E so quy dong chay thu ${Date.now()}`;
   const descChi = `E2E so quy dong chay chi ${Date.now()}`;
 
@@ -71,86 +62,75 @@ test.describe("Sổ quỹ (dòng chạy) — tab Sổ quỹ", () => {
     await login(page);
   });
 
-  test("mở sổ bằng 1 dòng ghi tay + 1 khoản chi ⇒ Sổ quỹ hiện đúng 2 dòng, Cuối kỳ khớp thẻ Quỹ", async ({
+  test("mở sổ bằng 1 dòng ghi tay + 1 khoản chi ⇒ Sổ quỹ hiện đúng 2 dòng, cuối kỳ khớp khối Quỹ", async ({
     page,
   }) => {
     // ① Thêm khoản Thu khác qua UI (ghi tay) — cùng luồng `tien-vao-khac.spec.ts`. Ghi TRƯỚC khi đọc
     // mốc: trên DB e2e mới tinh (CI) sổ CHƯA mở, và dòng ghi tay đầu tiên mở sổ với ngày mở = hôm nay
     // ⇒ mọi chi phí spec khác đã ghi hôm nay cũng vào quỹ cùng lúc. Mốc đọc trước khi mở sổ vì thế vô
     // nghĩa; mốc đọc SAU khi sổ đã mở thì delta quanh khoản chi dưới đây luôn đúng.
-    await page.goto("/tai-chinh?tab=dong-tien");
     const THU = 777_779;
-    await page.locator("#ghi-tay").getByRole("button", { name: "+ Nhập quỹ" }).click();
-    let dialog = page.getByRole("dialog");
-    await pickSelectOption(page, "Chọn loại khoản", "Thu khác");
+    let dialog = await moFormGhiKhoanTien(page);
+    await chonLoaiKhoanTien(dialog, "Tiền vào", "Thu khác");
     await dialog.getByPlaceholder("0").fill(String(THU));
     await dialog.locator("textarea").fill(descThu);
     await dialog.getByRole("button", { name: "Lưu" }).click();
     await expect(page.getByText(/Đã ghi Thu khác/)).toBeVisible();
 
-    // ② Cuối kỳ thẻ Quỹ khi sổ đã chắc chắn mở — mốc để tính delta, không giả định số tuyệt đối.
-    await page.goto("/tai-chinh?tab=dong-tien");
-    const truoc = await docCuoiKyTheQuy(page);
+    // ② Cuối kỳ khối Quỹ khi sổ đã chắc chắn mở — mốc để tính delta, không giả định số tuyệt đối.
+    await page.goto("/tai-chinh?tab=tien");
+    const truoc = await docCuoiKyKhoiQuy(page);
 
     // ③ Thêm khoản chi phí qua UI — cùng luồng `chi-phi.spec.ts`.
     const CHI = 234_567;
-    await page.goto("/tai-chinh?tab=so-chi-phi");
+    await page.goto("/tai-chinh?tab=chi-phi");
     await page.getByRole("button", { name: "+ Thêm chi phí" }).first().click();
     dialog = page.getByRole("dialog");
-    await pickSelectOption(page, "Chọn danh mục", "Đóng gói");
+    await chonTrongNhom(dialog, "Danh mục", "Đóng gói");
     await dialog.getByPlaceholder("0").fill(String(CHI));
     await dialog.locator("textarea").fill(descChi);
     await dialog.getByRole("button", { name: "Lưu" }).click();
     await expect(page.getByText(/Đã thêm chi phí/)).toBeVisible();
 
-    // ④ Cuối kỳ thẻ Quỹ sau khoản chi = mốc − Chi.
-    await page.goto("/tai-chinh?tab=dong-tien");
-    const sau = await docCuoiKyTheQuy(page);
+    // ④ Cuối kỳ khối Quỹ sau khoản chi = mốc − Chi.
+    await page.goto("/tai-chinh?tab=tien");
+    const sau = await docCuoiKyKhoiQuy(page);
     expect(sau).toBe(truoc - CHI);
 
-    // ⑤ Tab Sổ quỹ: đúng 2 dòng mang tên mình, KHÔNG banner lệch, Cuối kỳ = số vừa đọc ở ④.
-    await page.goto("/tai-chinh?tab=so-quy");
+    // ⑤ Không banner lệch. Số dư chạy đúng: dòng MỚI NHẤT của sổ (bất kể của ai) phải mang đúng cuối kỳ —
+    // chứng minh chuỗi cộng dồn đầu kỳ→...→cuối kỳ không rớt dòng nào. Sổ xếp mới nhất trước, riêng nhóm
+    // "Đã ghi trước" đứng đầu theo thứ tự ngày tăng ⇒ dòng mới nhất là dòng cuối nhóm đó (nếu có), không thì dòng đầu.
     await expect(page.getByTestId("so-quy-dong-chay-lech")).toHaveCount(0);
+    const ghiTruoc = await soDongGhiTruoc(page);
+    const dongMoiNhat = page.getByTestId("so-quy-dong-chay-row").nth(ghiTruoc > 0 ? ghiTruoc - 1 : 0);
+    await expect(dongMoiNhat).toContainText(formatVnd(sau));
 
-    const rowThu = page.getByTestId("so-quy-dong-chay-row").filter({ hasText: descThu });
-    await expect(rowThu).toBeVisible();
+    // ⑥ Đúng 2 dòng mang tên mình, đúng nguồn + số tiền (tìm theo diễn giải — sổ phân trang 20 dòng).
+    const rowThu = await timDongSoQuy(page, descThu);
+    await expect(rowThu).toHaveCount(1);
     await expect(rowThu).toContainText("Ghi tay");
     await expect(rowThu).toContainText(formatVnd(THU));
+    // ⑦a Ngày hôm nay ⇒ không mang dấu "dự kiến" (kiểm khi ô tìm còn đang lọc đúng dòng này).
+    await expect(rowThu).not.toContainText("dự kiến");
 
-    const rowChi = page.getByTestId("so-quy-dong-chay-row").filter({ hasText: descChi });
-    await expect(rowChi).toBeVisible();
+    const rowChi = await timDongSoQuy(page, descChi);
+    await expect(rowChi).toHaveCount(1);
     await expect(rowChi).toContainText("Chi phí");
     await expect(rowChi).toContainText(formatVnd(CHI));
-
-    const cuoiKyDongChay = docTien((await page.getByTestId("so-quy-dong-chay-cuoi-ky").innerText()).trim());
-    expect(cuoiKyDongChay).toBe(sau);
-
-    // ⑥ Số dư chạy đúng: dòng CUỐI CÙNG của bảng (bất kể của ai) phải khớp đúng Cuối kỳ — chứng minh
-    // chuỗi cộng dồn đầuKỳ→...→cuốiKỳ không rớt dòng nào (`dungDongChay` cộng dồn `soDu` từ `dauKy`).
-    const lastRow = page.getByTestId("so-quy-dong-chay-row").last();
-    await expect(lastRow).toContainText(formatVnd(cuoiKyDongChay));
-
-    // ⑦ Nhãn "Cuối kỳ" (bảo toàn — không tạo khoản ngày SAU hôm nay qua UI: server chặn future date
-    // cho GHI_TAY/CHI_PHI ở `ngayGhiTaySchema`, chi phí định kỳ backfill cũng chỉ sinh tới hôm nay
-    // (`ensure-recurring-expenses.ts`); nguồn còn lại tạo future date được CHỈ qua duyệt kỳ trả nợ
-    // trước hạn — đụng state Loan dùng chung, không tái tạo AN TOÀN ở spec này, nên chỉ khoá NHÁNH
-    // THƯỜNG): hai dòng vừa thêm đều ngày hôm nay ⇒ không mang dấu "(dự kiến)"; và khi ô "Quỹ tới hôm
-    // nay" không hiện thì nhãn "Cuối kỳ" phải trơn, không phải biến thể "(dự kiến hết tháng)".
-    await expect(rowThu).not.toContainText("dự kiến");
     await expect(rowChi).not.toContainText("dự kiến");
-    if ((await page.getByText("Quỹ tới hôm nay", { exact: true }).count()) === 0) {
-      const nhanCuoiKy = page.getByTestId("so-quy-dong-chay-cuoi-ky").locator("xpath=preceding-sibling::p[1]");
-      await expect(nhanCuoiKy).toHaveText("Cuối kỳ");
+
+    // ⑦ Bảo toàn nhánh thường (không tạo khoản ngày SAU hôm nay qua UI: server chặn future date cho
+    // GHI_TAY/CHI_PHI ở `ngayGhiTaySchema`, chi phí định kỳ backfill cũng chỉ sinh tới hôm nay): hai dòng vừa thêm
+    // đều ngày hôm nay ⇒ không mang dấu "dự kiến" (đã kiểm ở ⑥); và khi không có nhóm "Đã ghi trước" thì khối Quỹ
+    // KHÔNG hiện "cuối tháng dự kiến" (cuối kỳ nằm ở ô "Hôm nay").
+    if (ghiTruoc === 0) {
+      await expect(page.getByTestId("khoi-quy")).not.toContainText("cuối tháng dự kiến");
     }
 
-    // ⑧ Khối cảnh báo PARITY với thẻ Quỹ (tab Dòng tiền) — không giả định nội dung cụ thể (DB tích
-    // luỹ, cảnh báo có/không tuỳ thời điểm chạy): mỗi câu cảnh báo CÓ trên thẻ thì PHẢI có trên tab Sổ
-    // quỹ, và ngược lại. So bằng text toàn trang thay vì `data-testid` vì `so-quy-canh-bao.tsx` không
-    // export testid riêng cho khối này.
-    await page.goto("/tai-chinh?tab=dong-tien");
-    const textTheQuy = await page.locator("body").innerText();
-    await page.goto("/tai-chinh?tab=so-quy");
-    const textSoQuy = await page.locator("body").innerText();
+    // ⑧ Câu cảnh báo quỹ chỉ hiện MỘT chỗ trên tab (khối Quỹ và Sổ quỹ nay chung một tab — không lặp lại).
+    // Không giả định nội dung cụ thể (DB tích luỹ, cảnh báo có/không tuỳ thời điểm chạy).
+    await page.goto("/tai-chinh?tab=tien");
+    const textTab = await page.locator("main").innerText();
     const CAU_CANH_BAO = [
       "lệnh TikTok đã trả nhưng thiếu ngày",
       "thiếu tiền rút Shopee trước đó",
@@ -161,7 +141,7 @@ test.describe("Sổ quỹ (dòng chạy) — tab Sổ quỹ", () => {
       "khoản vay có kỳ trả nợ chưa ghi",
     ];
     for (const cau of CAU_CANH_BAO) {
-      expect(textSoQuy.includes(cau)).toBe(textTheQuy.includes(cau));
+      expect(textTab.split(cau).length - 1, cau).toBeLessThanOrEqual(1);
     }
   });
 });

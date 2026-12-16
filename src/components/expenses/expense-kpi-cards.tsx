@@ -1,86 +1,120 @@
-import { Badge } from "@/components/ui/badge";
-import { formatVnd } from "@/lib/format";
+import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
+import type { DateRange } from "@/lib/date-range";
 import type { ExpenseSummary } from "@/lib/expenses/expense-queries";
+import { nhanKySoSanh } from "@/lib/expenses/so-chi-phi-dieu-huong";
+import { formatPercent, formatVnd } from "@/lib/format";
+import { huyHieuSoSanh, type HuyHieu } from "@/lib/tai-chinh/huy-hieu-so-sanh";
+import { rutTrieu } from "@/lib/tai-chinh/rut-gon-so";
+import { cauQuangCaoChuaTruTinDung } from "@/lib/tai-chinh/tu-dien-thuat-ngu";
 import { cn } from "@/lib/utils";
 
 /**
- * Dải 3 KPI đầu `/chi-phi` — thuần hiển thị (server component, không state).
- * Cả 3 số đều là chi phí nên chiều "tốt/xấu" giống nhau: tăng chi (▲) = xấu
- * (`text-error`), giảm chi (▼) = tốt (`text-success`) — khác quy ước doanh thu.
+ * Ba thẻ đầu tab Sổ chi phí — thuần hiển thị (server component). Cả ba số đều là chi phí nên chiều tốt/xấu
+ * giống nhau: khoản PHÌNH RA (▲) là xấu, co lại (▼) là tốt (`huyHieuSoSanh(-số, -kỳ trước, false)`).
+ * Phép so GIỮ như cũ (khoảng liền trước cùng độ dài, `getExpenseSummary`); nhãn "so dd/MM–dd/MM" ghi đúng
+ * khoảng đó. Dưới 768 số tiền rút gọn "55,2 tr" (spec §7).
  */
 
-function formatPctChange(current: number, previous: number): number {
-  return ((current - previous) / previous) * 100;
-}
+const CAU_QUANG_CAO_KHONG_SO = "Số ads tự về mỗi đêm từ Meta/TikTok, chưa trừ tín dụng TikTok tặng (đã trừ ở Lãi/Lỗ).";
 
-/** So kỳ trước: badge "Mới" khi kỳ trước = 0, ngược lại mũi tên + % (làm tròn). */
-function DeltaVsPrev({ current, previous }: { current: number; previous: number }) {
-  if (previous === 0) {
-    return <Badge variant="outline">Mới</Badge>;
-  }
+const LOP_TONE: Record<HuyHieu["tone"], string> = {
+  tot: "bg-tq-tot-nen text-tq-tot-chu",
+  xau: "bg-tq-xau-nen text-tq-xau-chu",
+  trung: "bg-surface-soft text-tq-chu-phu",
+};
 
-  const pctChange = formatPctChange(current, previous);
-  if (pctChange === 0) {
-    return <span className="text-xs text-muted-foreground">0% so kỳ trước</span>;
-  }
-
-  const isIncrease = pctChange > 0; // tăng chi
+function HuyHieuSoKy({ hienTai, kyTruoc, nhanKy }: { hienTai: number; kyTruoc: number; nhanKy: string }) {
+  // Chi phí lưu số dương; đảo dấu để `huyHieuSoSanh` hiểu đây là khoản chi.
+  const h = huyHieuSoSanh(-hienTai, -kyTruoc, false);
   return (
-    <span className={cn("text-xs", isIncrease ? "text-error" : "text-success")}>
-      {isIncrease ? "▲" : "▼"} {Math.round(Math.abs(pctChange))}% so kỳ trước
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+      <span
+        data-tone={h.tone}
+        className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold", LOP_TONE[h.tone])}
+      >
+        {h.chu}
+      </span>
+      <span className="text-[11px] text-tq-chu-phu">{nhanKy}</span>
     </span>
   );
 }
 
-function KpiCard({
-  label,
-  value,
-  children,
-  caption,
-}: {
-  label: string;
-  value: React.ReactNode;
-  children?: React.ReactNode;
-  caption?: string;
-}) {
+function SoTien({ vnd, className }: { vnd: number; className?: string }) {
   return (
-    <div className="rounded-xl bg-surface-card p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 font-serif text-2xl text-ink">{value}</p>
-      {children && <div className="mt-1">{children}</div>}
-      {caption && <p className="mt-1 text-xs text-muted-foreground">{caption}</p>}
+    <>
+      <span className={cn("md:hidden", className)}>{rutTrieu(vnd)}</span>
+      <span className={cn("hidden md:inline", className)}>{formatVnd(vnd)}</span>
+    </>
+  );
+}
+
+function The({ nhan, hoi, children }: { nhan: string; hoi?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-hairline bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,.04)]">
+      <p className="flex items-center text-[13px] text-tq-chu-phu">
+        {nhan}
+        {hoi}
+      </p>
+      {children}
     </div>
   );
 }
 
-export function ExpenseKpiCards({ summary }: { summary: ExpenseSummary }) {
+export function ExpenseKpiCards({
+  summary,
+  range,
+  tinDungTiktok = null,
+}: {
+  summary: ExpenseSummary;
+  /** Kỳ đang xem — để nhãn "so …" ghi đúng khoảng liền trước. Thiếu ⇒ "so kỳ trước". */
+  range?: DateRange;
+  /**
+   * Tín dụng TikTok tặng của kỳ (đồng) cho câu "?" Quảng cáo; `null`/vắng ⇒ câu KHÔNG nêu số (người xem không
+   * có quyền thấy số lãi/lỗ thì không được đọc ra số tín dụng).
+   */
+  tinDungTiktok?: number | null;
+}) {
+  const nhanKy = range ? nhanKySoSanh(range) : "so kỳ trước";
+  const top = summary.topCategory;
+
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <KpiCard label="Tổng chi phí kỳ này" value={formatVnd(summary.total)}>
-        <DeltaVsPrev current={summary.total} previous={summary.totalPrev} />
-      </KpiCard>
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <The nhan="Tổng chi phí" hoi={<DauHoiThuatNgu khoa="tong-chi-phi" nhan="Tổng chi phí" />}>
+        <p className="mt-1.5 text-[22px] leading-tight font-semibold text-tq-chu-dam md:text-[26px]">
+          <SoTien vnd={summary.total} />
+        </p>
+        <div className="mt-1.5">
+          <HuyHieuSoKy hienTai={summary.total} kyTruoc={summary.totalPrev} nhanKy={nhanKy} />
+        </div>
+      </The>
 
-      <KpiCard
-        label="Danh mục lớn nhất"
-        value={summary.topCategory ? formatVnd(summary.topCategory.amount) : "—"}
-      >
-        {summary.topCategory && (
-          <div className="flex items-center gap-2">
-            <Badge className="bg-surface-cream-strong text-ink">{summary.topCategory.name}</Badge>
-            <span className="text-xs text-muted-foreground">
-              {Math.round(summary.topCategory.pct)}% trên tổng sổ
-            </span>
-          </div>
+      <The nhan="Danh mục lớn nhất">
+        <p className="mt-1.5 truncate text-[17px] leading-tight font-semibold text-tq-chu-dam md:text-[22px]">
+          {top ? `${top.name} · ${formatPercent(top.pct)}` : "—"}
+        </p>
+        {top && (
+          <p className="mt-1.5 text-xs text-tq-chu-phu">
+            <SoTien vnd={top.amount} />
+          </p>
         )}
-      </KpiCard>
+      </The>
 
-      <KpiCard
-        label="Chi phí Quảng cáo"
-        value={formatVnd(summary.adsTotal)}
-        caption="Số ads tự về mỗi đêm từ Meta/TikTok"
+      <The
+        nhan="Quảng cáo"
+        hoi={
+          <DauHoiThuatNgu
+            nhan="Quảng cáo"
+            noiDung={tinDungTiktok === null ? CAU_QUANG_CAO_KHONG_SO : cauQuangCaoChuaTruTinDung(tinDungTiktok)}
+          />
+        }
       >
-        <DeltaVsPrev current={summary.adsTotal} previous={summary.adsTotalPrev} />
-      </KpiCard>
+        <p className="mt-1.5 text-[22px] leading-tight font-semibold text-tq-chu-dam md:text-[26px]">
+          <SoTien vnd={summary.adsTotal} />
+        </p>
+        <div className="mt-1.5">
+          <HuyHieuSoKy hienTai={summary.adsTotal} kyTruoc={summary.adsTotalPrev} nhanKy={nhanKy} />
+        </div>
+      </The>
     </div>
   );
 }

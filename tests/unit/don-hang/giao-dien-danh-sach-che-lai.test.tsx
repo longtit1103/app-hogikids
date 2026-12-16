@@ -132,13 +132,13 @@ describe("TheSoDonHang", () => {
     expect(lech).toContain("3 đơn");
     const khop = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
     expect(khop).toContain("khớp bảng Lãi/Lỗ");
-    expect(khop).toContain("Lãi đơn = “LN gộp”.");
+    expect(khop).toContain("Lãi đơn = “Lợi nhuận gộp”.");
     expect(khop).not.toContain("<b>không</b>");
   });
 
   it("màn mặc định mọi trạng thái: chú thích nêu Lãi đơn = LN gộp − phí sàn đơn hoàn/hủy bằng số", () => {
     const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHOP_MAC_DINH} hrefThieuGiaVon={null} />);
-    expect(html).toContain("Lãi đơn = “LN gộp” − “Phí sàn đơn hoàn/hủy” (12.000 ₫).");
+    expect(html).toContain("Lãi đơn = “Lợi nhuận gộp” − “Phí sàn đơn hoàn/hủy” (12.000 ₫).");
     expect(html).not.toContain("Đang lọc");
   });
 

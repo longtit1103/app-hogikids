@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 
+import { addDays, startOfMonth, subMonths } from "date-fns";
+
+import { testPrisma } from "./ingest-raw";
 import { dangNhap, KHUNG_IPHONE } from "./mobile-helpers";
 
 /**
@@ -100,8 +103,30 @@ test.describe("Bộ chọn ngày — nhãn và số liệu cùng một khoảng 
   });
 });
 
-test.describe("Bộ chọn tháng Lãi/Lỗ, nhiều tab, nút Back", () => {
-  test("bộ chọn tháng: tháng cũ lưu cứng khoảng tháng; về đúng tháng hiện tại ⇒ lưu 'this_month'", async ({
+test.describe("Chọn tháng trong tab Lãi/Lỗ, nhiều tab, nút Back", () => {
+  // Bộ chọn tháng riêng của tab Lãi/Lỗ đã bỏ (chủ shop chốt 15/12 — một bộ chọn kỳ duy nhất trên thanh đầu); chọn
+  // tháng trong tab nay là bấm cột biểu đồ 12 tháng, đi CÙNG đường ghi cookie với thanh đầu. Bất biến giữ nguyên:
+  // tháng cũ lưu cứng khoảng trọn tháng, về đúng tháng hiện tại thì lưu "this_month".
+  //
+  // Tháng KHÔNG có dữ liệu thì tab hiện thẻ "Chưa có dữ liệu tháng…" thay cả biểu đồ — mồi một khoản chi ở tháng
+  // trước (và tháng này) để biểu đồ còn đó sau khi chọn tháng trước (DB e2e mới tinh không có gì).
+  const MO_TA_MOI = "E2E bo-chon-ngay — chi phí mồi biểu đồ";
+  test.beforeAll(async () => {
+    const db = testPrisma();
+    await db.expense.deleteMany({ where: { description: MO_TA_MOI } });
+    await db.expense.createMany({
+      data: [addDays(startOfMonth(subMonths(new Date(), 1)), 9), new Date()].map((date) => ({
+        date,
+        categoryId: "fixed",
+        amount: 1_000,
+        description: MO_TA_MOI,
+      })),
+    });
+  });
+  test.afterAll(async () => {
+    await testPrisma().expense.deleteMany({ where: { description: MO_TA_MOI } });
+  });
+  test("cột biểu đồ 12 tháng: tháng cũ lưu cứng khoảng tháng; về đúng tháng hiện tại ⇒ lưu 'this_month'", async ({
     page,
   }) => {
     await dangNhap(page);
@@ -109,15 +134,62 @@ test.describe("Bộ chọn tháng Lãi/Lỗ, nhiều tab, nút Back", () => {
     const dungThangTruoc = await dapAn(page, "/tai-chinh?tab=loi-lo&range=last_month");
     await page.goto("/tai-chinh?tab=loi-lo");
 
-    await page.getByLabel("Tháng trước", { exact: true }).click(); // nút ‹ của bộ chọn tháng
+    // Nhãn nút cột lấy từ đáp án server ("2026-11-01..2026-11-30" ⇒ "Tháng 11/2026"), không tự tính ngày.
+    const nhanCot = (khoang: string) => {
+      const [nam, thang] = khoang.split("-");
+      return `Tháng ${Number(thang)}/${nam}`;
+    };
+    const bieuDo = page.getByRole("region", { name: "Biểu đồ 12 tháng" });
+    await bieuDo.getByRole("button", { name: nhanCot(dungThangTruoc), exact: true }).press("Enter");
     await expect(page.locator("[data-khoang-server]")).toHaveAttribute("data-khoang-server", dungThangTruoc);
     const giaTri = async () =>
       (await page.context().cookies()).find((c) => c.name === "hogikids_khoang_ngay")?.value;
     expect(await giaTri()).toBe(dungThangTruoc);
 
-    await page.getByLabel("Tháng sau", { exact: true }).click(); // về đúng tháng hiện tại
+    await bieuDo.getByRole("button", { name: `${nhanCot(dungThangNay)} (tạm tính)`, exact: true }).press("Enter");
     await expect(page.locator("[data-khoang-server]")).toHaveAttribute("data-khoang-server", dungThangNay);
     expect(await giaTri()).toBe("this_month");
+  });
+
+  // Kỳ chung KHÔNG trọn tháng (spec §1): Lãi/Lỗ + Tiền & quỹ theo tháng chứa ngày CUỐI kèm câu chú thích; Sổ chi
+  // phí theo NGUYÊN kỳ; số "hôm nay" (Quỹ hôm nay) không theo kỳ; nhãn so sánh Lãi/Lỗ dựng từ `kySoSanh` (so tháng
+  // 11 — trọn tháng nếu tháng 12 đã qua, cùng kỳ nếu đang chạy).
+  test("kỳ 20/11–05/12: Lãi/Lỗ + Tiền theo tháng 12 kèm chú thích; Sổ chi phí đúng kỳ; Quỹ hôm nay không đổi", async ({
+    page,
+  }) => {
+    await dangNhap(page);
+    const KY = "tu=2026-11-20&den=2026-12-05";
+    const CHU_THICH = "Đang xem tháng chứa ngày 05/12 (kỳ đã chọn không trọn tháng)";
+    const dauTrang = page.locator("[data-khoang-server] h1 + p");
+
+    await page.goto(`/tai-chinh?tab=loi-lo&${KY}`);
+    await expect(page.locator("[data-khoang-server]")).toHaveAttribute("data-khoang-server", "2026-11-20..2026-12-05");
+    await expect(page.getByText(CHU_THICH, { exact: true })).toBeVisible();
+    await expect(dauTrang).toContainText(
+      /^Tháng 12\/2026 · (tạm tính, gồm khoản đã ghi trước · so cùng kỳ 1–\d{1,2}\/11|đủ tháng · so tháng 11)$/,
+      { useInnerText: true },
+    );
+
+    await page.goto(`/tai-chinh?tab=tien&${KY}`);
+    await expect(page.getByText(CHU_THICH, { exact: true })).toBeVisible();
+    await expect(dauTrang).toContainText("Tiền thật theo sổ quỹ · tháng 12/2026", { useInnerText: true });
+
+    await page.goto(`/tai-chinh?tab=chi-phi&${KY}`);
+    await expect(page.getByText(CHU_THICH, { exact: true })).toHaveCount(0);
+    await expect(dauTrang).toContainText("20/11/2026 – 05/12/2026", { useInnerText: true });
+
+    // Preset không trọn tháng ("7 ngày", "Hôm nay") cũng hiện câu chú thích ở tab theo tháng.
+    for (const preset of ["7d", "today"]) {
+      await page.goto(`/tai-chinh?tab=loi-lo&range=${preset}`);
+      await expect(page.getByText(/^Đang xem tháng chứa ngày \d{2}\/\d{2} \(kỳ đã chọn không trọn tháng\)$/), preset).toBeVisible();
+    }
+
+    // Quỹ hôm nay (Tổng quan) giống hệt giữa hai kỳ khác nhau — số tại hôm nay, không theo kỳ.
+    const theQuy = page.getByRole("link", { name: "Quỹ hôm nay, mở tab Tiền & quỹ" });
+    await page.goto(`/tai-chinh?tab=tong-quan&${KY}`);
+    const quyKyNay = await theQuy.locator("xpath=..").innerText();
+    await page.goto("/tai-chinh?tab=tong-quan&range=7d");
+    expect(await theQuy.locator("xpath=..").innerText()).toBe(quyKyNay);
   });
 
   test("hai tab: tab B đổi lựa chọn ⇒ tab A tự khớp nhãn với số (không phải F5)", async ({ page, context }) => {

@@ -35,9 +35,9 @@ afterEach(() => {
 function kiemKhoi(khoi: HTMLElement) {
   const links = within(khoi).getAllByRole("link");
   expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-    [expect.stringMatching(/^02\/11\/2026 · 30\.000\.000.* · Nhập hàng phiếu #9$/), "/tai-chinh?tab=so-chi-phi&tu=2026-11-02&den=2026-11-02"],
-    [expect.stringMatching(/^05\/11\/2026 · 1\.500\.000.* · Nhập lô áo$/), "/tai-chinh?tab=so-chi-phi&tu=2026-11-05&den=2026-11-05"],
-    ["và 3 dòng khác", "/tai-chinh?tab=so-chi-phi&tu=2026-11-01&den=2026-11-20"],
+    [expect.stringMatching(/^02\/11\/2026 · 30\.000\.000.* · Nhập hàng phiếu #9$/), "/tai-chinh?tab=chi-phi&tu=2026-11-02&den=2026-11-02"],
+    [expect.stringMatching(/^05\/11\/2026 · 1\.500\.000.* · Nhập lô áo$/), "/tai-chinh?tab=chi-phi&tu=2026-11-05&den=2026-11-05"],
+    ["và 3 dòng khác", "/tai-chinh?tab=chi-phi&tu=2026-11-01&den=2026-11-20"],
   ]);
   const chu = khoi.textContent ?? "";
   expect(chu).toContain("Ngày ghi nhầm (khoản thật diễn ra trước 01/11/2026) ⇒ sửa ngày về đúng ngày thật");

@@ -24,7 +24,7 @@ const ownerVaStaff = {
 describe("coTheVaoHref", () => {
   it("so theo phần đường dẫn, bỏ ?query và #hash", () => {
     expect(coTheVaoHref(["/don-hang"], "/don-hang?trang_thai=huy_bom")).toBe(true);
-    expect(coTheVaoHref(["/tai-chinh"], "/tai-chinh?tab=dong-tien#khoan-vay")).toBe(true);
+    expect(coTheVaoHref(["/tai-chinh"], "/tai-chinh?tab=vay-no#khoan-vay")).toBe(true);
     expect(coTheVaoHref(["/don-hang"], "/don-hang-khac")).toBe(false);
     expect(coTheVaoHref([], "/don-hang")).toBe(false);
   });

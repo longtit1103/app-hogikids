@@ -23,6 +23,8 @@ const THE_RONG: SoQuyThangDayDu = {
   dauKy: 0,
   thu: 0,
   chi: 0,
+  thuToiHomNay: 0,
+  chiToiHomNay: 0,
   cuoiKy: 0,
   quyHomNay: 0,
   truocMoSo: false,

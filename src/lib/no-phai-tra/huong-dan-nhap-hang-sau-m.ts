@@ -26,5 +26,5 @@ export function huongDanNhapHangSauM(nhanM: string): { truongHop: [string, strin
 
 /** Sổ chi phí mở đúng khoảng ngày `tu`..`den` (khoá `yyyy-MM-dd` giờ VN) — khuôn `?tu=&den=` của bộ chọn ngày. */
 export function hrefSoChiPhiTheoNgay(tu: string, den: string = tu): string {
-  return `/tai-chinh?tab=so-chi-phi&tu=${tu}&den=${den}`;
+  return `/tai-chinh?tab=chi-phi&tu=${tu}&den=${den}`;
 }

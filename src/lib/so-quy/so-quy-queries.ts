@@ -352,17 +352,27 @@ export async function tinhSoQuyThang(range: DateRange, ctxVao?: NguCanhLoc): Pro
   }
 
   const batDau = startOfDay(range.from) > d0 ? startOfDay(range.from) : d0;
-  const [truocThang, trongThang, toiHomNay, adsTiktok] = await Promise.all([
+  // MỘT mốc "bây giờ" cho cả quỹ hôm nay lẫn thu/chi tới hôm nay ⇒ đầu kỳ + thu − chi tới hôm nay = quỹ hôm nay.
+  const now = new Date();
+  // Kỳ còn ngày sau hôm nay (tháng đang chạy) ⇒ đọc thêm tổng [batDau, hôm nay] cho hai ô Thu / Chi; kỳ đã qua
+  // thì tổng đó chính là `trongThang`, khỏi đọc lại.
+  const kyConNgaySauHomNay = endOfDay(range.to) > endOfDay(now);
+  const [truocThang, trongThang, toiHomNay, adsTiktok, trongThangToiHomNay] = await Promise.all([
     // Rỗng khi kỳ bắt đầu ngay tại D0 (không có ngày nào trước đó để cộng).
     batDau <= d0 ? Promise.resolve({ ...TONG_RONG }) : docTongNguon(d0, subDays(batDau, 1), ctx),
     docTongNguon(batDau, range.to, ctx),
-    docTongNguon(d0, new Date(), ctx),
+    docTongNguon(d0, now, ctx),
     docAdsTiktok(d0, range.to, ctx),
+    kyConNgaySauHomNay ? docTongNguon(batDau, now, ctx) : Promise.resolve(null),
   ]);
   // Cảnh báo chạy SAU: cờ `adsViVuotSo` so hai số ads của chính cửa sổ vừa đọc, không đọc lại DB.
   // `dinhKyChuaGhi` neo TỚI HÔM NAY (giống `toiHomNay` ở trên) — cảnh báo nói về quỹ hiện tại của
   // chủ shop, không đổi theo tháng đang xem trên màn hình.
   const canhBao = await docCanhBao(d0, new Date(), adsTiktok);
 
-  return { ...ghepSoQuyThang(d0, truocThang, trongThang, toiHomNay, false), adsTiktok, canhBao };
+  return {
+    ...ghepSoQuyThang(d0, truocThang, trongThang, toiHomNay, false, trongThangToiHomNay ?? trongThang),
+    adsTiktok,
+    canhBao,
+  };
 }

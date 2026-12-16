@@ -3,31 +3,29 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp, ChevronsUpDown, Pencil, PencilLine, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
 import { ExpenseDeleteDialog } from "@/components/expenses/expense-delete-dialog";
 import { ExpenseFormModal, type ExpenseFormModalProps } from "@/components/expenses/expense-form-modal";
+import {
+  DanhMucDong,
+  KenhDong,
+  NgayDong,
+  NhanNguonDong,
+  NhanTruThe,
+  tenDanhMucDong,
+  ThaoTacDong,
+} from "@/components/expenses/expense-row-parts";
 import { ExpenseTableToolbar } from "@/components/expenses/expense-table-toolbar";
 import { SuaTienTruocMocModal } from "@/components/expenses/sua-tien-truoc-moc-modal";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatNgayVn } from "@/lib/dinh-dang-ngay-gio-vn";
+import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
 import type { ExpenseListParams, ExpenseRow } from "@/lib/expenses/expense-queries";
+import { laChuaToiNgay, nhanNgayChi } from "@/lib/expenses/so-chi-phi-dieu-huong";
 import { formatVnd } from "@/lib/format";
 import { lyDoKhongSuaTienTruocMoc } from "@/lib/no-phai-tra/sua-tien-truoc-moc";
 import { docSoTrang } from "@/lib/pagination";
-import { cn } from "@/lib/utils";
 import { PAGE_SIZE } from "@/lib/page-size";
-
-
-/** Route "Xem log" cho dòng ADS_API — mục Kết nối màn Cài đặt (SyncLog, phase 6). */
-const ADS_LOG_HREF = "/cai-dat#ket-noi";
-
-const ADS_SOURCE_LABEL: Record<string, string> = {
-  META: "Meta",
-  TIKTOK_ADS: "TikTok Ads",
-  SHOPEE_ADS: "Shopee Ads",
-};
+import { cn } from "@/lib/utils";
 
 const VALID_SORTS = ["date_desc", "date_asc", "amount_desc", "amount_asc"] as const;
 
@@ -35,42 +33,10 @@ function isValidSort(v: string | null): v is ExpenseListParams["sort"] {
   return (VALID_SORTS as readonly string[]).includes(v ?? "");
 }
 
-function sourceBadge(source: string) {
-  switch (source) {
-    case "ADS_API":
-      return <Badge className="bg-surface-cream-strong text-ink">Ads API</Badge>;
-    case "RECURRING":
-      return <Badge variant="outline">Định kỳ</Badge>;
-    case "IMPORT":
-      return <Badge variant="outline">Import</Badge>;
-    default:
-      return null; // MANUAL — trống theo brief
-  }
-}
-
 /**
- * Nhãn nhỏ "trừ thẻ <tên>" dưới mô tả: khoản chi này cộng vào dư nợ thẻ, quỹ chỉ giảm lúc trả thẻ —
- * nhìn bảng phải biết ngay vì số tiền vẫn vào Lãi/Lỗ như mọi dòng.
- */
-function NhanTruThe({ tenThe }: { tenThe: string | null }) {
-  if (tenThe === null) return null;
-  return <span className="block text-xs text-muted-foreground">trừ thẻ {tenThe}</span>;
-}
-
-function categoryLabelFor(row: ExpenseRow): string {
-  if (row.categoryId === "ads" && row.adsSource) {
-    return `${row.categoryName} · ${ADS_SOURCE_LABEL[row.adsSource] ?? row.adsSource}`;
-  }
-  return row.categoryName;
-}
-
-/**
- * `ExpenseTable` = filter hiện tại đọc thẳng từ URL (nguồn chuẩn duy nhất,
- * cùng cơ chế `ExpenseTableToolbar`/chart legend) — không cần props filter
- * từ RSC vì mọi client component ở trang này đều đọc chung `useSearchParams`.
- * "Không tìm thấy khoản chi phù hợp" dùng `hasAnyFilter` tính riêng ở đây
- * (trùng logic nhỏ với toolbar — chấp nhận vì 2 component độc lập qua URL,
- * giống cách `expense-structure-chart.tsx` cũng tự đọc `danh_muc`).
+ * Bảng Sổ chi phí. Bộ lọc đọc thẳng từ URL (nguồn chuẩn duy nhất, cùng cơ chế `ExpenseTableToolbar` và thanh
+ * tỉ lệ danh mục) — không cần props lọc từ RSC. Từ 1280: bảng thật 7 cột (tiêu đề dính); dưới đó: thẻ 2 tầng
+ * (ngày · danh mục · số tiền / mô tả / kênh · nguồn · thao tác) — bảng 7 cột không vừa mà không cuộn ngang.
  */
 type ExpenseTableProps = {
   rows: ExpenseRow[];
@@ -86,7 +52,13 @@ type ExpenseTableProps = {
   mocM?: Date | null;
   /** Người xem là CHỦ SHOP — lối sửa số tiền trước mốc chỉ dành cho chủ shop (action vẫn tự chặn vai khác). */
   laChuShop?: boolean;
+  /** Hôm nay do server truyền (không đọc đồng hồ ở client ⇒ không lệch lúc hydrate quanh nửa đêm). */
+  homNay?: Date;
+  /** Nút bên phải thanh lọc ("+ Thêm chi phí", menu ⋯). */
+  hanhDong?: React.ReactNode;
 };
+
+const TH = "sticky top-12 z-[1] bg-white px-3 py-2.5 text-left text-xs font-medium text-tq-chu-phu shadow-[0_1px_0_var(--hairline)]";
 
 export function ExpenseTable({
   rows,
@@ -98,10 +70,14 @@ export function ExpenseTable({
   theTinDung,
   mocM = null,
   laChuShop = false,
+  homNay,
+  hanhDong,
 }: ExpenseTableProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [homNayMacDinh] = useState(() => new Date());
+  const hom = homNay ?? homNayMacDinh;
 
   const [editingRow, setEditingRow] = useState<ExpenseRow | null>(null);
   const [deletingRow, setDeletingRow] = useState<ExpenseRow | null>(null);
@@ -120,37 +96,58 @@ export function ExpenseTable({
     if (next === "date_desc") params.delete("sap_xep");
     else params.set("sap_xep", next);
     params.delete("trang");
+    params.set("tab", "chi-phi");
     router.replace(`${pathname}?${params.toString()}`);
   }
 
   function clearFilters() {
     const params = new URLSearchParams(searchParams);
     for (const key of ["q", "danh_muc", "kenh", "nguon", "trang"]) params.delete(key);
+    params.set("tab", "chi-phi");
     router.replace(`${pathname}?${params.toString()}`);
   }
 
   function pageHref(nextPage: number): string {
     const params = new URLSearchParams(searchParams);
     params.set("trang", String(nextPage));
+    params.set("tab", "chi-phi");
     return `${pathname}?${params.toString()}`;
   }
 
   const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  const tuDong = count === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const denDong = Math.min(count, page * PAGE_SIZE);
 
-  // Gọi như hàm thường (`{renderX()}`) — KHÔNG dùng thẻ JSX `<RenderX />` —
-  // khai báo bên trong thân component nên nếu dùng dạng thẻ, React sẽ coi
-  // mỗi lần re-render là 1 component type mới và unmount/remount subtree.
-  function renderDateSortHead() {
-    const active = sort === "date_desc" || sort === "date_asc";
+  // Dòng ngày < M đủ tư cách (cùng luật thuần với server): lối DUY NHẤT đổi số tiền, tự ghi điều chỉnh mở sổ.
+  const coTheSuaTienTruocMoc = (row: ExpenseRow) =>
+    choPhepSua && laChuShop && row.source !== "ADS_API" && mocM !== null && lyDoKhongSuaTienTruocMoc(row, mocM) === null;
+
+  function thaoTac(row: ExpenseRow) {
+    return (
+      <ThaoTacDong
+        row={row}
+        choPhepSua={choPhepSua}
+        coTheSuaTienTruocMoc={coTheSuaTienTruocMoc(row)}
+        onSua={setEditingRow}
+        onXoa={setDeletingRow}
+        onSuaTien={setSuaTienRow}
+      />
+    );
+  }
+
+  // Gọi như hàm thường (`{renderX()}`) — KHÔNG dùng thẻ JSX `<RenderX />` — hàm khai báo trong thân component
+  // là "kiểu component mới" ở mỗi lần render ⇒ React unmount/remount cả cây (mất focus ô tìm kiếm).
+  function renderSortHead(nhan: string, giam: ExpenseListParams["sort"], tang: ExpenseListParams["sort"], canPhai: boolean) {
+    const active = sort === giam || sort === tang;
     return (
       <button
         type="button"
-        onClick={() => setSort(sort === "date_desc" ? "date_asc" : "date_desc")}
-        className="flex items-center gap-1 hover:text-ink"
+        onClick={() => setSort(sort === giam ? tang : giam)}
+        className={cn("flex items-center gap-1 hover:text-ink", canPhai && "ml-auto")}
       >
-        Ngày
+        {nhan}
         {active ? (
-          sort === "date_desc" ? (
+          sort === giam ? (
             <ArrowDown className="size-3.5" />
           ) : (
             <ArrowUp className="size-3.5" />
@@ -159,197 +156,152 @@ export function ExpenseTable({
           <ChevronsUpDown className="size-3.5 opacity-40" />
         )}
       </button>
-    );
-  }
-
-  function renderAmountSortHead() {
-    const active = sort === "amount_desc" || sort === "amount_asc";
-    return (
-      <button
-        type="button"
-        onClick={() => setSort(sort === "amount_desc" ? "amount_asc" : "amount_desc")}
-        className="flex w-full items-center justify-end gap-1 hover:text-ink"
-      >
-        Số tiền
-        {active ? (
-          sort === "amount_desc" ? (
-            <ArrowDown className="size-3.5" />
-          ) : (
-            <ArrowUp className="size-3.5" />
-          )
-        ) : (
-          <ChevronsUpDown className="size-3.5 opacity-40" />
-        )}
-      </button>
-    );
-  }
-
-  function renderRowActions(row: ExpenseRow) {
-    if (row.source === "ADS_API") {
-      return (
-        <div className="flex items-center justify-end gap-3">
-          <Link href={ADS_LOG_HREF} className="text-sm text-primary hover:underline">
-            Xem log
-          </Link>
-          <button
-            type="button"
-            disabled
-            title="Số ads tự về mỗi đêm từ Meta/TikTok — không xóa tay"
-            className="cursor-not-allowed text-muted-foreground opacity-50"
-          >
-            <Trash2 className="size-4" />
-          </button>
-        </div>
-      );
-    }
-    // Dòng ads (trên) chỉ có nút xoá đã khoá sẵn — không phải nút ghi. Dòng thường: Sửa/Xóa theo quyền.
-    if (!choPhepSua) return null;
-    // Dòng ngày < M đủ tư cách (cùng luật thuần với server): lối DUY NHẤT đổi số tiền, tự ghi điều chỉnh mở sổ.
-    const coTheSuaTienTruocMoc = laChuShop && mocM !== null && lyDoKhongSuaTienTruocMoc(row, mocM) === null;
-    return (
-      <div className="flex items-center justify-end gap-3">
-        {coTheSuaTienTruocMoc && (
-          <button
-            type="button"
-            aria-label="Sửa số tiền (trước ngày bật)"
-            title="Sửa số tiền (trước ngày bật)"
-            onClick={() => setSuaTienRow(row)}
-            className="text-muted-foreground hover:text-ink"
-          >
-            <PencilLine className="size-4" />
-          </button>
-        )}
-        <button
-          type="button"
-          aria-label="Sửa"
-          onClick={() => setEditingRow(row)}
-          className="text-muted-foreground hover:text-ink"
-        >
-          <Pencil className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label="Xóa"
-          onClick={() => setDeletingRow(row)}
-          className="text-muted-foreground hover:text-error"
-        >
-          <Trash2 className="size-4" />
-        </button>
-      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <ExpenseTableToolbar categories={categories} channels={channels} />
+    <div className="rounded-xl border border-hairline bg-white">
+      <div className="flex flex-col gap-2.5 p-3 md:p-4">
+        <ExpenseTableToolbar categories={categories} channels={channels} hanhDong={hanhDong} />
+      </div>
 
       {rows.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-hairline bg-canvas px-6 py-12 text-center">
-          <p className="text-sm text-muted-foreground">Không tìm thấy khoản chi phù hợp</p>
+        <div className="flex flex-col items-center gap-2 border-t border-hairline px-6 py-12 text-center">
+          <p className="text-sm font-medium text-tq-chu-dam">Không có khoản chi nào khớp</p>
+          <p className="text-sm text-muted-foreground">Thử bỏ bớt bộ lọc hoặc đổi khoảng ngày.</p>
           {hasAnyFilter && (
-            <button type="button" onClick={clearFilters} className="text-sm text-primary hover:underline">
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="inline-flex min-h-11 items-center text-sm text-primary underline"
+            >
               Xóa lọc
             </button>
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-hairline">
-          {/* Desktop: bảng */}
-          <Table className="hidden md:table">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{renderDateSortHead()}</TableHead>
-                <TableHead>Danh mục</TableHead>
-                <TableHead>Mô tả</TableHead>
-                <TableHead>Kênh</TableHead>
-                <TableHead className="text-right">{renderAmountSortHead()}</TableHead>
-                <TableHead>Nguồn</TableHead>
-                <TableHead className="text-right">Thao tác</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+        <>
+          {/* Từ 1280: bảng thật */}
+          <table className="hidden w-full table-fixed border-t border-hairline text-sm xl:table">
+            <colgroup>
+              <col className="w-[92px]" />
+              <col className="w-[160px]" />
+              <col />
+              <col className="w-[120px]" />
+              <col className="w-[130px]" />
+              <col className="w-[104px]" />
+              <col className="w-[132px]" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th className={TH}>{renderSortHead("Ngày", "date_desc", "date_asc", false)}</th>
+                <th className={TH}>Danh mục</th>
+                <th className={TH}>Mô tả</th>
+                <th className={TH}>
+                  Kênh
+                  <DauHoiThuatNgu khoa="kenh" nhan="Kênh" />
+                </th>
+                <th className={cn(TH, "text-right")}>{renderSortHead("Số tiền", "amount_desc", "amount_asc", true)}</th>
+                <th className={TH}>
+                  Nguồn
+                  <DauHoiThuatNgu khoa="nguon-cp" nhan="Nguồn" />
+                </th>
+                <th className={cn(TH, "text-right")}>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
               {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="text-sm">{formatNgayVn(row.date, "dd/MM/yyyy")}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={row.categoryIsHidden ? "outline" : "secondary"}
-                      className={cn(row.categoryIsHidden && "text-muted-foreground")}
-                    >
-                      {categoryLabelFor(row)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-[240px] truncate" title={row.description}>
-                    {row.description || "—"}
+                <tr key={row.id} className="border-t border-hairline align-top">
+                  <td className="px-3 py-2.5">
+                    <NgayDong row={row} homNay={hom} />
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <DanhMucDong row={row} />
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span className="block truncate" title={row.description}>
+                      {row.description || "—"}
+                    </span>
                     <NhanTruThe tenThe={row.tenThe} />
-                  </TableCell>
-                  <TableCell>
-                    {row.channelName ? (
-                      <span className="flex items-center gap-1.5 text-sm">
-                        <span className="size-2 rounded-full" style={{ backgroundColor: row.channelColor ?? undefined }} />
-                        {row.channelName}
-                      </span>
-                    ) : (
-                      <span className="text-sm text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right text-sm">{formatVnd(row.amount)}</TableCell>
-                  <TableCell>{sourceBadge(row.source)}</TableCell>
-                  <TableCell>{renderRowActions(row)}</TableCell>
-                </TableRow>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <KenhDong row={row} />
+                  </td>
+                  <td className="px-3 py-2.5 text-right text-sm font-medium whitespace-nowrap text-tq-chu-dam tabular-nums">
+                    {formatVnd(row.amount)}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <NhanNguonDong row={row} />
+                  </td>
+                  <td className="px-2 py-1.5">{thaoTac(row)}</td>
+                </tr>
               ))}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
 
-          {/* Mobile: card dọc */}
-          <div className="flex flex-col gap-2 p-3 md:hidden">
-            {rows.map((row) => (
-              <div key={row.id} className="flex flex-col gap-1.5 rounded-lg border border-hairline p-3">
-                <div className="flex items-center justify-between">
-                  <Badge
-                    variant={row.categoryIsHidden ? "outline" : "secondary"}
-                    className={cn(row.categoryIsHidden && "text-muted-foreground")}
-                  >
-                    {categoryLabelFor(row)}
-                  </Badge>
-                  <span className="text-sm font-medium text-ink">{formatVnd(row.amount)}</span>
-                </div>
-                <p className="text-sm text-ink">{row.description || "—"}</p>
-                <NhanTruThe tenThe={row.tenThe} />
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>{formatNgayVn(row.date, "dd/MM/yyyy")}</span>
-                  <span className="flex items-center gap-1.5">
-                    {row.channelName && (
-                      <span className="size-2 rounded-full" style={{ backgroundColor: row.channelColor ?? undefined }} />
-                    )}
-                    {row.channelName ?? "Không gắn kênh"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  {sourceBadge(row.source) ?? <span />}
-                  {renderRowActions(row)}
-                </div>
-              </div>
-            ))}
-          </div>
+          {/* Dưới 1280: thẻ 2 tầng */}
+          <ul className="flex flex-col xl:hidden">
+            {rows.map((row) => {
+              const dm = tenDanhMucDong(row);
+              return (
+                <li key={row.id} className="flex flex-col gap-1 border-t border-hairline px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 text-sm text-tq-chu-dam">
+                      <span className="text-muted-foreground">{nhanNgayChi(row.date, hom)}</span>
+                      {" · "}
+                      <span className={cn(row.categoryIsHidden && "text-muted-foreground")}>
+                        {dm.phu ? `${dm.chinh} (${dm.phu})` : dm.chinh}
+                      </span>
+                      {laChuaToiNgay(row.date, hom) && (
+                        <span className="block text-xs text-muted-foreground">chưa tới ngày</span>
+                      )}
+                    </p>
+                    <span className="flex-none text-sm font-semibold whitespace-nowrap text-tq-chu-dam tabular-nums">
+                      {formatVnd(row.amount)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-tq-chu">{row.description || "—"}</p>
+                  <NhanTruThe tenThe={row.tenThe} />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <KenhDong row={row} khongGan="Không gắn kênh" />
+                      <NhanNguonDong row={row} />
+                    </span>
+                    {thaoTac(row)}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
 
           <div className="flex flex-col gap-2 border-t border-hairline px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Tổng: {count} khoản — {formatVnd(totalAmount)}
+              <span>
+                Tổng: {count} khoản — {formatVnd(totalAmount)}
+              </span>
+              <span className="ml-2 text-xs">
+                {tuDong}–{denDong} / {count}
+              </span>
             </span>
             <div className="flex items-center gap-1">
               <Link
                 href={pageHref(Math.max(1, page - 1))}
                 aria-disabled={page <= 1}
-                className={cn("rounded-md px-2 py-1 hover:bg-surface-soft", page <= 1 && "pointer-events-none opacity-40")}
+                className={cn(
+                  "inline-flex min-h-11 items-center rounded-md px-3 hover:bg-surface-soft md:min-h-9",
+                  page <= 1 && "pointer-events-none opacity-40",
+                )}
               >
                 ‹ Trước
               </Link>
+              <span className="px-1 text-xs">
+                Trang {Math.min(page, totalPages)}/{totalPages}
+              </span>
               <Link
                 href={pageHref(Math.min(totalPages, page + 1))}
                 aria-disabled={page >= totalPages}
                 className={cn(
-                  "rounded-md px-2 py-1 hover:bg-surface-soft",
+                  "inline-flex min-h-11 items-center rounded-md px-3 hover:bg-surface-soft md:min-h-9",
                   page >= totalPages && "pointer-events-none opacity-40",
                 )}
               >
@@ -357,7 +309,7 @@ export function ExpenseTable({
               </Link>
             </div>
           </div>
-        </div>
+        </>
       )}
 
       <ExpenseFormModal

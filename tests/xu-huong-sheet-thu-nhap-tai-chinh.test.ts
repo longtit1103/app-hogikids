@@ -16,6 +16,8 @@ const THANG: MonthlyTrendRow = {
   marginPct: 24,
   orderCount: 120,
   returnBomRatePct: 3.2,
+  doanhThu: 50_000_000,
+  chiPhiVanHanh: 10_000_000,
 };
 
 describe("buildTrendSheetRows — cột Thu nhập tài chính", () => {

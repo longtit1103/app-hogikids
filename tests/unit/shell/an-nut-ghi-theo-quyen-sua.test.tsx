@@ -10,16 +10,13 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ExpenseTable } from "@/components/expenses/expense-table";
-import { CashMovementAddButton } from "@/components/finance/cash-movement-add-button";
 import { SoDuChotThangButton } from "@/components/finance/so-du-chot-thang-button";
 import { SoDuChotThangCard } from "@/components/finance/so-du-chot-thang-card";
-import { SoQuyCard } from "@/components/finance/so-quy-card";
 import { DuyetChiPhiNhapHang } from "@/components/nhap-hang/duyet-chi-phi-nhap-hang";
 import { SyncNowButton } from "@/components/shell/sync-now-button";
 import { TienDiDau } from "@/components/trang-chu/tien-di-dau";
 import type { ExpenseRow } from "@/lib/expenses/expense-queries";
 import type { DoiChieuSoDuChot } from "@/lib/so-quy/doi-chieu-so-du-chot";
-import type { SoQuyThangDayDu } from "@/lib/so-quy/so-quy-queries";
 import type { ChiaChiPhi } from "@/lib/trang-chu/chia-chi-phi";
 
 /**
@@ -41,21 +38,6 @@ describe("SyncNowButton — chỉ khi có cai-dat:sua", () => {
     expect(SyncNowButton({ choPhepDongBo: false, trongTopbar: true })).toBeNull();
     const nut = SyncNowButton({ choPhepDongBo: true });
     expect(isValidElement(nut)).toBe(true);
-  });
-});
-
-describe("SoQuyCard chưa mở sổ — nút + Nhập quỹ", () => {
-  const chuaMoSo = { d0: null } as unknown as SoQuyThangDayDu;
-  const props = { soQuy: chuaMoSo, isCurrentMonth: true, soKhoanVayCoKyCho: 0, loans: [], tietKiem: null };
-
-  it("thiếu cờ ⇒ không nút ghi, không mời bấm", () => {
-    const cay = SoQuyCard(props);
-    expect(timPhanTu(cay, CashMovementAddButton)).toHaveLength(0);
-    expect(renderToStaticMarkup(cay)).not.toContain("Nhập quỹ");
-  });
-
-  it("choPhepNhapQuy ⇒ có nút", () => {
-    expect(timPhanTu(SoQuyCard({ ...props, choPhepNhapQuy: true }), CashMovementAddButton)).toHaveLength(1);
   });
 });
 

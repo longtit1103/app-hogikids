@@ -120,7 +120,6 @@ describe("quét mã nguồn: chữ trên nền tối dùng token on-dark", () =>
     "components/inventory/inventory-kpi-cards.tsx": { ham: ["Card"] },
     "components/orders/order-returned-panel.tsx": { ham: null },
     "components/orders/order-profit-tree.tsx": { ham: ["rowBandClass"] },
-    "components/bao-cao/pnl-tab.tsx": { ham: ["DeltaText", "DeltaCell", "rowBandClass"] },
   };
 
   it("mọi file có bg-surface-dark đã được khai báo vùng rà", () => {

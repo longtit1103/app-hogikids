@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -38,8 +38,28 @@ const FILE_CAM = [
   "src/lib/reports/pnl-line-tree.ts",
   "src/lib/reports/pnl-percent-base.ts",
   "src/lib/reports/platform-fee-breakdown.ts",
+  // Trang Tài chính mới (12/2026): loader P&L của Tổng quan + tab Lãi/Lỗ.
+  "src/lib/tai-chinh/doc-lai-lo-tong-quan.ts",
+  "src/lib/tai-chinh/doc-du-lieu-lai-lo.ts",
+  // Giao diện Tổng quan + tab Lãi/Lỗ của trang Tài chính mới: dựng/hiện trực tiếp số P&L.
+  "src/components/tai-chinh/lai-lo/tab-lai-lo.tsx",
+  "src/components/tai-chinh/lai-lo/bang-lai-lo.tsx",
+  "src/components/tai-chinh/lai-lo/bieu-do-12-thang.tsx",
+  "src/components/tai-chinh/tong-quan/sparkline-lai-lo.tsx",
+  "src/components/tai-chinh/tong-quan/the-lai-lo-tong-quan.tsx",
+  "src/lib/tai-chinh/nhan-dong-lai-lo.ts",
 ];
-const THU_MUC_CAM = ["src/app/(app)/kenh"];
+/**
+ * Thư mục soi TOÀN BỘ. `src/lib/tai-chinh` + giao diện Tổng quan/Lãi/Lỗ (12/2026): trang Tài chính chỉ bày tiền
+ * thật và P&L — không file nào ở đó được đọc số sàn báo. Mọi thư mục PHẢI tồn tại (ca riêng bên dưới) — đổi tên/dời
+ * thư mục mà quên sửa lưới thì đỏ, không lặng lẽ rơi khỏi lưới.
+ */
+const THU_MUC_CAM = [
+  "src/app/(app)/kenh",
+  "src/lib/tai-chinh",
+  "src/components/tai-chinh/tong-quan",
+  "src/components/tai-chinh/lai-lo",
+];
 
 /**
  * Bảng Bronze CHỈ dành cho số sàn tham khảo. `RawTiktokBusinessGmvMaxItem` vào danh sách từ P2:
@@ -81,6 +101,11 @@ describe("mục Marketing không rò rỉ vào P&L", () => {
     for (const f of FILE_CAM) expect(moiFile.some((x) => x.file === f)).toBe(true);
     expect(moiFile.some((x) => x.file === "src/app/(app)/kenh/page.tsx")).toBe(true);
     expect(moiFile.some((x) => x.file === "src/app/(app)/kenh/[id]/page.tsx")).toBe(true);
+    expect(moiFile.some((x) => x.file === "src/lib/tai-chinh/kieu-du-lieu-tai-chinh.ts")).toBe(true);
+  });
+
+  it("mọi thư mục THU_MUC_CAM còn tồn tại", () => {
+    for (const d of THU_MUC_CAM) expect(existsSync(path.join(GOC, d)), d).toBe(true);
   });
 
   it("không file nào import reports/marketing", () => {

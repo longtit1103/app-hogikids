@@ -34,8 +34,9 @@ test.describe("PageTitle", () => {
       await datInset(page, INSET_IPHONE);
       await dangNhap(page);
       for (const [url, ten] of TRANG_MENU) {
-        await page.goto(url);
+          await page.goto(url);
         await expect(page.locator('main [data-slot="page-title"]'), url).toBeHidden();
+        await expect(page.locator("main [data-khoang-server] h1"), url).toBeHidden();
         await expect(page.locator("header h1"), url).toHaveText(ten);
       }
     });
@@ -67,7 +68,9 @@ test.describe("PageTitle", () => {
     await dangNhap(page);
     for (const [url, tenMenu] of TRANG_MENU) {
       await page.goto(url);
-      const tieuDe = page.locator('main [data-slot="page-title"]');
+      // Tài chính dựng khung tiêu đề riêng (dải đầu trang mang khoảng server đã đọc), không qua PageTitle.
+      const tieuDe =
+        url === "/tai-chinh" ? page.locator("main [data-khoang-server]") : page.locator('main [data-slot="page-title"]');
       await expect(tieuDe, url).toBeVisible();
       // Trang chủ: mục menu vẫn là "Dashboard" nhưng tiêu đề trong trang là "Tổng quan" (spec trang chủ).
       await expect(tieuDe.getByRole("heading", { level: 1 }), url).toHaveText(url === "/" ? "Tổng quan" : tenMenu);
@@ -165,10 +168,22 @@ test.describe("Bảng Lãi/Lỗ", () => {
   test.afterAll(async () => {
     await testPrisma().expense.deleteMany({ where: { description: MO_TA_SEED } });
   });
-  // `[data-slot="table-container"]` (khung trong của <Table>) — KHÔNG `div.overflow-x-auto`: wrapper
-  // ngoài cũng mang class đó ⇒ 2 phần tử, strict mode vỡ.
+  // Bảng Lãi/Lỗ là lưới vai trò bảng (không phải <table>): hàng tiêu đề ẩn dưới 1024px, mỗi dòng có
+  // 4 ô — dưới 1024px ô "% doanh thu" + "so kỳ trước" rớt xuống dòng phụ, nhãn đọc màn hình nằm sẵn.
   const khungBang = (page: import("@playwright/test").Page) =>
-    page.locator('[data-slot="table-container"]', { has: page.getByRole("columnheader", { name: /Khoản mục/ }) });
+    page.getByRole("table", { name: "Lãi/Lỗ theo khoản mục" });
+  const cotPhanTram = (page: import("@playwright/test").Page) =>
+    khungBang(page).getByRole("columnheader", { name: /^% doanh thu/ });
+  const cotSoSanh = (page: import("@playwright/test").Page) =>
+    // Cột thứ tư đổi tên theo kỳ so sánh ("So tháng trước" / "Cùng kỳ T11") — neo theo vị trí.
+    khungBang(page).getByRole("columnheader").nth(3);
+  /** Ô "% doanh thu" của dòng đầu có nằm DƯỚI ô tên khoản mục không (tức là rớt xuống dòng phụ). */
+  const phanTramXuongDong = async (page: import("@playwright/test").Page): Promise<boolean> => {
+    const dong = khungBang(page).locator('[role="row"][data-id]').first();
+    const ten = (await dong.getByRole("cell").nth(0).boundingBox())!;
+    const pct = (await dong.getByRole("cell").nth(2).boundingBox())!;
+    return pct.y >= ten.y + ten.height - 1;
+  };
 
   test.describe("mobile 390", () => {
     test.use({ viewport: KHUNG_IPHONE });
@@ -179,20 +194,22 @@ test.describe("Bảng Lãi/Lỗ", () => {
       await expect(khung).toBeVisible();
       expect(await khung.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await expect(page.getByRole("columnheader", { name: "% / Doanh thu" })).toBeHidden();
-      const phu = page.locator('[data-slot="pnl-dong-phu"]').first();
-      await expect(phu).toBeVisible();
-      await expect(phu).toContainText("Phần trăm doanh thu");
-      await expect(phu).toContainText("So tháng trước");
+      await expect(cotPhanTram(page)).toBeHidden();
+      const dong = khung.locator('[role="row"][data-id]').first();
+      await expect(dong.getByRole("cell").nth(2)).toBeVisible();
+      expect(await phanTramXuongDong(page)).toBe(true);
+      await expect(dong).toContainText("Phần trăm doanh thu");
+      await expect(dong).toContainText("So kỳ trước");
     });
     test("bản in: đủ 4 cột, không dòng phụ, tiêu đề trang vẫn ẩn như cũ", async ({ page }) => {
       await dangNhap(page);
       await page.goto("/tai-chinh?tab=loi-lo");
       await page.emulateMedia({ media: "print" });
-      await expect(page.getByRole("columnheader", { name: "% / Doanh thu" })).toBeVisible();
-      await expect(page.getByRole("columnheader", { name: "So tháng trước" })).toBeVisible();
-      await expect(page.locator('[data-slot="pnl-dong-phu"]').first()).toBeHidden();
+      await expect(cotPhanTram(page)).toBeVisible();
+      await expect(cotSoSanh(page)).toBeVisible();
+      expect(await phanTramXuongDong(page)).toBe(false);
       await expect(page.locator('main [data-slot="page-title"]')).toBeHidden();
+      await expect(page.locator("main [data-khoang-server] h1")).toBeHidden();
     });
   });
 
@@ -200,8 +217,9 @@ test.describe("Bảng Lãi/Lỗ", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await dangNhap(page);
     await page.goto("/tai-chinh?tab=loi-lo");
-    await expect(page.getByRole("columnheader", { name: "% / Doanh thu" })).toBeVisible();
-    await expect(page.locator('[data-slot="pnl-dong-phu"]').first()).toBeHidden();
+    await expect(cotPhanTram(page)).toBeVisible();
+    await expect(cotSoSanh(page)).toBeVisible();
+    expect(await phanTramXuongDong(page)).toBe(false);
   });
 });
 test.describe("Thẻ KPI", () => {
@@ -352,7 +370,7 @@ test.describe("Thanh tab dưới", () => {
 
     test("chạm lại tab đang đứng (khác query): vạch chờ KHÔNG kẹt", async ({ page }) => {
       await dangNhap(page);
-      await page.goto("/tai-chinh?tab=so-quy");
+      await page.goto("/tai-chinh?tab=tien");
       const thanh = page.getByRole("navigation", { name: "Điều hướng chính" });
       await thanh.getByRole("link", { name: "Tài chính" }).click();
       await expect(page).toHaveURL(/\/tai-chinh$/);

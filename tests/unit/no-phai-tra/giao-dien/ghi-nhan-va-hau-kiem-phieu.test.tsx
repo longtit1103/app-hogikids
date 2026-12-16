@@ -23,7 +23,7 @@ vi.mock("@/lib/actions/phieu-nhap-no", () => ({
   boQuaLechDaGiaiThich,
 }));
 
-import { hasPurchaseSpend } from "@/components/finance/cash-flow-tab";
+import { hasPurchaseSpend } from "@/lib/reports/co-nhap-hang-trong-ky";
 import { GhiNhanPhieuVaoSoNo } from "@/components/no-phai-tra/ghi-nhan-phieu-vao-so-no";
 import { HauKiemPhieuKhoi } from "@/components/no-phai-tra/hau-kiem-phieu-khoi";
 import type { PhieuChoGhiNo } from "@/lib/no-phai-tra/doc-phieu-cho-ghi-no";

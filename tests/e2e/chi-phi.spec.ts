@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 import { format, startOfMonth } from "date-fns";
 
+import { chonTrongNhom } from "./doc-so-tai-chinh";
 import { testPrisma } from "./ingest-raw";
 import { INGEST_SECRET_TEST, TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
@@ -24,10 +25,9 @@ async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL("/");
 }
 
-/** Chọn 1 mục trong base-ui Select đang hiển thị trong dialog (trigger hiện `placeholder`). */
-async function pickSelectOption(page: Page, placeholder: string, optionName: string): Promise<void> {
-  await page.getByText(placeholder, { exact: true }).click();
-  await page.getByRole("option", { name: optionName, exact: true }).click();
+/** Chọn danh mục trong form Thêm chi phí — danh mục là nhóm chip (thay `Select` cũ). */
+async function chonDanhMuc(page: Page, ten: string): Promise<void> {
+  await chonTrongNhom(page.getByRole("dialog"), "Danh mục", ten);
 }
 
 test.describe("Chi phí", () => {
@@ -44,7 +44,7 @@ test.describe("Chi phí", () => {
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByText("Thêm chi phí")).toBeVisible();
 
-      await pickSelectOption(page, "Chọn danh mục", "Đóng gói");
+      await chonDanhMuc(page, "Đóng gói");
       await dialog.getByPlaceholder("0").fill("350000");
       await dialog.locator("textarea").fill(desc);
       await dialog.getByRole("button", { name: "Lưu" }).click();
@@ -67,7 +67,7 @@ test.describe("Chi phí", () => {
     await page.getByRole("button", { name: "+ Thêm chi phí" }).first().click();
     const dialog = page.getByRole("dialog");
 
-    await pickSelectOption(page, "Chọn danh mục", "Quảng cáo");
+    await chonDanhMuc(page, "Quảng cáo");
     await dialog.getByPlaceholder("0").fill("500000");
 
     // Field "Nguồn ads" bắt buộc hiện ra và nút Lưu bị khoá tới khi chọn nguồn.
@@ -82,7 +82,7 @@ test.describe("Chi phí", () => {
     await page.getByRole("button", { name: "+ Thêm chi phí" }).first().click();
     const dialog = page.getByRole("dialog");
 
-    await pickSelectOption(page, "Chọn danh mục", "Đóng gói");
+    await chonDanhMuc(page, "Đóng gói");
     await dialog.getByPlaceholder("0").fill("350000");
     await expect(dialog.getByRole("button", { name: "Lưu" })).toBeEnabled();
 
@@ -97,7 +97,7 @@ test.describe("Chi phí", () => {
 
       await page.getByRole("button", { name: "+ Thêm chi phí" }).first().click();
       const dialog = page.getByRole("dialog");
-      await pickSelectOption(page, "Chọn danh mục", "Mặt bằng-cố định");
+      await chonDanhMuc(page, "Mặt bằng-cố định");
       await dialog.getByPlaceholder("0").fill("1200000");
       await dialog.locator("textarea").fill(desc);
       await dialog.getByRole("switch").click();
@@ -147,7 +147,7 @@ test.describe("Chi phí", () => {
       await page.goto("/tai-chinh?tab=so-chi-phi");
       await page.getByRole("button", { name: "+ Thêm chi phí" }).first().click();
       const dialog = page.getByRole("dialog");
-      await pickSelectOption(page, "Chọn danh mục", "Đóng gói");
+      await chonDanhMuc(page, "Đóng gói");
       await dialog.getByPlaceholder("0").fill("654321");
       await dialog.locator("textarea").fill(moTaMoi);
       await dialog.getByRole("switch").click();

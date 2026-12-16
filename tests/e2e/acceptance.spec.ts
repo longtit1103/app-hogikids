@@ -2,6 +2,7 @@ import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 import { format } from "date-fns";
 
 import { ingestPancake, resetRawPancake, testPrisma, type IngestInput } from "./ingest-raw";
+import { chonTrongNhom, docSoDongLaiLo } from "./doc-so-tai-chinh";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
@@ -34,47 +35,12 @@ async function postIngest(data: IngestInput): Promise<void> {
   await ingestPancake(data);
 }
 
-/** "−35.000 ₫" → -35000; "480.000 ₫" → 480000. Đảo ngược `formatVnd()` (U+2212 MINUS SIGN). */
-function parseVndText(text: string): number {
-  const negative = text.includes("−");
-  const digits = text.replace(/[^\d]/g, "");
-  const n = digits === "" ? 0 : Number(digits);
-  return negative ? -n : n;
-}
-
 /**
- * Đọc "Số tiền" (cột 2) của 1 dòng bảng P&L theo nhãn (vd "Doanh thu gộp", "COGS").
- * Tháng trống (chưa từng có đơn/chi phí nào) → PnlTab hiện empty-state thay vì
- * bảng — trả 0 cho mọi nhãn (baseline hợp lệ cho lần chạy đầu trên DB sạch).
- *
- * Ô nhãn (td đầu) có thể mang tiền tố "− "/"= " (quy ước `pnl-tab.tsx`
- * `displayValue()`) NÊN match theo regex neo `^...$` — nhưng phải neo trên
- * PHẦN TỬ Link/span chứa đúng `prefix+label` (phần tử con nhỏ nhất), KHÔNG
- * phải cả `<td>`: dòng "LN ròng" còn có Badge "tạm tính" nằm cùng ô (sibling),
- * dòng "COGS" còn có icon cảnh báo — neo cuối chuỗi trên CẢ Ô sẽ không bao
- * giờ khớp vì dính thêm text đó. `getByText` với regex neo chỉ khớp phần tử
- * có text NGUYÊN VẸN đúng chuỗi nên tự chọn đúng Link/span lá thay vì
- * `<td>`/`<tr>` cha. Cách này cũng tách "Phí sàn" khỏi "Phí sàn đơn hoàn/hủy"
- * (label dài hơn, cùng tiền tố) — substring match (`hasText` cả dòng) kiểu cũ
- * chỉ PASS nhờ `.first()` bắt đúng thứ tự DOM, mong manh khi thêm dòng mới.
+ * Đọc "Số tiền" của 1 dòng bảng Lãi/Lỗ theo NHÃN HIỂN THỊ — helper dùng chung `docSoDongLaiLo` (bảng mới là lưới
+ * `role="row"`; tháng trống ⇒ 0). Nhãn hiển thị mới: "Giá vốn hàng bán" (COGS), "Lợi nhuận gộp" (LN gộp),
+ * "Lợi nhuận ròng" (LN ròng); số giữ dấu hiển thị (dòng trừ mang dấu âm) như bảng cũ.
  */
-async function readPnlAmount(page: Page, label: string): Promise<number> {
-  if ((await page.getByText(/Chưa có dữ liệu tháng/).count()) > 0) return 0;
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const labelEl = page.getByText(new RegExp(`^(?:− |= )?${escaped}$`));
-  const row = page.locator("table tbody tr").filter({ has: labelEl }).first();
-  // `innerText` (chữ NGƯỜI DÙNG THẤY), KHÔNG `textContent`: ô "Số tiền" còn chứa dòng phụ mobile
-  // (% doanh thu · so tháng trước, `md:hidden`) — ẩn ở máy tính nhưng vẫn nằm trong textContent,
-  // chữ số của nó sẽ dính vào số tiền.
-  const amountText = await row.locator("td").nth(1).innerText();
-  return parseVndText(amountText);
-}
-
-/** Chọn 1 mục trong base-ui Select đang hiển thị trong dialog (trigger hiện `placeholder`) — khớp chi-phi.spec.ts. */
-async function pickSelectOption(page: Page, placeholder: string, optionName: string): Promise<void> {
-  await page.getByText(placeholder, { exact: true }).click();
-  await page.getByRole("option", { name: optionName, exact: true }).click();
-}
+const readPnlAmount = docSoDongLaiLo;
 
 test.describe("Acceptance", () => {
   // Bronze dedupe theo hash payload: raw sót từ lần chạy trước ⇒ land 0 ⇒ transform không chạy.
@@ -148,8 +114,8 @@ test.describe("Acceptance", () => {
     const initialCost = 40000;
 
     await page.goto("/tai-chinh?tab=loi-lo");
-    const cogsBefore = await readPnlAmount(page, "COGS");
-    const grossBefore = await readPnlAmount(page, "LN gộp");
+    const cogsBefore = await readPnlAmount(page, "Giá vốn hàng bán");
+    const grossBefore = await readPnlAmount(page, "Lợi nhuận gộp");
 
     await postIngest({
       products: [
@@ -194,8 +160,8 @@ test.describe("Acceptance", () => {
     const grossContribution1 = netRevenueContribution - cogsContribution1; // 115.000
 
     await page.goto("/tai-chinh?tab=loi-lo");
-    expect(await readPnlAmount(page, "COGS")).toBe(cogsBefore - cogsContribution1);
-    expect(await readPnlAmount(page, "LN gộp")).toBe(grossBefore + grossContribution1);
+    expect(await readPnlAmount(page, "Giá vốn hàng bán")).toBe(cogsBefore - cogsContribution1);
+    expect(await readPnlAmount(page, "Lợi nhuận gộp")).toBe(grossBefore + grossContribution1);
 
     // Sửa giá vốn ở /san-pham (COGS = giá vốn HIỆN HÀNH, không snapshot).
     // "AC2 Product" 1 biến thể → áp cấp sản phẩm không bung confirm.
@@ -212,8 +178,8 @@ test.describe("Acceptance", () => {
     const grossContribution2 = netRevenueContribution - cogsContribution2; // 75.000
 
     await page.goto("/tai-chinh?tab=loi-lo");
-    expect(await readPnlAmount(page, "COGS")).toBe(cogsBefore - cogsContribution2);
-    expect(await readPnlAmount(page, "LN gộp")).toBe(grossBefore + grossContribution2);
+    expect(await readPnlAmount(page, "Giá vốn hàng bán")).toBe(cogsBefore - cogsContribution2);
+    expect(await readPnlAmount(page, "Lợi nhuận gộp")).toBe(grossBefore + grossContribution2);
   });
 
   test("AC4 — công thức P&L khớp tay tính; RETURNED loại khỏi P&L; Nhập hàng KHÔNG vào P&L", async ({ page }) => {
@@ -238,9 +204,9 @@ test.describe("Acceptance", () => {
       platformFee: await readPnlAmount(page, "Phí sàn"),
       voucher: await readPnlAmount(page, "Giảm giá do người bán"),
       netRevenue: await readPnlAmount(page, "Thực nhận từ sàn"),
-      cogs: await readPnlAmount(page, "COGS"),
-      grossProfit: await readPnlAmount(page, "LN gộp"),
-      netProfit: await readPnlAmount(page, "LN ròng"),
+      cogs: await readPnlAmount(page, "Giá vốn hàng bán"),
+      grossProfit: await readPnlAmount(page, "Lợi nhuận gộp"),
+      netProfit: await readPnlAmount(page, "Lợi nhuận ròng"),
     };
 
     await postIngest({
@@ -301,26 +267,26 @@ test.describe("Acceptance", () => {
     expect(await readPnlAmount(page, "Phí sàn")).toBe(before.platformFee - feeOk);
     expect(await readPnlAmount(page, "Giảm giá do người bán")).toBe(before.voucher - voucherOk);
     expect(await readPnlAmount(page, "Thực nhận từ sàn")).toBe(before.netRevenue + netRevenueContribution);
-    expect(await readPnlAmount(page, "COGS")).toBe(before.cogs - cogsContribution);
-    expect(await readPnlAmount(page, "LN gộp")).toBe(before.grossProfit + grossContribution);
+    expect(await readPnlAmount(page, "Giá vốn hàng bán")).toBe(before.cogs - cogsContribution);
+    expect(await readPnlAmount(page, "Lợi nhuận gộp")).toBe(before.grossProfit + grossContribution);
     // Chưa có chi phí sổ nào từ fixture này → LN ròng đóng góp = LN gộp đóng góp.
     const netProfitAfterOrders = before.netProfit + grossContribution;
-    expect(await readPnlAmount(page, "LN ròng")).toBe(netProfitAfterOrders);
+    expect(await readPnlAmount(page, "Lợi nhuận ròng")).toBe(netProfitAfterOrders);
 
     // Thêm Expense danh mục "purchase" (Nhập hàng) qua UI → LN ròng KHÔNG đổi (dòng tiền, không phải P&L).
     const descNhapHang = `AC4 purchase excluded ${stamp}`;
     try {
-      await page.goto("/tai-chinh?tab=so-chi-phi");
+      await page.goto("/tai-chinh?tab=chi-phi");
       await page.getByRole("button", { name: "+ Thêm chi phí" }).first().click();
       const dialog = page.getByRole("dialog");
-      await pickSelectOption(page, "Chọn danh mục", "Nhập hàng");
+      await chonTrongNhom(dialog, "Danh mục", "Nhập hàng");
       await dialog.getByPlaceholder("0").fill("500000");
       await dialog.locator("textarea").fill(descNhapHang);
       await dialog.getByRole("button", { name: "Lưu" }).click();
       await expect(page.getByText(/Đã thêm chi phí/)).toBeVisible();
 
       await page.goto("/tai-chinh?tab=loi-lo");
-      expect(await readPnlAmount(page, "LN ròng")).toBe(netProfitAfterOrders);
+      expect(await readPnlAmount(page, "Lợi nhuận ròng")).toBe(netProfitAfterOrders);
     } finally {
       // Ngoài P&L nhưng VẪN trừ vào Sổ quỹ (mọi danh mục, kể cả "Nhập hàng") — không dọn thì tích luỹ
       // âm quỹ e2e mỗi lượt chạy (issue #247).

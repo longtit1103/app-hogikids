@@ -5,18 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { XacNhanHopThoai } from "@/components/ui/xac-nhan-hop-thoai";
+import { LOP_CHAN_FORM, LOP_HOP_THOAI_FORM, LOP_NUT_FORM } from "@/components/tai-chinh/ghi-nhanh/lop-hop-thoai-form";
+import { TieuDeHopThoaiForm } from "@/components/tai-chinh/ghi-nhanh/tieu-de-hop-thoai-form";
 import { createCashMovement, suaDieuChinhChuyenDoi, updateCashMovement } from "@/lib/actions/cash-movements";
 import {
   CASH_MOVEMENT_KIND_META,
@@ -35,8 +28,10 @@ import { formatAmountInput, loiVuotTranAmount, parseAmountInput } from "@/lib/fo
 import type { LuaChonDongTienNo } from "@/lib/no-phai-tra/lua-chon-dong-tien-no";
 import type { KhoanVayRow } from "@/lib/so-quy/khoan-vay-queries";
 import { ngayTruocMoSo } from "@/lib/so-quy/ngay-truoc-mo-so";
+import type { GoiYTheTra } from "@/lib/tai-chinh/dong-phu-ghi-nhanh";
 import type { SoTietKiemRow } from "@/lib/tiet-kiem/so-tiet-kiem-queries";
 
+import { CashMovementChonLoai, chieuCuaLoai, type ChieuTienForm, type LoaiTheoChieu } from "./cash-movement-chon-loai";
 import { HoSoNoSelect } from "./ho-so-no-select";
 import { KhoanVaySelect } from "./khoan-vay-select";
 import { locPhieuChoForm, locTheChoForm, locViChoForm } from "./loc-ho-so-no-cho-form";
@@ -55,7 +50,7 @@ const MUC_NAP_TU_NGAN_HANG = "Nạp từ ngân hàng (không qua thẻ)";
 function loaiChoChon(
   choPhepLoaiSoQuy: boolean,
   daBatNoPhaiTra: boolean
-): { vao: CashMovementKindGhiTay[]; ra: CashMovementKindGhiTay[] } {
+): LoaiTheoChieu {
   const cu = choPhepLoaiSoQuy ? CASH_MOVEMENT_KINDS : CASH_MOVEMENT_KINDS.filter((k) => !kindGanSoQuy(k));
   // 4 loại nợ phải trả CHỈ khi đã bật (server truyền `noPhaiTra`) VÀ có quyền Sổ quỹ — action đòi đúng hai
   // điều đó. `CUTOVER_*` KHÔNG BAO GIỜ ở đây: chỉ bước xác nhận bật tạo.
@@ -108,7 +103,19 @@ function lienKet(row: DongSua | undefined): LienKet {
   return { loanId: null, savingsId: null, cardId: null, phieuNhapId: null, viAdsId: null };
 }
 
-function buildInitialState(row: DongSua | undefined): FormState {
+/**
+ * Điền sẵn khi mở từ "+ Ghi" (không áp dụng khi sửa dòng). `kind` chỉ nhận khi nó nằm trong danh sách loại
+ * chọn được của form lúc này — không thì bỏ cả thẻ/số tiền kèm theo (loại bị cổng quyền / cổng nợ phải trả
+ * chặn thì dữ liệu điền kèm cũng vô nghĩa).
+ */
+export type MacDinhKhoanTien = {
+  chieu: "VAO" | "RA";
+  kind?: CashMovementKindGhiTay;
+  cardId?: string;
+  soTien?: number;
+};
+
+function buildInitialState(row: DongSua | undefined, macDinh: MacDinhKhoanTien | undefined, loai: LoaiTheoChieu): FormState {
   if (row) {
     return {
       date: formatNgayVn(row.date, QUERY_DATE_FORMAT),
@@ -123,14 +130,15 @@ function buildInitialState(row: DongSua | undefined): FormState {
       viAdsId: lienKet(row).viAdsId ?? "",
     };
   }
+  const kindHopLe = macDinh?.kind && [...loai.vao, ...loai.ra].includes(macDinh.kind) ? macDinh.kind : "";
   return {
     date: formatNgayVn(new Date(), QUERY_DATE_FORMAT),
-    kind: "",
-    amount: 0,
+    kind: kindHopLe,
+    amount: kindHopLe ? (macDinh?.soTien ?? 0) : 0,
     description: "",
     loanId: "",
     savingsId: "",
-    cardId: "",
+    cardId: kindHopLe ? (macDinh?.cardId ?? "") : "",
     phieuNhapId: "",
     viAdsId: "",
   };
@@ -158,7 +166,7 @@ function locKhoanVay(loans: KhoanVayRow[], kind: CashMovementKindGhiTay | "", lo
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs text-muted-foreground">{label}</label>
+      {label ? <label className="text-xs text-muted-foreground">{label}</label> : null}
       {children}
       {error && <p className="text-xs text-error">{error}</p>}
     </div>
@@ -186,6 +194,15 @@ export type CashMovementFormModalProps = {
    * Không truyền / null ⇒ form KHÔNG liệt kê 4 loại nợ (action cũng từ chối khi chưa bật).
    */
   noPhaiTra?: LuaChonDongTienNo | null;
+  /** Điền sẵn khi mở từ "+ Ghi" (chiều/loại/thẻ/số tiền). Mỗi lần mở lại với giá trị khác là một form mới. */
+  macDinh?: MacDinhKhoanTien;
+  /**
+   * Có ⇒ chọn chip "Trả tiền hàng" (khi THÊM mới) KHÔNG đổi loại mà gọi hàm này để host mở form trả tiền hàng
+   * gộp (cùng cổng `so-quy:sua` + đã bật). Host chịu trách nhiệm đóng form này. Không có ⇒ chọn phiếu đơn như cũ.
+   */
+  onChuyenTraTienHang?: () => void;
+  /** Dư nợ + số phải trả kỳ của từng thẻ — hiện dưới ô thẻ của "Trả thẻ tín dụng", kèm nút "Điền số này". */
+  goiYThe?: readonly GoiYTheTra[];
 };
 
 /**
@@ -219,6 +236,16 @@ function locSoTietKiem(
     .map((s) => ({ id: s.id, name: s.name, dangGui: s.dangGui }));
 }
 
+/**
+ * Đóng form rồi đưa mắt về khối Khoản vay / Sổ tiết kiệm. Khối nằm ở tab Vay & nợ của `/tai-chinh`: đang ở đúng tab
+ * thì cuộn tới, ở tab khác (form mở từ "+ Ghi" / Sổ quỹ) thì chuyển sang `?tab=vay-no#neo` — neo trần là ngõ cụt.
+ */
+function denKhoiVayNo(neo: "khoan-vay" | "tiet-kiem"): void {
+  const el = document.getElementById(neo);
+  if (el) el.scrollIntoView({ behavior: "smooth" });
+  else window.location.assign(`/tai-chinh?tab=vay-no#${neo}`);
+}
+
 export function CashMovementFormModal({
   open,
   onOpenChange,
@@ -228,6 +255,9 @@ export function CashMovementFormModal({
   d0,
   choPhepLoaiSoQuy,
   noPhaiTra = null,
+  macDinh,
+  onChuyenTraTienHang,
+  goiYThe,
 }: CashMovementFormModalProps) {
   const router = useRouter();
   const isEdit = Boolean(row);
@@ -235,9 +265,13 @@ export function CashMovementFormModal({
   const laDieuChinh = row !== undefined && (KIND_CUTOVER as readonly string[]).includes(row.kind);
   const loai = loaiChoChon(choPhepLoaiSoQuy, noPhaiTra !== null);
   const todayStr = formatNgayVn(new Date(), QUERY_DATE_FORMAT);
+  // Khoá đổi theo NỘI DUNG điền sẵn (không theo tham chiếu object): host dựng `macDinh` mới mỗi lần render
+  // cũng không làm form tự nạp lại giữa chừng.
+  const macDinhKey = JSON.stringify(macDinh ?? null);
 
   const [date, setDate] = useState(todayStr);
   const [kind, setKind] = useState<CashMovementKindGhiTay | "">("");
+  const [chieu, setChieu] = useState<ChieuTienForm>("VAO");
   const [amount, setAmount] = useState(0);
   const [description, setDescription] = useState("");
   const [loanId, setLoanId] = useState("");
@@ -254,9 +288,10 @@ export function CashMovementFormModal({
   // Reset field mỗi khi mở (mới hoặc đổi dòng đang sửa) — không reset khi đóng để tránh nháy lúc animation.
   useEffect(() => {
     if (!open) return;
-    const initial = buildInitialState(row);
+    const initial = buildInitialState(row, macDinh, loai);
     setDate(initial.date);
     setKind(initial.kind);
+    setChieu(chieuCuaLoai(initial.kind, loai, macDinh?.chieu ?? "VAO"));
     setAmount(initial.amount);
     setDescription(initial.description);
     setLoanId(initial.loanId);
@@ -268,7 +303,7 @@ export function CashMovementFormModal({
     setHoiTruocD0(false);
     initialSnapshotRef.current = JSON.stringify(initial);
     // Chủ ý chỉ nạp lại khi mở hộp thoại / đổi bản ghi — không chạy theo các state còn lại.
-  }, [open, row?.id]);
+  }, [open, row?.id, macDinhKey]);
 
   const [hoiBoThayDoi, setHoiBoThayDoi] = useState(false);
 
@@ -289,7 +324,19 @@ export function CashMovementFormModal({
   }
 
   function handleKindChange(value: string | null) {
+    // Trả tiền hàng NCC khi THÊM mới và host có form gộp ⇒ chuyển sang đó, không submit gì ở đây.
+    if (!isEdit && value === "SUPPLIER_PAY" && onChuyenTraTienHang) {
+      onChuyenTraTienHang();
+      return;
+    }
     setKind(isCashMovementKindGhiTay(value) ? value : "");
+    setFieldErrors((prev) => ({ ...prev, kind: "" }));
+  }
+
+  function handleChieuChange(c: ChieuTienForm) {
+    setChieu(c);
+    // Đổi chiều mà loại đang chọn thuộc chiều kia ⇒ bỏ chọn (chip của nó không còn trên màn hình).
+    if (kind && !(c === "VAO" ? loai.vao : loai.ra).includes(kind)) setKind("");
     setFieldErrors((prev) => ({ ...prev, kind: "" }));
   }
 
@@ -330,6 +377,7 @@ export function CashMovementFormModal({
       (!canVi || Boolean(viAdsId)) &&
       !saving;
   const ngayTruocD0 = ngayTruocMoSo(date, d0);
+  const goiYTheDangChon = canThe && cardId ? (goiYThe?.find((g) => g.id === cardId) ?? null) : null;
 
   async function luuDieuChinh() {
     if (!row) return;
@@ -397,12 +445,10 @@ export function CashMovementFormModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {laDieuChinh ? "Sửa điều chỉnh mở sổ nợ" : isEdit ? "Sửa khoản tiền" : "Nhập quỹ / rút quỹ"}
-          </DialogTitle>
-        </DialogHeader>
+      <DialogContent showCloseButton={false} className={LOP_HOP_THOAI_FORM}>
+        <TieuDeHopThoaiForm>
+          {laDieuChinh ? "Sửa điều chỉnh mở sổ nợ" : isEdit ? "Sửa khoản tiền" : "Ghi khoản tiền"}
+        </TieuDeHopThoaiForm>
 
         <div className="flex flex-col gap-4">
           {laDieuChinh && (
@@ -413,6 +459,30 @@ export function CashMovementFormModal({
           )}
           {!laDieuChinh && (
           <>
+          <Field label="" error={fieldErrors.kind}>
+            <CashMovementChonLoai
+              loai={loai}
+              chieu={chieu}
+              onChieuChange={handleChieuChange}
+              value={kind}
+              onChange={handleKindChange}
+            />
+            <p className="text-xs text-muted-foreground">Chỉ vào quỹ — không vào Lãi/Lỗ.</p>
+            {kind && (
+              <p
+                className={
+                  kind === "DIRECT_SALE"
+                    ? "rounded-lg bg-warning/10 px-2.5 py-2 text-xs text-warning"
+                    : "text-xs text-muted-foreground"
+                }
+                data-testid="cash-movement-goi-y-loai"
+              >
+                {CASH_MOVEMENT_KIND_META[kind].hint}
+              </p>
+            )}
+            {kind && NHAC_THEM_NO[kind] && <p className="text-xs text-warning">{NHAC_THEM_NO[kind]}</p>}
+          </Field>
+
           <Field label="Ngày" error={fieldErrors.date}>
             <Input
               type="date"
@@ -441,34 +511,6 @@ export function CashMovementFormModal({
               </p>
             )}
           </Field>
-
-          <Field label="Loại khoản" error={fieldErrors.kind}>
-            <Select value={kind} onValueChange={handleKindChange}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Chọn loại khoản" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Tiền vào</SelectLabel>
-                  {loai.vao.map((k) => (
-                    <SelectItem key={k} value={k}>
-                      {CASH_MOVEMENT_KIND_META[k].label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-                <SelectGroup>
-                  <SelectLabel>Tiền ra</SelectLabel>
-                  {loai.ra.map((k) => (
-                    <SelectItem key={k} value={k}>
-                      {CASH_MOVEMENT_KIND_META[k].label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            {kind && <p className="text-xs text-muted-foreground">{CASH_MOVEMENT_KIND_META[kind].hint}</p>}
-            {kind && NHAC_THEM_NO[kind] && <p className="text-xs text-warning">{NHAC_THEM_NO[kind]}</p>}
-          </Field>
           </>
           )}
 
@@ -486,6 +528,25 @@ export function CashMovementFormModal({
               error={fieldErrors.cardId}
               emptyMessage="Chưa có thẻ nào đang mở — thêm thẻ ở khối Thẻ tín dụng (tab Sổ quỹ) trước."
             />
+          )}
+          {!laDieuChinh && canThe && goiYTheDangChon && (
+            <p className="-mt-2 text-xs text-muted-foreground" data-testid="cash-movement-goi-y-the">
+              {goiYTheDangChon.duNo === null
+                ? "Chưa có dư nợ ước tính cho thẻ này."
+                : `Dư nợ ước tính ${formatVnd(goiYTheDangChon.duNo)}`}
+              {goiYTheDangChon.phaiTraKy !== null && goiYTheDangChon.phaiTraKy > 0 && (
+                <>
+                  {` · kỳ sao kê gần nhất phải trả ${formatVnd(goiYTheDangChon.phaiTraKy)} `}
+                  <button
+                    type="button"
+                    className="inline-flex items-center px-1 text-primary underline underline-offset-2 max-md:min-h-11"
+                    onClick={() => setAmount(goiYTheDangChon.phaiTraKy ?? 0)}
+                  >
+                    Điền số này
+                  </button>
+                </>
+              )}
+            </p>
           )}
           {!laDieuChinh && noPhaiTra && canPhieu && (
             <HoSoNoSelect
@@ -533,7 +594,7 @@ export function CashMovementFormModal({
               error={fieldErrors.loanId}
               onTaoMoi={() => {
                 onOpenChange(false);
-                document.getElementById("khoan-vay")?.scrollIntoView({ behavior: "smooth" });
+                denKhoiVayNo("khoan-vay");
               }}
             />
           )}
@@ -558,7 +619,7 @@ export function CashMovementFormModal({
               }
               onTaoMoi={() => {
                 onOpenChange(false);
-                document.getElementById("tiet-kiem")?.scrollIntoView({ behavior: "smooth" });
+                denKhoiVayNo("tiet-kiem");
               }}
             />
           )}
@@ -570,9 +631,9 @@ export function CashMovementFormModal({
                 value={formatAmountInput(amount)}
                 onChange={(e) => setAmount(parseAmountInput(e.target.value))}
                 placeholder="0"
-                className="pr-8 text-right"
+                className="h-12 pr-9 text-right text-xl font-semibold tabular-nums"
               />
-              <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-sm text-muted-foreground">
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-base text-muted-foreground">
                 ₫
               </span>
             </div>
@@ -590,11 +651,11 @@ export function CashMovementFormModal({
           </Field>
         </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+        <DialogFooter className={LOP_CHAN_FORM}>
+          <Button type="button" variant="outline" className={LOP_NUT_FORM} onClick={() => handleOpenChange(false)}>
             Hủy
           </Button>
-          <Button type="button" disabled={!canSave} onClick={handleSubmit}>
+          <Button type="button" className={LOP_NUT_FORM} disabled={!canSave} onClick={handleSubmit}>
             {saving ? "Đang lưu…" : hoiTruocD0 ? "Xác nhận ghi trước ngày mở sổ" : "Lưu"}
           </Button>
         </DialogFooter>

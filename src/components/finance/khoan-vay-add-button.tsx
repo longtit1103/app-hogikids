@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { KhoanVayFormModal } from "./khoan-vay-form-modal";
 
 /**
- * Nút "+ Thêm khoản vay" ở đầu khối Khoản vay. `khoan-vay-section` là server component nên phần
- * onClick + state modal tách ra client wrapper này (mẫu `cash-movement-add-button.tsx`).
+ * Nút "+ Thêm khoản vay" ở đầu khối Khoản vay (tab Vay & nợ). Khối là server component nên phần
+ * onClick + state modal tách ra client wrapper này.
  */
 export function KhoanVayAddButton({ d0 }: { d0: Date | null }) {
   const [open, setOpen] = useState(false);

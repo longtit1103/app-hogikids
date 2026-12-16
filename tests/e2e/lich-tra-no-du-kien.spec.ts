@@ -6,8 +6,9 @@ import { luuQuaCongD0 } from "./luu-qua-cong-d0";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * E2E "Lịch trả nợ dự kiến" — khối Khoản vay, tab Dòng tiền. Bảng CHỈ ĐỌC: kiểm nó hiện đủ kỳ, dư nợ
- * giảm dần theo mô phỏng, nói rõ DỰ KIẾN, và TUYỆT ĐỐI không có nút ghi nào bên trong.
+ * E2E "Lịch trả nợ dự kiến" — khối Khoản vay, tab Vay & nợ (trước 15/12: tab Dòng tiền, một thẻ lịch gộp mọi
+ * khoản; nay lịch từng khoản nằm trong thẻ khoản vay, mục gập "Lịch N kỳ tới"). Bảng CHỈ ĐỌC: kiểm nó hiện đủ kỳ,
+ * dư nợ giảm dần theo mô phỏng, nói rõ DỰ KIẾN, và TUYỆT ĐỐI không có nút ghi nào bên trong.
  *
  * Khoản vay khai với kỳ đầu ở TƯƠNG LAI (tháng sau) để không đẻ kỳ chờ duyệt — tách hẳn khỏi luồng
  * ghi sổ của `so-quy-khoan-vay.spec.ts`, hai spec không giẫm chân nhau.
@@ -28,6 +29,17 @@ async function login(page: Page): Promise<void> {
 
 /** "1.234.567 ₫" ⇒ 1234567 */
 const docTien = (t: string) => Number(t.replace(/\D/g, ""));
+
+/** Thẻ khoản vay của spec (tab Vay & nợ) — lọc theo tên. */
+const theKhoan = (page: Page) =>
+  page.locator("#khoan-vay").locator('[data-testid^="the-khoan-vay-"]').filter({ hasText: TEN_KHOAN });
+
+/** Mở mục gập "Lịch N kỳ tới" của thẻ khoản và trả về khối lịch của khoản đó. */
+async function moLichKhoan(page: Page) {
+  const the = theKhoan(page);
+  await the.locator("summary", { hasText: /^Lịch \d+ kỳ tới$/ }).click();
+  return the.locator('[data-testid^="lich-du-kien-khoan-"]');
+}
 
 /** Dọn sạch khoản vay của spec này — chạy trước MỖI test để retry trên CI không tạo bản trùng tên. */
 async function don(): Promise<void> {
@@ -63,7 +75,7 @@ test.describe("Lịch trả nợ dự kiến — khối Khoản vay", () => {
   test.beforeEach(async ({ page }) => {
     await don();
     await login(page);
-    await page.goto("/tai-chinh?tab=dong-tien");
+    await page.goto("/tai-chinh?tab=vay-no");
     await taoKhoan(page, new Date());
   });
 
@@ -71,16 +83,14 @@ test.describe("Lịch trả nợ dự kiến — khối Khoản vay", () => {
 
   test("bảng dự kiến: 6 kỳ, dư nợ giảm dần, có chữ DỰ KIẾN, KHÔNG có nút ghi", async ({ page }) => {
     // --- Bảng dự kiến ---------------------------------------------------------------------
-    const bang = page.getByTestId("lich-tra-no-du-kien");
-    await expect(bang).toBeVisible();
-    await expect(bang).toContainText("Lịch trả nợ dự kiến — 6 kỳ tới");
-    await expect(bang).toContainText("DỰ KIẾN");
-    await expect(bang).toContainText("ngân hàng thu theo giấy báo");
-    await expect(bang).toContainText(TEN_KHOAN);
+    // Móc cũ `lich-tra-no-du-kien` nay nằm trên khối Khoản vay; lịch của khoản ở trong thẻ của nó.
+    await expect(page.getByTestId("lich-tra-no-du-kien")).toBeVisible();
+    await expect(theKhoan(page).locator("summary")).toHaveText("Lịch 6 kỳ tới");
+    const khoi = await moLichKhoan(page);
+    await expect(khoi).toContainText("DỰ KIẾN");
+    await expect(khoi).toContainText("ngân hàng thu theo giấy báo");
 
-    // Khối của khoản này: 6 dòng kỳ. Bám `data-testid` theo id khoản — lọc theo chữ rồi `.last()`
-    // bắt trúng div LÁ (không chứa bảng) nên đếm ra 0.
-    const khoi = bang.locator('[data-testid^="lich-du-kien-khoan-"]').filter({ hasText: TEN_KHOAN });
+    // Khối của khoản này: 6 dòng kỳ.
     const dong = khoi.locator("tbody tr");
     await expect(dong).toHaveCount(6);
 
@@ -110,8 +120,8 @@ test.describe("Lịch trả nợ dự kiến — khối Khoản vay", () => {
     expect(tong).toBeGreaterThan(60_000_000);
 
     // --- Bảng CHỈ ĐỌC: không nút nào bên trong --------------------------------------------
-    await expect(bang.getByRole("button")).toHaveCount(0);
-    await expect(bang.getByRole("textbox")).toHaveCount(0);
+    await expect(khoi.getByRole("button")).toHaveCount(0);
+    await expect(khoi.getByRole("textbox")).toHaveCount(0);
 
     // Kỳ đầu ở tương lai ⇒ không kỳ nào của KHOẢN NÀY mang badge "đang chờ duyệt". Phải soi trong
     // `khoi` chứ không cả thẻ: DB e2e còn khoản vay quá hạn của spec khác, quét cả thẻ ra 5 badge.
@@ -123,7 +133,7 @@ test.describe("Lịch trả nợ dự kiến — khối Khoản vay", () => {
     const khoiVay = page.locator("#khoan-vay");
 
     // Sửa khoản vừa tạo: kéo ngày kỳ đầu về THÁNG TRƯỚC ⇒ kỳ 1 quá hạn.
-    const dongKhoan = khoiVay.locator("tbody tr").filter({ hasText: TEN_KHOAN }).first();
+    const dongKhoan = khoiVay.locator('[data-testid^="the-khoan-vay-"]').filter({ hasText: TEN_KHOAN }).first();
     await expect(dongKhoan).toBeVisible();
     await dongKhoan.getByRole("button", { name: `Thao tác ${TEN_KHOAN}` }).click();
     await page.getByRole("menuitem", { name: "Sửa" }).click();
@@ -133,16 +143,14 @@ test.describe("Lịch trả nợ dự kiến — khối Khoản vay", () => {
     await form.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page.getByText(/Đã cập nhật khoản vay/)).toBeVisible();
 
-    // Scope về khối của CHÍNH khoản này — thẻ gộp mọi khoản, DB e2e có sẵn vài khoản khác.
-    const khoi = page
-      .getByTestId("lich-tra-no-du-kien")
-      .locator('[data-testid^="lich-du-kien-khoan-"]')
-      .filter({ hasText: TEN_KHOAN });
+    // Scope về lịch của CHÍNH khoản này — DB e2e có sẵn vài khoản khác.
+    const khoi = await moLichKhoan(page);
     // Kỳ quá hạn KHÔNG bị loại khỏi bảng — bỏ đi thì "Σ 6 kỳ tới" hụt đúng kỳ gần nhất.
     await expect(khoi.locator("tbody tr")).toHaveCount(6);
     // ĐÚNG MỘT kỳ mang "đang chờ duyệt" (thẻ ghi sổ chỉ duyệt tuần tự từng kỳ), các kỳ quá hạn còn
     // lại mang nhãn khác — nếu gắn "đang chờ duyệt" cho cả 2 thì chủ shop tưởng app sót một kỳ.
-    await expect(khoi.getByText("đang chờ duyệt")).toHaveCount(1);
-    await expect(khoi.getByText("quá hạn — chưa ghi").first()).toBeVisible();
+    // Lịch có hai bản cùng nằm trong DOM (bảng ≥1024, danh sách thẻ dưới đó) ⇒ đếm trong bảng đang hiện.
+    await expect(khoi.locator("table").getByText("đang chờ duyệt")).toHaveCount(1);
+    await expect(khoi.locator("table").getByText("quá hạn — chưa ghi").first()).toBeVisible();
   });
 });

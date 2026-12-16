@@ -58,6 +58,11 @@ const FILE_CAM_SO_DU_TINH_TOAN = [
 ];
 
 const NGOAI_LE_DON_HANG = "tien-ban-truc-tiep.ts";
+const CASH_FLOW = path.resolve(__dirname, "../../../src/lib/reports/cash-flow.ts");
+const LICH_TIEN_60_NGAY = path.resolve(__dirname, "../../../src/lib/tai-chinh/lich-tien-60-ngay.ts");
+const QUY_TONG_QUAN = path.resolve(__dirname, "../../../src/lib/tai-chinh/doc-quy-tong-quan.ts");
+/** Hoá đơn / tín dụng quảng cáo TikTok — xem ca dùng ở dưới. */
+const CAM_BANG_TIKTOK_ADS = /tiktokAdsHoaDon|tiktokAdsTinDung|TiktokAdsHoaDon|TiktokAdsTinDung/;
 const moiFile = docTatCa(THU_MUC);
 /**
  * Ngoại lệ vẫn bị soi mọi token cấm KHÁC — chỉ riêng hai khuôn gọi `prisma.order` được gỡ (số lần gọi
@@ -86,6 +91,19 @@ describe("src/lib/so-quy không dùng tiền dự kiến / net sàn chốt", () 
       expect(bo(noiDung, file)).not.toMatch(CAM);
     }
   );
+
+  /**
+   * Hai file NGOÀI `src/lib/so-quy` của trang Tài chính mới (12/2026) dựng CHÍNH số quỹ ⇒ cùng luật: không tiền dự
+   * kiến, không net sàn, không ví sàn, không P&L, không hoá đơn/tín dụng TikTok ads.
+   * - Lịch tiền 60 ngày: chuỗi quỹ dự báo (dự báo 60 ngày + sổ tiết kiệm đáo hạn đứng riêng).
+   * - Quỹ của Tổng quan: số quỹ hôm nay + "Sau khi trả hết nợ".
+   * (Loader tab Tiền & quỹ CỐ Ý ngoài lưới: nó đọc ví TikTok cho khối "Tiền sàn" — hiển thị, không vào số quỹ.)
+   */
+  it.each([LICH_TIEN_60_NGAY, QUY_TONG_QUAN])("%s không nhắc tới P&L / đơn hàng / tiền dự kiến / bảng TikTok ads", (file) => {
+    const noiDung = readFileSync(file, "utf8");
+    expect(noiDung).not.toMatch(CAM);
+    expect(noiDung).not.toMatch(CAM_BANG_TIKTOK_ADS);
+  });
 
   it("ngoại lệ bán trực tiếp giữ ĐÚNG hình dạng: 1 tổng + 1 liệt kê, chung bộ lọc direct + COMPLETED", () => {
     const f = moiFile.find((x) => x.file === NGOAI_LE_DON_HANG);
@@ -137,8 +155,6 @@ describe("src/lib/so-quy không dùng tiền dự kiến / net sàn chốt", () 
    * vào Sổ quỹ (hoặc trục Dòng tiền `cash-flow.ts`) là quỹ trừ hai lần tiền ads trả bằng thẻ, hoặc trừ cả phần TikTok
    * trả bằng tín dụng — mà không test số nào khác đỏ. Bắt cả delegate Prisma lẫn tên model.
    */
-  const CAM_BANG_TIKTOK_ADS = /tiktokAdsHoaDon|tiktokAdsTinDung|TiktokAdsHoaDon|TiktokAdsTinDung/;
-  const CASH_FLOW = path.resolve(__dirname, "../../../src/lib/reports/cash-flow.ts");
 
   it.each([
     ...moiFile.map((f) => [`so-quy/${f.file}`, f.noiDung] as const),

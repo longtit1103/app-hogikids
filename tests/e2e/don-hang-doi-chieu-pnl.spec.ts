@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 import { format } from "date-fns";
 
+import { docSoDongLaiLo } from "./doc-so-tai-chinh";
 import { ingestPancake, resetRawPancake } from "./ingest-raw";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
@@ -85,29 +86,12 @@ function formatVndE2e(n: number): string {
   return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ₫`;
 }
 
-/**
- * Cột "Số tiền" của 1 dòng bảng P&L theo nhãn. Tháng trống → empty-state → 0.
- *
- * Nhãn nay KHÔNG còn tiền tố "− "/"= " (dấu trừ chỉ nằm ở cột Số tiền) — regex
- * vẫn nhận tiền tố cho tương thích ngược, nhưng phải neo trên
- * PHẦN TỬ Link/span chứa đúng nhãn (phần tử con nhỏ nhất), KHÔNG
- * phải cả `<td>`: dòng "LN ròng" còn có Badge "tạm tính" nằm cùng ô (sibling),
- * dòng "COGS" còn có icon cảnh báo — accessible name của cả ô sẽ dính thêm
- * text đó nên neo cuối chuỗi trên cả ô KHÔNG BAO GIỜ khớp. `getByText` với
- * regex neo chỉ khớp phần tử có text NGUYÊN VẸN bằng đúng chuỗi, nên tự động
- * chọn đúng Link/span lá thay vì `<td>`/`<tr>` cha (có thêm số tiền/badge).
- * Cách này cũng tách "Phí sàn" khỏi "Phí sàn đơn hoàn/hủy" (label dài hơn,
- * cùng tiền tố) — substring match kiểu cũ (`hasText` cả dòng) chỉ PASS nhờ
- * `.first()` bắt đúng thứ tự DOM, mong manh khi thêm dòng mới.
- */
-async function readPnlAmount(page: Page, label: string): Promise<number> {
-  if ((await page.getByText(/Chưa có dữ liệu tháng/).count()) > 0) return 0;
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const labelEl = page.getByText(new RegExp(`^(?:− |= )?${escaped}$`));
-  const row = page.locator("table tbody tr").filter({ has: labelEl }).first();
-  // `innerText`: ô "Số tiền" còn chứa dòng phụ mobile `md:hidden` (% · so tháng trước) — xem
-  // `readPnlAmount` ở acceptance.spec.ts.
-  return parseVndText(await row.locator("td").nth(1).innerText());
+/** Cột "Số tiền" của 1 dòng bảng Lãi/Lỗ theo nhãn hiển thị (tháng trống ⇒ 0) — helper dùng chung. */
+const readPnlAmount = docSoDongLaiLo;
+
+/** Link khoản mục TRONG bảng Lãi/Lỗ (thẻ "Bốn số chính" phía trên cũng có nhãn trùng). */
+function linkDongLaiLo(page: Page, ten: string) {
+  return page.getByRole("region", { name: "Bảng Lãi/Lỗ" }).getByRole("link", { name: ten, exact: true });
 }
 
 /**
@@ -210,7 +194,7 @@ test.describe("Đơn hàng ↔ P&L — đối chiếu số", () => {
 
   test("bấm dòng P&L → /don-hang lọc sẵn kỳ + trạng thái hợp lệ", async ({ page }) => {
     await page.goto("/tai-chinh?tab=loi-lo");
-    await page.getByRole("link", { name: "Doanh thu", exact: true }).click();
+    await linkDongLaiLo(page, "Doanh thu").click();
 
     await expect(page).toHaveURL(/\/don-hang\?/);
     const url = new URL(page.url());
@@ -236,7 +220,7 @@ test.describe("Đơn hàng ↔ P&L — đối chiếu số", () => {
       // Non-vacuity: seed ở test 1 đảm bảo tháng này có số, không phải so 0 với 0.
       expect(pnlAmount, `dòng P&L "${line.pnlLabel}" không được bằng 0 sau khi seed`).not.toBe(0);
 
-      await page.getByRole("link", { name: line.linkName, exact: true }).click();
+      await linkDongLaiLo(page, line.linkName).click();
       await expect(page).toHaveURL(/\/don-hang\?/);
 
       let cardAmount = 0;
@@ -250,17 +234,17 @@ test.describe("Đơn hàng ↔ P&L — đối chiếu số", () => {
     const pnlNetRevenue = await readPnlAmount(page, "Thực nhận từ sàn");
     expect(pnlNetRevenue).not.toBe(0);
 
-    await page.getByRole("link", { name: "Doanh thu", exact: true }).click();
+    await linkDongLaiLo(page, "Doanh thu").click();
     await expect(page).toHaveURL(/\/don-hang\?/);
     expect(await readCard(page, "thuc-nhan")).toBe(pnlNetRevenue);
   });
 
-  test('thẻ "Lãi đơn" bằng dòng "LN gộp" khi lọc đúng đơn hợp lệ', async ({ page }) => {
+  test('thẻ "Lãi đơn" bằng dòng "Lợi nhuận gộp" khi lọc đúng đơn hợp lệ', async ({ page }) => {
     await page.goto("/tai-chinh?tab=loi-lo");
-    const pnlGrossProfit = await readPnlAmount(page, "LN gộp");
+    const pnlGrossProfit = await readPnlAmount(page, "Lợi nhuận gộp");
     expect(pnlGrossProfit).not.toBe(0);
 
-    await page.getByRole("link", { name: "Doanh thu", exact: true }).click();
+    await linkDongLaiLo(page, "Doanh thu").click();
     await expect(page).toHaveURL(/\/don-hang\?/);
     // Drill "Doanh thu" luôn lọc đúng 3 trạng thái hợp lệ ⇒ không có phí sàn đơn hoàn/hủy trừ vào thẻ.
     expect(new URL(page.url()).searchParams.get("trang_thai")?.split(",").sort()).toEqual(
@@ -271,7 +255,7 @@ test.describe("Đơn hàng ↔ P&L — đối chiếu số", () => {
 
   test("tổng theo BỘ LỌC chứ không theo trang: sang trang 2 số trên thẻ không đổi", async ({ page }) => {
     await page.goto("/tai-chinh?tab=loi-lo");
-    await page.getByRole("link", { name: "Doanh thu", exact: true }).click();
+    await linkDongLaiLo(page, "Doanh thu").click();
     await expect(page).toHaveURL(/\/don-hang\?/);
     const page1 = {
       revenue: await readCard(page, "tien-hang"),
@@ -299,7 +283,7 @@ test.describe("Đơn hàng ↔ P&L — đối chiếu số", () => {
     // Non-vacuity: hai đơn loại ở test 1 có phí sàn giữ 33.000 + 11.000.
     expect(pnlHoanHuy).toBeLessThanOrEqual(-44_000);
 
-    await page.getByRole("link", { name: "Phí sàn đơn hoàn/hủy", exact: true }).click();
+    await linkDongLaiLo(page, "Phí sàn đơn hoàn/hủy").click();
     await expect(page).toHaveURL(/\/don-hang\?/);
     expect(new URL(page.url()).searchParams.get("trang_thai")?.split(",").sort()).toEqual(["hoan_hang", "huy_bom"]);
 
@@ -313,13 +297,13 @@ test.describe("Đơn hàng ↔ P&L — đối chiếu số", () => {
     await expect(ghiChu).not.toContainText("Đang lọc");
   });
 
-  test("màn mặc định (Tháng này, mọi trạng thái): Lãi đơn = LN gộp − Phí sàn đơn hoàn/hủy, các thẻ tiền vẫn khớp", async ({ page }) => {
+  test("màn mặc định (Tháng này, mọi trạng thái): Lãi đơn = Lợi nhuận gộp − Phí sàn đơn hoàn/hủy, các thẻ tiền vẫn khớp", async ({ page }) => {
     await page.goto("/tai-chinh?tab=loi-lo");
     const pnl = {
       doanhThu: await readPnlAmount(page, "Doanh thu"),
       phiSan: await readPnlAmount(page, "Phí sàn"),
       thucNhan: await readPnlAmount(page, "Thực nhận từ sàn"),
-      lnGop: await readPnlAmount(page, "LN gộp"),
+      lnGop: await readPnlAmount(page, "Lợi nhuận gộp"),
       hoanHuy: await readPnlAmount(page, "Phí sàn đơn hoàn/hủy"),
     };
     expect(pnl.lnGop).not.toBe(0);
@@ -335,7 +319,7 @@ test.describe("Đơn hàng ↔ P&L — đối chiếu số", () => {
 
     const ghiChu = page.getByTestId("ghi-chu-the");
     await expect(ghiChu).toContainText(/khớp bảng Lãi\/Lỗ/);
-    await expect(ghiChu).toContainText(`Lãi đơn = “LN gộp” − “Phí sàn đơn hoàn/hủy” (${formatVndE2e(-pnl.hoanHuy)})`);
+    await expect(ghiChu).toContainText(`Lãi đơn = “Lợi nhuận gộp” − “Phí sàn đơn hoàn/hủy” (${formatVndE2e(-pnl.hoanHuy)})`);
     await expect(ghiChu).not.toContainText("Đang lọc");
   });
 });

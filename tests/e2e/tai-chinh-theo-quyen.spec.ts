@@ -64,10 +64,10 @@ async function dangNhap(page: Page, email: string): Promise<void> {
   await page.waitForURL((u) => !u.pathname.startsWith("/dang-nhap"));
 }
 
-const thanhTab = (page: Page) => page.getByRole("navigation", { name: "Lăng kính tài chính" });
+const thanhTab = (page: Page) => page.getByRole("navigation", { name: "Các mục Tài chính" });
 
 test.describe("/tai-chinh theo quyền", () => {
-  test("chỉ Dòng tiền: tab mặc định Dòng tiền, không có thẻ Quỹ / khoản vay / sổ tiết kiệm", async ({ page }) => {
+  test("chỉ Dòng tiền: chỉ tab Tiền & quỹ, không có khối Quỹ / khoản vay / sổ tiết kiệm", async ({ page }) => {
     const loiConsole = theoDoiConsole(page);
     await dangNhap(page, EMAIL_DONG_TIEN);
 
@@ -75,11 +75,12 @@ test.describe("/tai-chinh theo quyền", () => {
     await expect(page).toHaveURL(/\/tai-chinh(\?|$)/);
     // Thanh tab chỉ liệt kê tab có quyền riêng.
     await expect(thanhTab(page).getByRole("link")).toHaveCount(1);
-    await expect(thanhTab(page).getByRole("link", { name: "Dòng tiền" })).toBeVisible();
+    await expect(thanhTab(page).getByRole("link", { name: "Tiền & quỹ" })).toBeVisible();
 
-    // Khối Dòng tiền có; khối Sổ quỹ KHÔNG có trong DOM (không query, không render).
+    // Khối dòng tiền (tiền sàn) có; khối Quỹ KHÔNG có trong DOM (không query, không render).
     await expect(page.getByText("Tiền đã về (thật)")).toBeVisible();
-    await expect(page.getByText("Quỹ còn lại")).toHaveCount(0);
+    await expect(page.getByTestId("khoi-quy")).toHaveCount(0);
+    await expect(page.locator("#quy")).toHaveCount(0);
     await expect(page.locator("#khoan-vay")).toHaveCount(0);
     await expect(page.locator("#tiet-kiem")).toHaveCount(0);
 
@@ -93,21 +94,26 @@ test.describe("/tai-chinh theo quyền", () => {
     await expect(page.getByText("Tiền đã về (thật)")).toHaveCount(0);
   });
 
-  test("chỉ Sổ quỹ: tab Sổ quỹ mặc định + tab Dòng tiền (đường vào khoản vay); Dòng tiền chỉ có thẻ Quỹ, không có bảng dòng tiền", async ({ page }) => {
+  test("chỉ Sổ quỹ: Tổng quan + Tiền & quỹ + Vay & nợ; Tiền & quỹ chỉ có khối Quỹ, không có khối dòng tiền sàn", async ({ page }) => {
     const loiConsole = theoDoiConsole(page);
     await dangNhap(page, EMAIL_SO_QUY);
 
     await page.goto("/tai-chinh");
-    // "Dòng tiền" vẫn nằm trên thanh tab: khối Khoản vay / Tiết kiệm chỉ ở tab đó.
-    await expect(thanhTab(page).getByRole("link")).toHaveCount(2);
-    await expect(thanhTab(page).getByRole("link", { name: "Sổ quỹ" })).toBeVisible();
+    // Khối Khoản vay / Tiết kiệm nằm ở tab Vay & nợ — cùng quyền Sổ quỹ.
+    await expect(thanhTab(page).getByRole("link")).toHaveCount(3);
+    await expect(thanhTab(page).getByRole("link", { name: /^Tổng quan/ })).toBeVisible();
+    await expect(thanhTab(page).getByRole("link", { name: "Lãi/Lỗ" })).toHaveCount(0);
 
-    await thanhTab(page).getByRole("link", { name: "Dòng tiền" }).click();
-    await expect(page).toHaveURL(/tab=dong-tien/);
-    await expect(page.getByText("Quỹ còn lại").first()).toBeVisible();
-    await expect(page.locator("#khoan-vay")).toBeVisible();
-    await expect(page.locator("#ghi-tay")).toHaveCount(0);
+    await thanhTab(page).getByRole("link", { name: "Tiền & quỹ" }).click();
+    await expect(page).toHaveURL(/tab=tien/);
+    await expect(page.getByTestId("khoi-quy")).toBeVisible();
+    await expect(page.locator("#du-kien")).toHaveCount(0);
+    await expect(page.locator("#tien-san")).toHaveCount(0);
     await expect(page.getByText("Tiền đã về (thật)")).toHaveCount(0);
+
+    await thanhTab(page).getByRole("link", { name: "Vay & nợ" }).click();
+    await expect(page).toHaveURL(/tab=vay-no/);
+    await expect(page.locator("#khoan-vay")).toBeVisible();
 
     expect(loiConsole.filter((l) => LOI_TUAN_TU_HOA.some((re) => re.test(l)))).toEqual([]);
   });

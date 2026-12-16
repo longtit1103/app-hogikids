@@ -43,6 +43,10 @@ npx prisma generate >/dev/null
 npx prisma migrate deploy >/dev/null
 npx prisma db seed >/dev/null 2>&1 || true            # tạo login INIT_EMAIL nếu chưa có (idempotent)
 npx tsx scripts/seed-preview-products.ts >/dev/null 2>&1 || true  # 5 SP mẫu để xem UI ngay (idempotent, không đè giá vốn)
+# Bộ số HƯ CẤU đủ 5 tab /tai-chinh (đơn, chi phí, quỹ, vay, thẻ, phiếu nợ, tiết kiệm). Script tự rào:
+# chỉ chạy trên DB tên *_test / *_dev_local, xoá dữ liệu nghiệp vụ cũ của DB này rồi ghi lại.
+npx tsx scripts/seed-preview-tai-chinh.ts >/dev/null \
+  || echo "⚠️  Không seed được bộ số xem thử /tai-chinh — trang vẫn mở nhưng rỗng số." >&2
 
 echo "▶️  Sắp mở http://localhost:3000 — đăng nhập bằng INIT_EMAIL/INIT_PASSWORD trong .env."
 echo "   (Bấm Ctrl+C để dừng preview.)"

@@ -56,6 +56,7 @@ export function DoiSoatSection({
   doiSoat,
   tenKenh,
   nguon,
+  gapMacDinh = false,
 }: {
   // Shopee (`DoiSoatShopee`) không có 2 field "sàn chưa ghi doanh thu" — hiện chỉ
   // TikTok đo được (đọc thẳng revenue_amount Bronze). Để optional thay vì bắt buộc,
@@ -69,6 +70,11 @@ export function DoiSoatSection({
   tenKenh: string;
   /** Nguồn số của sàn, hiện trong dòng khai trục để không ai tưởng hai kênh cùng một đường dữ liệu. */
   nguon: string;
+  /**
+   * `true` ⇒ khối gập sẵn dưới một dòng tóm tắt ("TikTok — 288/295 đơn khớp từng đồng · 7 lệch · …") — dùng ở
+   * tab Tiền & quỹ, nơi hai kênh nằm cạnh nhau. Bỏ trống ⇒ khối mở như cũ.
+   */
+  gapMacDinh?: boolean;
 }) {
   const {
     khop, lech, chuaThay, treoChuaGiao, dangCho,
@@ -95,8 +101,9 @@ export function DoiSoatSection({
   // con số khác nhau thì phải hiện cả hai.
   const coBuTru = lech > 0 && tongDelta !== tongLechTuyetDoi && tongDelta !== -tongLechTuyetDoi;
 
-  return (
-    <div className="rounded-xl border border-hairline p-4">
+  const tongDon = khop + lech + chuaThay + treoChuaGiao + dangCho + (doiSoat.khongDuKhoa ?? 0) + (doiSoat.chuaNhapVi ?? 0);
+  const noiDung = (
+    <>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <p className="text-sm text-muted-foreground">Đối soát tiền về — {tenKenh}, từng đơn</p>
@@ -337,7 +344,19 @@ export function DoiSoatSection({
           Pancake chưa cập nhật trạng thái, không phải sàn thiếu tiền.
         </p>
       )}
+    </>
+  );
 
-    </div>
+  if (!gapMacDinh) return <div className="rounded-xl border border-hairline p-4">{noiDung}</div>;
+  return (
+    <details className="rounded-xl border border-hairline" data-testid={`doi-soat-gap-${tenKenh.toLowerCase()}`}>
+      <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2 text-[13.5px] text-tq-chu">
+        <span>
+          <b className="font-semibold text-tq-chu-dam">{tenKenh}</b> — {khop}/{tongDon} đơn khớp từng đồng · {lech} lệch ·{" "}
+          {dangCho} đang chờ sàn
+        </span>
+      </summary>
+      <div className="p-4 pt-1">{noiDung}</div>
+    </details>
   );
 }

@@ -1,6 +1,6 @@
 /**
  * Tab "Sổ chi phí": `?trang=` vượt trang cuối (đang ở trang 5, lọc lại còn 2 trang) ⇒ chuyển hướng về trang
- * cuối, GIỮ bộ lọc và gắn lại `tab=so-chi-phi` (mất `tab` là rơi về Lãi/Lỗ). Trang hợp lệ thì không chuyển.
+ * cuối, GIỮ bộ lọc và gắn lại `tab=chi-phi` (mất `tab` là rơi về Lãi/Lỗ). Trang hợp lệ thì không chuyển.
  * Gọi thẳng hàm component (server component), `redirect` giả ném lỗi để bắt URL.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,19 +50,19 @@ beforeEach(() => {
 describe("ExpenseLedgerTab — ?trang= vượt trang cuối", () => {
   it("chuyển về trang cuối, giữ bộ lọc và gắn lại tab", async () => {
     await expect(ExpenseLedgerTab({ sp: { trang: "9", q: "ads", nguon: "import" }, range })).rejects.toThrow(
-      "REDIRECT:/tai-chinh?q=ads&nguon=import&tab=so-chi-phi&trang=3",
+      "REDIRECT:/tai-chinh?q=ads&nguon=import&tab=chi-phi&trang=3",
     );
   });
 
   it("tham số lặp (?trang=9&trang=2) lấy giá trị đầu và vẫn chuyển hướng, không ném TypeError", async () => {
     await expect(
       ExpenseLedgerTab({ sp: { trang: ["9", "2"] as unknown as string, q: ["a", "b"] as unknown as string }, range }),
-    ).rejects.toThrow("REDIRECT:/tai-chinh?q=a&tab=so-chi-phi&trang=3");
+    ).rejects.toThrow("REDIRECT:/tai-chinh?q=a&tab=chi-phi&trang=3");
   });
 
   it("kết quả rỗng ⇒ trang cuối là 1: URL không còn ?trang=", async () => {
     m.count = 0;
-    await expect(ExpenseLedgerTab({ sp: { trang: "4" }, range })).rejects.toThrow("REDIRECT:/tai-chinh?tab=so-chi-phi");
+    await expect(ExpenseLedgerTab({ sp: { trang: "4" }, range })).rejects.toThrow("REDIRECT:/tai-chinh?tab=chi-phi");
   });
 
   it("trang hợp lệ (đúng trang cuối) ⇒ không chuyển hướng", async () => {

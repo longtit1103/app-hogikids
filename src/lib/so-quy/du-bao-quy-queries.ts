@@ -31,7 +31,8 @@ import { docPhaiTraCacThe } from "@/lib/no-phai-tra/phai-tra-the-queries";
 import { laNhapHangDaKhoaSo } from "@/lib/no-phai-tra/chan-so-chi-phi-da-khoa";
 
 /**
- * Đọc biểu đồ quỹ (90 ngày) + dự báo "quỹ sắp cạn" (30 ngày). Lõi tính ở `du-bao-quy.ts` (thuần).
+ * Đọc biểu đồ quỹ (90 ngày) + dự báo "quỹ sắp cạn" (30 ngày; Lịch tiền trang Tài chính đọc 60 ngày qua
+ * `docDuBaoQuy({ soNgayToi: 60 })` — CHỈ hiển thị, banner luôn 30). Lõi tính ở `du-bao-quy.ts` (thuần).
  *
  * Bất biến: lịch sử và phần "đã ghi" của dự báo đều đọc qua `docSoQuyDongChay` — CÙNG bộ lọc, cùng cột
  * ngày với thẻ "Quỹ còn lại", không tự cộng nguồn. Dự báo KHÔNG cộng tiền sàn sẽ về (chưa biết).
@@ -155,17 +156,20 @@ function bayGioCuaNgay(homNay: KhoaNgay): Date {
   return new Date(dauNgayVn(congNgay(homNay, 1)).getTime() - 1);
 }
 
+/** Cửa sổ dự báo hợp lệ cho nơi đọc: 30 (mặc định — banner, tab Sổ quỹ) hoặc 60 (Lịch tiền, chỉ hiển thị). */
+export type SoNgayDuBao = 30 | 60;
+
 /**
- * Phần DỰ BÁO (không đọc lịch sử) — dùng chung cho tab Sổ quỹ và banner toàn app.
+ * Phần DỰ BÁO (không đọc lịch sử) — dùng chung cho tab Sổ quỹ, banner toàn app và Lịch tiền.
  *
- * Quỹ hôm nay = đầu kỳ của cửa sổ tương lai [ngày mai, +30] — chính là số thẻ tính cho [D0, hết hôm
+ * Quỹ hôm nay = đầu kỳ của cửa sổ tương lai [ngày mai, +soNgay] — chính là số thẻ tính cho [D0, hết hôm
  * nay]; tự kiểm bằng `the.quyHomNay` (số to của thẻ). Lệch ⇒ ném: dự báo dựng trên một quỹ khác thẻ
  * thì ngày "sắp cạn" là bịa.
  */
-async function docPhanDuBao(homNay: KhoaNgay): Promise<PhanDuBao> {
+async function docPhanDuBao(homNay: KhoaNgay, soNgay: SoNgayDuBao = SO_NGAY_DU_BAO): Promise<PhanDuBao> {
   const bayGio = bayGioCuaNgay(homNay);
   const ngayMai = congNgay(homNay, 1);
-  const den = congNgay(homNay, SO_NGAY_DU_BAO);
+  const den = congNgay(homNay, soNgay);
 
   // Ngữ cảnh nợ phải trả nhớ theo request: phần dự báo và lịch sử (`docDuBaoQuy`) cùng một công thức quỹ.
   const ctx = await docNguCanhLocTrongRequest();
@@ -202,6 +206,7 @@ async function docPhanDuBao(homNay: KhoaNgay): Promise<PhanDuBao> {
     quyHomNay,
     nguong: nguong.nguong,
     khoan: [...daGhi, ...kyTraNo, ...dinhKy, ...traThe],
+    soNgay,
   });
   return { trangThai: "CO_SO", homNay, quyHomNay, ...nguong, ...ketQua };
 }
@@ -210,12 +215,13 @@ async function docPhanDuBao(homNay: KhoaNgay): Promise<PhanDuBao> {
  * `docPhanDuBao` NHỚ THEO REQUEST (React `cache` — phạm vi một lượt render server). Layout gọi banner
  * (`docCanhBaoSapCan`) ở MỌI trang, tab Sổ quỹ gọi `docDuBaoQuy` — không nhớ thì tab đó đọc phần dự báo
  * HAI lần (vài chục query mỗi lần). Khoá là khoá ngày VN (chuỗi — `cache` so tham số theo danh tính,
- * truyền `Date` thì không bao giờ trúng); hai lời gọi cùng ngày trong một request dùng chung một lượt.
+ * truyền `Date` thì không bao giờ trúng); hai lời gọi cùng ngày + cùng cửa sổ trong một request dùng chung một
+ * lượt. Cửa sổ 30 và 60 là HAI lượt riêng (khoá gồm `soNgay`) — banner không bao giờ đọc nhầm bản 60 ngày.
  *
  * Bản nhớ có thể CŨ hơn chính trang: layout có thể đọc trước khi trang chạy `ensureRecurringExpenses`
  * sinh dòng. `docDuBaoQuy` vì thế đối chiếu với lịch sử nó vừa đọc và đọc lại bản mới khi lệch.
  */
-const docPhanDuBaoTrongRequest = cache((homNay: KhoaNgay) => docPhanDuBao(homNay));
+const docPhanDuBaoTrongRequest = cache((homNay: KhoaNgay, soNgay: SoNgayDuBao) => docPhanDuBao(homNay, soNgay));
 
 /** Phần dự báo lệch lịch sử đọc cùng lượt — do hai lượt đọc cách nhau một lần ghi, không phải lỗi số. */
 class LechGiuaHaiLuotDoc extends Error {}
@@ -273,16 +279,18 @@ function ghepLichSu(
 
 /**
  * Biểu đồ quỹ đầy đủ cho tab Sổ quỹ: 90 ngày số dư cuối ngày tới hôm nay (từ ngày mở sổ nếu sổ còn
- * non) + dự báo 30 ngày. Tự kiểm: điểm cuối lịch sử = quỹ hôm nay của dự báo = số to của thẻ.
+ * non) + dự báo `soNgayToi` ngày (mặc định 30 — y hành vi cũ). Tự kiểm: điểm cuối lịch sử = quỹ hôm nay của
+ * dự báo = số to của thẻ.
  */
-export async function docDuBaoQuy(): Promise<DuBaoQuy> {
+export async function docDuBaoQuy(opts: { soNgayToi?: SoNgayDuBao } = {}): Promise<DuBaoQuy> {
+  const soNgay = opts.soNgayToi ?? SO_NGAY_DU_BAO;
   const homNay = khoaNgayVn(new Date());
   const dauLichSu = congNgay(homNay, -(SO_NGAY_LICH_SU - 1));
 
   const ctx = await docNguCanhLocTrongRequest();
   const [lichSuDong, phan] = await Promise.all([
     docSoQuyDongChay({ from: dauNgayVn(dauLichSu), to: dauNgayVn(homNay) }, ctx),
-    docPhanDuBaoTrongRequest(homNay),
+    docPhanDuBaoTrongRequest(homNay, soNgay),
   ]);
   try {
     return ghepLichSu(lichSuDong, phan, homNay, dauLichSu);
@@ -290,7 +298,7 @@ export async function docDuBaoQuy(): Promise<DuBaoQuy> {
     if (!(e instanceof LechGiuaHaiLuotDoc)) throw e;
     // Bản nhớ trong request cũ hơn lịch sử vừa đọc (vd layout đọc trước khi trang sinh dòng định kỳ)
     // ⇒ đọc lại phần dự báo KHÔNG qua bản nhớ, đúng một lần. Vẫn lệch thì lỗi thật, để nó nổ.
-    return ghepLichSu(lichSuDong, await docPhanDuBao(homNay), homNay, dauLichSu);
+    return ghepLichSu(lichSuDong, await docPhanDuBao(homNay, soNgay), homNay, dauLichSu);
   }
 }
 
@@ -301,7 +309,7 @@ export async function docDuBaoQuy(): Promise<DuBaoQuy> {
  */
 export async function docCanhBaoSapCan(): Promise<CanhBaoSapCan> {
   try {
-    const phan = await docPhanDuBaoTrongRequest(khoaNgayVn(new Date()));
+    const phan = await docPhanDuBaoTrongRequest(khoaNgayVn(new Date()), SO_NGAY_DU_BAO);
     if (phan.trangThai === "CHUA_MO_SO" || phan.cham === null) return null;
     return { ngay: phan.cham.ngay, soDu: phan.cham.soDu, nguong: phan.nguong, nguongDaDat: phan.nguongDaDat };
   } catch (e) {

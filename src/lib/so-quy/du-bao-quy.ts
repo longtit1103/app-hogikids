@@ -21,6 +21,7 @@ import type { PhaiTra } from "@/lib/no-phai-tra/ky-sao-ke";
  */
 
 export const SO_NGAY_LICH_SU = 90;
+/** Cửa sổ dự báo MẶC ĐỊNH (banner toàn app, tab Sổ quỹ, cảnh báo sắp cạn). Lịch tiền 60 ngày truyền `soNgay` riêng. */
 export const SO_NGAY_DU_BAO = 30;
 /** Trần quỹ tối thiểu — cùng trần 2 tỷ của mọi ô tiền (Prisma `Int` = int32). */
 export const TRAN_QUY_TOI_THIEU = 2_000_000_000;
@@ -291,7 +292,8 @@ export type KetQuaDuBao = {
 };
 
 /**
- * Ghép dự báo 30 ngày SAU hôm nay từ quỹ hôm nay + các khoản dự kiến.
+ * Ghép dự báo `soNgay` ngày (mặc định `SO_NGAY_DU_BAO` = 30) SAU hôm nay từ quỹ hôm nay + các khoản dự kiến.
+ * Cửa sổ dài hơn CHỈ để hiển thị (Lịch tiền 60 ngày) — banner "quỹ sắp cạn" luôn đi mặc định 30.
  *
  * Khoản mang ngày HÔM NAY (kỳ trả nợ quá hạn, chi phí định kỳ đến hạn chưa sinh dòng) dồn vào điểm ĐẦU
  * TIÊN của dự báo: quỹ hôm nay là số THẬT đã xảy ra, không được đổi; khoản đó sẽ ra ngay khi ghi sổ. Vì thế khi ngày chạm ngưỡng là
@@ -304,10 +306,14 @@ export function ghepDuBao(args: {
   quyHomNay: number;
   nguong: number;
   khoan: readonly KhoanDuKien[];
+  soNgay?: number;
 }): KetQuaDuBao {
   const { homNay, quyHomNay, nguong } = args;
+  const soNgay = args.soNgay ?? SO_NGAY_DU_BAO;
+  // Cửa sổ rỗng thì `duBao[0]` không tồn tại và "điểm thấp nhất" là bịa ⇒ chặn ngay ở cửa vào.
+  if (!Number.isInteger(soNgay) || soNgay < 1) throw new Error(`Số ngày dự báo không hợp lệ: ${soNgay}`);
   const ngayMai = congNgay(homNay, 1);
-  const den = congNgay(homNay, SO_NGAY_DU_BAO);
+  const den = congNgay(homNay, soNgay);
 
   for (const k of args.khoan) {
     if (k.ngay < homNay || k.ngay > den) {
@@ -346,7 +352,7 @@ export function ghepDuBao(args: {
           ),
         };
 
-  // `duBao` luôn đủ 30 điểm (SO_NGAY_DU_BAO ≥ 1) nên phần tử đầu tồn tại.
+  // `duBao` luôn đủ `soNgay` ≥ 1 điểm (kiểm ở đầu hàm) nên phần tử đầu tồn tại.
   let thap = duBao[0];
   for (const d of duBao) if (d.soDu < thap.soDu) thap = d;
 

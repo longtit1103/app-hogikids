@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { LoiVuotTranTien, thuocTinhLoiVuotTran } from "@/components/ui/loi-vuot-tran-tien";
+import { LOP_CHAN_FORM, LOP_HOP_THOAI_FORM, LOP_NUT_FORM } from "@/components/tai-chinh/ghi-nhanh/lop-hop-thoai-form";
+import { TieuDeHopThoaiForm } from "@/components/tai-chinh/ghi-nhanh/tieu-de-hop-thoai-form";
 import { traTienHangGop } from "@/lib/actions/tra-tien-hang";
 import { formatNgayVn } from "@/lib/dinh-dang-ngay-gio-vn";
 import { formatVnd } from "@/lib/format";
@@ -120,12 +122,10 @@ export function TraTienHangFormModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Trả tiền hàng nhà cung cấp</DialogTitle>
-        </DialogHeader>
+      <DialogContent showCloseButton={false} className={LOP_HOP_THOAI_FORM}>
+        <TieuDeHopThoaiForm>Trả tiền hàng nhà cung cấp</TieuDeHopThoaiForm>
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor="tra-hang-tong" className="text-xs text-muted-foreground">
                 Tổng số tiền trả
@@ -134,7 +134,7 @@ export function TraTienHangFormModal({
                 id="tra-hang-tong"
                 inputMode="numeric"
                 placeholder="0"
-                className="text-right"
+                className="h-12 text-right text-xl font-semibold tabular-nums"
                 {...thuocTinhLoiVuotTran(tong, "tra-hang-tong-loi")}
                 value={formatAmountInput(tong)}
                 onChange={(e) => doiTong(parseAmountInput(e.target.value))}
@@ -161,43 +161,32 @@ export function TraTienHangFormModal({
           {conNo.length === 0 ? (
             <p className="text-sm text-muted-foreground">Không có phiếu nào còn nợ.</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-hairline">
-              <table className="w-full min-w-[480px] text-sm">
-                <thead className="bg-surface-soft text-left text-xs uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Phiếu</th>
-                    <th className="px-3 py-2 font-medium">Ngày</th>
-                    <th className="px-3 py-2 text-right font-medium">Còn nợ</th>
-                    <th className="px-3 py-2 text-right font-medium">Trả phiếu này</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {conNo.map((p) => (
-                    <tr key={p.id} className="border-t border-hairline">
-                      <td className="whitespace-nowrap px-3 py-2 text-ink">{p.maPhieu}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                        {formatNgayVn(p.ngayPhieu, "dd/MM/yyyy")}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{formatVnd(p.conNo)}</td>
-                      <td className="px-3 py-2 text-right">
-                        <Input
-                          inputMode="numeric"
-                          aria-label={`Trả phiếu ${p.maPhieu}`}
-                          {...thuocTinhLoiVuotTran(phanBo[p.id], `tra-hang-${p.id}-loi`)}
-                          className="ml-auto w-32 text-right tabular-nums"
-                          placeholder="0"
-                          value={formatAmountInput(phanBo[p.id] ?? 0)}
-                          onChange={(e) => {
-                            setDaSuaTay(true);
-                            setPhanBo((t) => ({ ...t, [p.id]: parseAmountInput(e.target.value) }));
-                          }}
-                        />
-                        <LoiVuotTranTien value={phanBo[p.id]} id={`tra-hang-${p.id}-loi`} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline" data-testid="tra-hang-bang-phieu">
+              {conNo.map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">{p.maPhieu}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatNgayVn(p.ngayPhieu, "dd/MM/yyyy")} · còn nợ {formatVnd(p.conNo)}
+                    </p>
+                  </div>
+                  <div className="flex-none">
+                    <Input
+                      inputMode="numeric"
+                      aria-label={`Trả phiếu ${p.maPhieu}`}
+                      {...thuocTinhLoiVuotTran(phanBo[p.id], `tra-hang-${p.id}-loi`)}
+                      className="ml-auto w-32 text-right tabular-nums"
+                      placeholder="0"
+                      value={formatAmountInput(phanBo[p.id] ?? 0)}
+                      onChange={(e) => {
+                        setDaSuaTay(true);
+                        setPhanBo((t) => ({ ...t, [p.id]: parseAmountInput(e.target.value) }));
+                      }}
+                    />
+                    <LoiVuotTranTien value={phanBo[p.id]} id={`tra-hang-${p.id}-loi`} />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
@@ -222,11 +211,11 @@ export function TraTienHangFormModal({
             <Input id="tra-hang-mo-ta" maxLength={200} value={moTa} onChange={(e) => setMoTa(e.target.value)} />
           </div>
         </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter className={LOP_CHAN_FORM}>
+          <Button type="button" variant="outline" className={LOP_NUT_FORM} onClick={() => onOpenChange(false)}>
             Hủy
           </Button>
-          <Button type="button" disabled={!duDieuKien} onClick={ghi}>
+          <Button type="button" className={LOP_NUT_FORM} disabled={!duDieuKien} onClick={ghi}>
             {dangLuu ? "Đang ghi…" : "Ghi trả tiền hàng"}
           </Button>
         </DialogFooter>

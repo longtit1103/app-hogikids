@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -33,7 +33,7 @@ const GOC = path.resolve(__dirname, "../../..");
 //
 // `SAVINGS_OUT|SAVINGS_IN|lib/tiet-kiem`: y hệt luật trên cho sổ tiết kiệm SINH LÃI (09/2026). Token
 // thứ ba CÓ tiền tố thư mục là CỐ Ý — `tiet-kiem` trần sẽ khớp cả href hợp lệ
-// `/tai-chinh?tab=dong-tien#tiet-kiem` mà `pnl-line-items.ts` BẮT BUỘC phải mang, làm lưới đỏ do
+// `/tai-chinh?tab=vay-no#tiet-kiem` mà `pnl-line-items.ts` BẮT BUỘC phải mang, làm lưới đỏ do
 // chính thiết kế. `thuNhap` KHÔNG bị cấm: đường hợp lệ duy nhất đưa thu nhập vào P&L.
 //
 // `prisma.soTietKiem` (token THỨ TƯ) — spec §13 chỉ khai ba token, ĐO THẬT cho thấy thiếu: đọc sổ
@@ -82,7 +82,6 @@ const FILE_CAM = [
   "src/lib/reports/daily-series.ts",
   "src/lib/reports/product-report.ts",
   "src/app/(app)/page.tsx",
-  "src/components/bao-cao/pnl-tab.tsx",
   // Thêm 17/09 sau review đối kháng: ba file này HIỂN THỊ số P&L (thẻ KPI, bảng Xu hướng, sheet
   // Excel) mà vẫn nằm ngoài vòng canh suốt Phase 06 — đúng lỗ hổng mà ca dẫn xuất dưới đây sinh ra
   // để không bao giờ lặp lại.
@@ -106,7 +105,53 @@ const FILE_CAM = [
   "src/components/kenh/channel-compare-table.tsx",
   "src/components/kenh/channel-kpi-cards.tsx",
   "src/app/api/export/bao-cao/route.ts",
+  // Trang Tài chính mới (12/2026): loader CHỈ P&L của thẻ Lợi nhuận ròng (Tổng quan) và của tab Lãi/Lỗ. Phần quỹ
+  // của Tổng quan nằm ở file riêng (`doc-quy-tong-quan.ts`) để file P&L không bao giờ phải import sổ quỹ.
+  "src/lib/tai-chinh/doc-lai-lo-tong-quan.ts",
+  "src/lib/tai-chinh/doc-du-lieu-lai-lo.ts",
+  // Giao diện Tổng quan + tab Lãi/Lỗ của trang Tài chính mới: dựng/hiện trực tiếp số P&L.
+  "src/components/tai-chinh/lai-lo/tab-lai-lo.tsx",
+  "src/components/tai-chinh/lai-lo/bang-lai-lo.tsx",
+  "src/components/tai-chinh/lai-lo/bieu-do-12-thang.tsx",
+  "src/components/tai-chinh/tong-quan/sparkline-lai-lo.tsx",
+  "src/components/tai-chinh/tong-quan/the-lai-lo-tong-quan.tsx",
+  "src/lib/tai-chinh/nhan-dong-lai-lo.ts",
 ];
+
+/**
+ * Ngoại lệ HẸP cho file P&L: đúng một câu import nguyên văn được gỡ trước khi soi `CAM` — mọi token cấm khác
+ * vẫn bị soi. Ca dưới khoá ngoại lệ không mục: câu phải còn nguyên văn trong file (đổi/xoá ⇒ sửa lưới).
+ *
+ * Tab Lãi/Lỗ cũ (`tai-chinh/page.tsx`, ngoài vòng canh) đọc hai thứ này bên cạnh `calcPnl`; loader mới dời
+ * nguyên hai lời gọi:
+ * - `sumGmv` (Doanh số đặt hàng tham chiếu, Σ `itemsTotal` mọi đơn) sống trong module dòng tiền nhưng CHỈ đọc
+ *   bảng đơn — không chạm `lib/no-phai-tra`/sổ quỹ; con số hiện cạnh bảng, không vào `PnlBreakdown`.
+ * - `docCanhBaoTinDungTiktokTre` chỉ sinh một CÂU cảnh báo độ tươi ảnh chụp tín dụng TikTok — không số nào vào
+ *   `PnlBreakdown`.
+ */
+const NGOAI_LE_IMPORT: Record<string, readonly string[]> = {
+  "src/lib/tai-chinh/doc-du-lieu-lai-lo.ts": [
+    'import { sumGmv } from "@/lib/reports/cash-flow";',
+    'import { docCanhBaoTinDungTiktokTre } from "@/lib/no-phai-tra/canh-bao-tin-dung-tiktok-tre";',
+  ],
+};
+
+/** Nội dung file sau khi gỡ đúng các câu import được miễn (mỗi câu một lần). */
+function boNgoaiLe(file: string, noiDung: string): string {
+  let ra = noiDung;
+  for (const cau of NGOAI_LE_IMPORT[file] ?? []) ra = ra.replace(cau, "");
+  return ra;
+}
+
+/**
+ * File trong `THU_MUC_PNL` CÓ dấu hiệu P&L nhưng CỐ Ý ngoài `FILE_CAM` — kèm lý do. Ca dẫn xuất bỏ qua chúng; ca
+ * riêng đòi mỗi mục còn tồn tại + còn dấu hiệu (miễn trừ cũ không lặng lẽ thành lỗ).
+ */
+const MIEN_TRU_DAN_XUAT: Record<string, string> = {
+  "src/lib/tai-chinh/kieu-du-lieu-tai-chinh.ts":
+    "chỉ KIỂU (import type, không truy vấn, không phép tính): hợp đồng chung của mọi tab gộp `PnlBreakdown` với kiểu " +
+    "sổ quỹ/nợ phải trả — y như `tai-chinh/page.tsx` hôm nay trộn hai trục; số P&L do loader trong FILE_CAM dựng",
+};
 
 /**
  * Thư mục nơi MỌI file chạm số P&L phải sống — dùng cho ca DẪN XUẤT ở cuối file. Không gồm
@@ -120,6 +165,10 @@ const THU_MUC_PNL = [
   "src/components/trang-chu",
   "src/components/kenh",
   "src/app/api/export/bao-cao",
+  // Trang Tài chính mới (12/2026).
+  "src/lib/tai-chinh",
+  "src/components/tai-chinh/tong-quan",
+  "src/components/tai-chinh/lai-lo",
 ];
 
 /** Dấu hiệu "file này chạm số P&L" — bốn tên có thật trong `PnlBreakdown`/API dựng dòng. */
@@ -142,8 +191,16 @@ describe("khoản tiền khác (CashMovement) không rò rỉ vào P&L", () => {
     expect(moiFile.length).toBeGreaterThanOrEqual(FILE_CAM.length + 2);
   });
 
-  it.each(moiFile.map((f) => [f.file, f.noiDung] as const))("%s không nhắc tới cash-movements / so-quy / Loan", (_file, noiDung) => {
-    expect(noiDung).not.toMatch(CAM);
+  it.each(moiFile.map((f) => [f.file, f.noiDung] as const))("%s không nhắc tới cash-movements / so-quy / Loan", (file, noiDung) => {
+    expect(boNgoaiLe(file, noiDung)).not.toMatch(CAM);
+  });
+
+  it("ngoại lệ import hẹp: mỗi câu còn NGUYÊN VĂN đúng một lần trong file P&L được miễn", () => {
+    for (const [file, cacCau] of Object.entries(NGOAI_LE_IMPORT)) {
+      expect(FILE_CAM).toContain(file);
+      const noiDung = readFileSync(path.join(GOC, file), "utf8");
+      for (const cau of cacCau) expect(noiDung.split(cau).length - 1, `${file}: ${cau}`).toBe(1);
+    }
   });
 
   it("regex CAM bắt được mọi khuôn rò rỉ (tự kiểm lưới)", () => {
@@ -209,7 +266,7 @@ describe("khoản tiền khác (CashMovement) không rò rỉ vào P&L", () => {
     expect("await prisma.soTietKiem.findMany({})").toMatch(CAM);
 
     // ĐƯỜNG HỢP LỆ — lưới không được đỏ:
-    expect('href: "/tai-chinh?tab=dong-tien#tiet-kiem",').not.toMatch(CAM);
+    expect('href: "/tai-chinh?tab=vay-no#tiet-kiem",').not.toMatch(CAM);
     expect("const incomes = await prisma.thuNhap.findMany({ where: { date: khoang } });").not.toMatch(CAM);
     expect("financialIncome: incomes.reduce((s, i) => s + i.amount, 0),").not.toMatch(CAM);
   });
@@ -265,6 +322,10 @@ describe("khoản tiền khác (CashMovement) không rò rỉ vào P&L", () => {
    * nhắc `PnlBreakdown|netProfit|financialIncome|buildPnlLineItems`, rồi đòi tập đó ⊆ `FILE_CAM`.
    * Tách `pnl.ts` thành hai file, hoặc thêm một loader P&L mới, mà quên khai ⇒ ca này ĐỎ ngay.
    */
+  it("mọi thư mục của THU_MUC_PNL còn tồn tại — đổi tên/dời thư mục phải sửa lưới, không được rơi khỏi lưới lặng lẽ", () => {
+    for (const d of THU_MUC_PNL) expect(existsSync(path.join(GOC, d)), d).toBe(true);
+  });
+
   it("mọi file chạm số P&L trong các thư mục báo cáo đều nằm trong FILE_CAM (lưới tự mở rộng)", () => {
     const chamPnl = THU_MUC_PNL.flatMap(docTatCa)
       .filter((f) => DAU_HIEU_PNL.test(f.noiDung))
@@ -273,7 +334,15 @@ describe("khoản tiền khác (CashMovement) không rò rỉ vào P&L", () => {
     // Non-vacuity: phải quét ra một tập ĐÁNG KỂ, không phải mảng rỗng vì đường dẫn sai.
     expect(chamPnl.length).toBeGreaterThanOrEqual(10);
 
-    const chuaKhai = chamPnl.filter((f) => !FILE_CAM.includes(f));
+    const chuaKhai = chamPnl.filter((f) => !FILE_CAM.includes(f) && !(f in MIEN_TRU_DAN_XUAT));
     expect(chuaKhai).toEqual([]);
+  });
+
+  it("miễn trừ ca dẫn xuất không mục: file còn tồn tại, còn dấu hiệu P&L, không nằm trong FILE_CAM", () => {
+    for (const [file, lyDo] of Object.entries(MIEN_TRU_DAN_XUAT)) {
+      expect(lyDo.length).toBeGreaterThan(20);
+      expect(FILE_CAM).not.toContain(file);
+      expect(DAU_HIEU_PNL.test(readFileSync(path.join(GOC, file), "utf8")), file).toBe(true);
+    }
   });
 });

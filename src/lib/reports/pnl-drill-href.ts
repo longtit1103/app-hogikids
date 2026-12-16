@@ -19,7 +19,7 @@ import { ORDER_STATUS_META } from "@/lib/orders/order-status-meta";
  * dùng bộ lọc riêng của nó (`ngay_tu`/`ngay_den`). Đích không nằm trong bảng
  * `DRILL_TARGETS` trả href nguyên vẹn.
  *
- * Mọi trường hợp đều GIỮ query có sẵn trong href (vd `tab=so-chi-phi`,
+ * Mọi trường hợp đều GIỮ query có sẵn trong href (vd `tab=chi-phi`,
  * `danh_muc=ads`) và chỉ thêm/ghi đè đúng param của đích đó.
  */
 

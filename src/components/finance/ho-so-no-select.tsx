@@ -36,6 +36,12 @@ export function HoSoNoSelect({
   mucKhongChon?: string;
 }) {
   const coMucKhong = mucKhongChon !== undefined;
+  // `items` cho Select biết nhãn của từng giá trị NGAY TỪ ĐẦU: form mở với hồ sơ điền sẵn (vd "Trả thẻ" từ thẻ tín
+  // dụng, hay sửa dòng cũ) mà thiếu nó thì ô chọn hiện id thô của hồ sơ tới khi người dùng mở danh sách.
+  const items = [
+    ...(coMucKhong ? [{ value: KHONG_CHON, label: mucKhongChon }] : []),
+    ...options.map((o) => ({ value: o.id, label: o.nhan })),
+  ];
   return (
     <div className="flex flex-col gap-1">
       <label className="text-xs text-muted-foreground">{label}</label>
@@ -43,6 +49,7 @@ export function HoSoNoSelect({
         <p className="rounded-lg bg-warning/10 px-2 py-1.5 text-xs text-warning">{emptyMessage}</p>
       ) : (
         <Select
+          items={items}
           value={coMucKhong && value === "" ? KHONG_CHON : value}
           onValueChange={(v) => onChange(typeof v === "string" && v !== KHONG_CHON ? v : "")}
         >

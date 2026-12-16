@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
 import * as XLSX from "xlsx";
 
+import { chonLoaiKhoanTien, moFormGhiKhoanTien } from "./doc-so-tai-chinh";
 import { testPrisma } from "./ingest-raw";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * E2E nút "Xuất Excel" tab "Sổ quỹ" (dòng chạy) — `/tai-chinh?tab=so-quy`: bấm nút ⇒ tải file
+ * E2E nút "Xuất Excel" khối Sổ quỹ (dòng chạy) của tab Tiền & quỹ — `/tai-chinh?tab=tien`: bấm nút ⇒ tải file
  * `.xlsx` đúng tên, sheet có dòng "Đầu kỳ"/"Cuối kỳ", "Cuối kỳ" khớp đúng số hiện trên màn
  * (`data-testid="so-quy-dong-chay-cuoi-ky"`).
  *
@@ -21,11 +22,6 @@ async function login(page: Page): Promise<void> {
   await page.getByLabel("Mật khẩu", { exact: true }).fill(TEST_USER_PASSWORD);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).toHaveURL("/");
-}
-
-async function pickSelectOption(page: Page, placeholder: string, optionName: string): Promise<void> {
-  await page.getByText(placeholder, { exact: true }).click();
-  await page.getByRole("option", { name: optionName, exact: true }).click();
 }
 
 /** "1.234.567 ₫" / "−1.234.567 ₫" ⇒ số — cùng helper với `so-quy-dong-chay.spec.ts`. */
@@ -58,24 +54,22 @@ test.describe("Sổ quỹ — nút Xuất Excel", () => {
     page,
   }) => {
     // ① Đảm bảo sổ đã mở — trên DB mới tinh (CI), dòng ghi tay đầu tiên mở sổ với ngày mở = hôm nay.
-    await page.goto("/tai-chinh?tab=dong-tien");
-    await page.locator("#ghi-tay").getByRole("button", { name: "+ Nhập quỹ" }).click();
-    const dialog = page.getByRole("dialog");
-    await pickSelectOption(page, "Chọn loại khoản", "Thu khác");
+    const dialog = await moFormGhiKhoanTien(page);
+    await chonLoaiKhoanTien(dialog, "Tiền vào", "Thu khác");
     await dialog.getByPlaceholder("0").fill("500000");
     await dialog.locator("textarea").fill(descThu);
     await dialog.getByRole("button", { name: "Lưu" }).click();
     await expect(page.getByText(/Đã ghi Thu khác/)).toBeVisible();
 
-    // ② Tab Sổ quỹ — đọc "Cuối kỳ" hiện trên màn TRƯỚC khi bấm xuất (mốc so sánh với file).
-    await page.goto("/tai-chinh?tab=so-quy");
+    // ② Tab Tiền & quỹ — đọc cuối kỳ sổ quỹ hiện trên màn TRƯỚC khi bấm xuất (mốc so sánh với file).
+    await page.goto("/tai-chinh?tab=tien");
     const cuoiKyTrenMan = docTien(
       (await page.getByTestId("so-quy-dong-chay-cuoi-ky").innerText()).trim()
     );
 
     // ③ Bấm Xuất Excel ⇒ bắt sự kiện tải file.
     const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("link", { name: "Xuất Excel" }).click();
+    await page.locator("#so-quy").getByRole("link", { name: "Xuất Excel" }).click();
     const download = await downloadPromise;
 
     // ④ Tên file đúng khuôn `hogikids-so-quy-<yyyy-MM>.xlsx`.

@@ -154,6 +154,8 @@ describe("ghepDoiChieuSoDuChot — thuần, nói rõ vì sao không có gì đ�
     dauKy: 100_000_000,
     thu: 0,
     chi: 10_000_000,
+    thuToiHomNay: 0,
+    chiToiHomNay: 10_000_000,
     cuoiKy: 90_000_000,
     quyHomNay: 90_000_000,
     truocMoSo: false,

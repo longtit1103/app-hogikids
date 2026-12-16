@@ -1,5 +1,5 @@
 import { addMonths, endOfMonth, format, getDaysInMonth, setDate, startOfDay, startOfMonth, subMonths } from "date-fns";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ngayDenHanDinhKy } from "@/lib/expenses/ensure-recurring-expenses";
 import { khoaThangDinhKy } from "@/lib/expenses/khoa-thang-dinh-ky";
@@ -593,5 +593,50 @@ describe("tinhSoQuyThang — canhBao.dinhKyChuaGhi", () => {
       khoang: { from: startOfMonth(thang30), to: endOfMonth(thang30) },
     });
     expect(ngayDenHanDinhKy(31, thang30).getDate()).toBe(30); // kẹp về 30, không tràn sang tháng sau
+  });
+});
+
+describe("tinhSoQuyThang — thu/chi TỚI HÔM NAY (khoản ghi ngày sau hôm nay)", () => {
+  /**
+   * Hai ô Thu / Chi của khối Quỹ tháng đang chạy chỉ tính tới hôm nay (chủ shop chốt 15/12): Đầu tháng + Thu − Chi
+   * phải bằng đúng "Hôm nay". Khoản ghi ngày sau hôm nay (ghi tay trước) vẫn vào thu/chi CẢ THÁNG và cuối kỳ.
+   * Chỉ giả lập Date (không giả lập timer) để Prisma vẫn chạy bình thường.
+   */
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function seedThangCoKhoanGhiTruoc(): Promise<void> {
+    await prisma.cashMovement.create({ data: { date: new Date(2026, 9, 1), kind: "CAPITAL_IN", amount: 100_000_000, description: "Mở sổ" } });
+    await prisma.cashMovement.create({ data: { date: new Date(2026, 9, 20), kind: "CAPITAL_IN", amount: 2_000_000, description: "Góp thêm ghi trước" } });
+    await prisma.expense.create({ data: { date: new Date(2026, 9, 5), categoryId: "fixed", description: "Đã chi", amount: 3_000_000 } });
+    await prisma.expense.create({ data: { date: new Date(2026, 9, 25), categoryId: "fixed", description: "Mặt bằng ghi trước", amount: 12_000_000 } });
+  }
+
+  it("tháng đang chạy: thu/chi tới hôm nay bỏ khoản ngày sau hôm nay; đầu kỳ + thu − chi tới hôm nay = quỹ hôm nay", async () => {
+    await seedThangCoKhoanGhiTruoc();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-15T12:00:00+07:00"));
+    const r = await tinhSoQuyThang(T10);
+
+    expect(r.thuToiHomNay).toBe(100_000_000);
+    expect(r.chiToiHomNay).toBe(3_000_000);
+    expect(r.quyHomNay).toBe(97_000_000);
+    expect(r.dauKy + r.thuToiHomNay - r.chiToiHomNay).toBe(r.quyHomNay);
+    // Cả tháng vẫn gồm khoản ghi trước — cuối kỳ là "cuối tháng dự kiến".
+    expect(r.thu).toBe(102_000_000);
+    expect(r.chi).toBe(15_000_000);
+    expect(r.cuoiKy).toBe(87_000_000);
+  });
+
+  it("kỳ đã qua: thu/chi tới hôm nay trùng thu/chi cả kỳ", async () => {
+    await seedThangCoKhoanGhiTruoc();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-10T12:00:00+07:00"));
+    const r = await tinhSoQuyThang(T10);
+
+    expect(r.thuToiHomNay).toBe(r.thu);
+    expect(r.chiToiHomNay).toBe(r.chi);
+    expect(r.chi).toBe(15_000_000);
   });
 });

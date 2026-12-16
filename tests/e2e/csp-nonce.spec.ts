@@ -31,6 +31,11 @@ const CAC_TRANG = [
   "/san-pham/dong-bo-gia-von",
   "/ton-kho",
   "/tai-chinh",
+  "/tai-chinh?tab=loi-lo",
+  "/tai-chinh?tab=tien",
+  "/tai-chinh?tab=vay-no",
+  "/tai-chinh?tab=chi-phi",
+  // Bí danh tab cũ (link cũ vẫn phải mở được).
   "/tai-chinh?tab=dong-tien",
   "/tai-chinh?tab=so-quy",
   "/tai-chinh?tab=so-chi-phi",
@@ -192,15 +197,15 @@ test.describe("Content-Security-Policy có nonce", () => {
     await expect(page).toHaveURL(/\/don-hang/);
 
     // Modal (portal + định vị inline style).
-    await page.goto("/tai-chinh?tab=dong-tien");
-    await page.locator("#ghi-tay").getByRole("button", { name: "+ Nhập quỹ" }).click();
+    await page.goto("/tai-chinh?tab=tien");
+    await page.locator("#so-quy").getByRole("button", { name: "+ Ghi khoản tiền" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
 
     // Xuất Excel (link tới route server /api/export/bao-cao) — link chỉ có khi kỳ có dữ liệu;
     // DB e2e tích luỹ từ spec khác nên có thể trống ⇒ chỉ kiểm khi bấm được.
-    await page.goto("/tai-chinh");
+    await page.goto("/tai-chinh?tab=loi-lo");
     const nutExcel = page.getByRole("link", { name: "Xuất Excel" });
     if ((await nutExcel.count()) > 0 && (await nutExcel.first().isEnabled())) {
       const taiVe = page.waitForEvent("download");

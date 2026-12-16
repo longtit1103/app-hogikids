@@ -242,6 +242,15 @@ function buildDiscountLines(b: PnlBreakdown, v: VoucherBreakdown): PnlLineItem[]
 }
 
 /**
+ * Giá trị dòng tổng "Chi phí vận hành" (`opex`) — MỘT nơi tính, dùng chung bảng Lãi/Lỗ và chuỗi tháng của biểu
+ * đồ (`computeMonthlyTrend`). Lấy bằng HIỆU (xem `buildOpexGroup`) và cộng lại `financialIncome`: thu nhập tài
+ * chính nằm giữa lãi gộp và lãi ròng nhưng KHÔNG phải chi phí — quên cộng là dòng hụt đúng bằng số lãi.
+ */
+export function giaTriDongOpex(b: Pick<PnlBreakdown, "grossProfit" | "financialIncome" | "netProfit">): number {
+  return b.grossProfit + b.financialIncome - b.netProfit;
+}
+
+/**
  * Nhóm "Chi phí vận hành" — mọi khoản trừ giữa LÃI GỘP và LÃI RÒNG gom về MỘT
  * dòng tổng, bung ra là từng khoản.
  *
@@ -276,16 +285,16 @@ function buildOpexGroup(b: PnlBreakdown, adsChildren: PnlLineItem[]): PnlLineIte
     {
       id: "opex",
       label: "Chi phí vận hành",
-      value: b.grossProfit + b.financialIncome - b.netProfit,
+      value: giaTriDongOpex(b),
       isDeduction: true,
       kind: "group",
       hint: "Toàn bộ chi phí chạy shop trong kỳ: quảng cáo, vận chuyển, đóng gói, hoàn/bom, mặt bằng, lãi vay… Trừ nốt khoản này khỏi lãi gộp là ra lãi ròng.",
     },
-    child("ads", "Quảng cáo", b.ads, "/tai-chinh?tab=so-chi-phi&danh_muc=ads"),
+    child("ads", "Quảng cáo", b.ads, "/tai-chinh?tab=chi-phi&danh_muc=ads"),
     ...adsChildren,
-    child("shipping", EXPENSE_CATEGORY_LABEL.shipping, b.shipping, "/tai-chinh?tab=so-chi-phi&danh_muc=shipping"),
-    child("packaging", EXPENSE_CATEGORY_LABEL.packaging, b.packaging, "/tai-chinh?tab=so-chi-phi&danh_muc=packaging"),
-    child("returnBom", EXPENSE_CATEGORY_LABEL.return_bom, b.returnBom, "/tai-chinh?tab=so-chi-phi&danh_muc=return_bom"),
+    child("shipping", EXPENSE_CATEGORY_LABEL.shipping, b.shipping, "/tai-chinh?tab=chi-phi&danh_muc=shipping"),
+    child("packaging", EXPENSE_CATEGORY_LABEL.packaging, b.packaging, "/tai-chinh?tab=chi-phi&danh_muc=packaging"),
+    child("returnBom", EXPENSE_CATEGORY_LABEL.return_bom, b.returnBom, "/tai-chinh?tab=chi-phi&danh_muc=return_bom"),
     child(
       "returnedOrderFee",
       "Phí sàn đơn hoàn/hủy",
@@ -295,8 +304,8 @@ function buildOpexGroup(b: PnlBreakdown, adsChildren: PnlLineItem[]): PnlLineIte
         hint: "Đơn bị hoàn hoặc hủy thì không tính doanh thu, nhưng phần phí sàn đã giữ lại thì shop vẫn mất — nên nó nằm ở đây.",
       }
     ),
-    child("fixed", EXPENSE_CATEGORY_LABEL.fixed, b.fixed, "/tai-chinh?tab=so-chi-phi&danh_muc=fixed"),
-    child("interest", EXPENSE_CATEGORY_LABEL.interest, b.interest, "/tai-chinh?tab=so-chi-phi&danh_muc=interest", {
+    child("fixed", EXPENSE_CATEGORY_LABEL.fixed, b.fixed, "/tai-chinh?tab=chi-phi&danh_muc=fixed"),
+    child("interest", EXPENSE_CATEGORY_LABEL.interest, b.interest, "/tai-chinh?tab=chi-phi&danh_muc=interest", {
       hint: "Tiền lãi trả cho khoản vay — là chi phí thật. Tiền GỐC vay/trả gốc không nằm ở đây (chỉ ở quỹ, tab Dòng tiền).",
     }),
     // Đầu nhận (`expense-ledger-tab.tsx`) khớp id CHÍNH XÁC, đọc được danh sách ngăn bằng dấu phẩy,
@@ -306,7 +315,7 @@ function buildOpexGroup(b: PnlBreakdown, adsChildren: PnlLineItem[]): PnlLineIte
       "other",
       EXPENSE_CATEGORY_LABEL.other,
       b.other,
-      `/tai-chinh?tab=so-chi-phi&danh_muc=${(b.otherCategoryIds.length > 0 ? b.otherCategoryIds : ["other"]).join(",")}`
+      `/tai-chinh?tab=chi-phi&danh_muc=${(b.otherCategoryIds.length > 0 ? b.otherCategoryIds : ["other"]).join(",")}`
     ),
   ];
 }
@@ -481,7 +490,7 @@ export function buildPnlLineItems(
       value: b.financialIncome,
       isDeduction: false,
       kind: "line",
-      href: "/tai-chinh?tab=dong-tien#tiet-kiem",
+      href: "/tai-chinh?tab=vay-no#tiet-kiem",
       // LUÔN hiện kể cả bằng 0 — cùng quy ước "Phí sàn đơn hoàn/hủy". Dòng trên MẠCH CHÍNH mà
       // lúc có lúc không thì cột "so tháng trước" đứt đoạn (dòng mất = coi như Mới ở tháng sau)
       // và hình bảng đổi theo từng tháng, chủ shop mất mốc đọc quen.

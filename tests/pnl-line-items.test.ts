@@ -45,9 +45,9 @@ describe("buildPnlLineItems — nhãn + href", () => {
     expect(byId.get("netRevenue")?.label).toBe("Thực nhận từ sàn");
   });
 
-  it("7 dòng chi phí trỏ /tai-chinh?tab=so-chi-phi (không còn /chi-phi)", () => {
+  it("7 dòng chi phí trỏ /tai-chinh?tab=chi-phi (không còn /chi-phi)", () => {
     for (const id of ["ads", "shipping", "packaging", "returnBom", "fixed", "interest", "other"]) {
-      expect(byId.get(id)?.href).toContain("/tai-chinh?tab=so-chi-phi");
+      expect(byId.get(id)?.href).toContain("/tai-chinh?tab=chi-phi");
     }
   });
 
@@ -315,7 +315,7 @@ describe("buildPnlLineItems — dòng Thu nhập tài chính", () => {
     expect(line.value).toBe(2_000_000);
     expect(line.isDeduction).toBe(false);
     expect(line.parentId).toBeUndefined(); // không phải con của nhóm nào
-    expect(line.href).toBe("/tai-chinh?tab=dong-tien#tiet-kiem");
+    expect(line.href).toBe("/tai-chinh?tab=vay-no#tiet-kiem");
     expect(displayValue(line)).toBe(2_000_000); // KHÔNG đổi dấu
   });
 
@@ -632,11 +632,11 @@ describe("buildPnlLineItems — link drill dòng Khác theo đúng tập danh m�
 
   it("có danh mục tự tạo ⇒ href liệt kê ĐỦ id, ngăn bằng dấu phẩy", () => {
     expect(hrefKhac({ ...EMPTY, other: 4_000_000, otherCategoryIds: [TU_TAO, "other"] })).toBe(
-      `/tai-chinh?tab=so-chi-phi&danh_muc=${TU_TAO},other`
+      `/tai-chinh?tab=chi-phi&danh_muc=${TU_TAO},other`
     );
   });
 
   it("tập rỗng ⇒ lùi về 'other' để link vẫn dẫn tới sổ chi phí", () => {
-    expect(hrefKhac(EMPTY)).toBe("/tai-chinh?tab=so-chi-phi&danh_muc=other");
+    expect(hrefKhac(EMPTY)).toBe("/tai-chinh?tab=chi-phi&danh_muc=other");
   });
 });

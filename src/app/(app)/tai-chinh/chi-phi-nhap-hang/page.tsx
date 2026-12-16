@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import Link from "next/link";
 
 import { DuyetChiPhiNhapHang } from "@/components/nhap-hang/duyet-chi-phi-nhap-hang";
+import { DauTrangConTaiChinh } from "@/components/tai-chinh/dau-trang-con-tai-chinh";
 import { GhiNhanPhieuVaoSoNo } from "@/components/no-phai-tra/ghi-nhan-phieu-vao-so-no";
 import { HauKiemPhieuKhoi } from "@/components/no-phai-tra/hau-kiem-phieu-khoi";
 import { formatVnd } from "@/lib/format";
@@ -50,14 +51,15 @@ export default async function ChiPhiNhapHangPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-serif text-2xl text-ink">Chi phí nhập hàng từ Pancake</h1>
-        <p className="text-sm text-muted-foreground">
-          {sauBat
+      <DauTrangConTaiChinh
+        tieuDe="Chi phí nhập hàng từ Pancake"
+        href="/tai-chinh?tab=chi-phi"
+        dongPhu={
+          sauBat
             ? "Ghi nhận phiếu nhập bên Pancake vào sổ nợ phải trả. Tổng phiếu lấy từ Pancake; Pancake không lưu số bạn đã trả cho nhà cung cấp nên phần đã trả do bạn khai."
-            : "App đối chiếu phiếu nhập bên Pancake với Sổ chi phí và đề xuất những phiếu chưa vào sổ. App không tự ghi: Pancake không lưu số bạn đã trả cho nhà cung cấp, chỉ bạn biết."}
-        </p>
-      </div>
+            : "App đối chiếu phiếu nhập bên Pancake với Sổ chi phí và đề xuất những phiếu chưa vào sổ. App không tự ghi: Pancake không lưu số bạn đã trả cho nhà cung cấp, chỉ bạn biết."
+        }
+      />
 
       {sauBat ? (
         coQuyXem ? (
@@ -183,7 +185,7 @@ export default async function ChiPhiNhapHangPage() {
           </div>
           <p className="text-xs text-muted-foreground">
             Sửa hoặc xoá các dòng này ở{" "}
-            <Link href="/tai-chinh?tab=so-chi-phi" className="underline">
+            <Link href="/tai-chinh?tab=chi-phi" className="underline">
               Sổ chi phí
             </Link>
             .

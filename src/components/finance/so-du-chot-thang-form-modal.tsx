@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { LOP_CHAN_FORM, LOP_HOP_THOAI_FORM, LOP_NUT_FORM } from "@/components/tai-chinh/ghi-nhanh/lop-hop-thoai-form";
+import { TieuDeHopThoaiForm } from "@/components/tai-chinh/ghi-nhanh/tieu-de-hop-thoai-form";
 import { luuSoDuChotThang } from "@/lib/actions/so-du-chot-thang";
 import { formatVnd } from "@/lib/format";
 import { formatAmountInput, loiVuotTranAmount, parseAmountInput, parseSignedAmountInput } from "@/lib/format-amount-input";
-import type { BanChot, KhoanCauTruc } from "@/lib/so-quy/doi-chieu-so-du-chot";
+import { cauChenhLech, tinhChenhLechChot, type BanChot, type KhoanCauTruc } from "@/lib/so-quy/chenh-lech-chot";
+import { cn } from "@/lib/utils";
 import { CAU_VI_ADS_TRA_TRUOC, NGU_CANH_CHOT_CU, type NguCanhChot } from "@/lib/so-quy/ngu-canh-chot-no-phai-tra";
 
 /**
@@ -70,6 +73,7 @@ export function SoDuChotThangFormModal({
   chot,
   cauTruc,
   nguCanhChot = NGU_CANH_CHOT_CU,
+  cuoiKySo,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -82,6 +86,11 @@ export function SoDuChotThangFormModal({
   cauTruc: KhoanCauTruc;
   /** Đã bật nợ phải trả trong/trước tháng này ⇒ bỏ câu "trừ nợ thẻ"; có ví trả trước ⇒ thêm gợi ý chênh âm. */
   nguCanhChot?: NguCanhChot;
+  /**
+   * Cuối kỳ của sổ quỹ tháng này (`tinhSoQuyThang`). Có ⇒ form tính chênh lệch NGAY khi gõ (cùng
+   * `tinhChenhLechChot` + `cauChenhLech` với thẻ chốt) và nhắc gõ đúng số dư ngân hàng; vắng ⇒ y như cũ.
+   */
+  cuoiKySo?: number;
 }) {
   const router = useRouter();
   const [bankRaw, setBankRaw] = useState("");
@@ -130,12 +139,24 @@ export function SoDuChotThangFormModal({
   const loiTranBank = loiVuotTranAmount(Math.abs(parseSignedAmountInput(bankRaw)));
   const loiTranMat = loiVuotTranAmount(tienMat);
 
+  // Kết quả so tại chỗ: chỉ khi host cho biết cuối kỳ sổ. Ô ngân hàng còn trống và chưa gõ tiền mặt ⇒ "Chờ nhập số"
+  // (không so 0 với sổ — sẽ báo lệch giả đúng bằng cuối kỳ).
+  const soDuBankHienTai = parseSignedAmountInput(bankRaw);
+  const daGoSo = bankRaw.trim() !== "" || tienMat > 0;
+  const ketQuaTaiCho =
+    cuoiKySo === undefined || !daGoSo || loiTranBank || loiTranMat
+      ? null
+      : (() => {
+          const { soChot, chenhLech } = tinhChenhLechChot({ soDuBank: soDuBankHienTai, tienMat }, cuoiKySo);
+          return { soChot, chenhLech, cau: cauChenhLech(chenhLech, cauTruc, nguCanhChot) };
+        })();
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{chot ? "Sửa số dư đã chốt" : "Chốt số dư cuối tháng"} {thangNhan}</DialogTitle>
-        </DialogHeader>
+      <DialogContent showCloseButton={false} className={LOP_HOP_THOAI_FORM}>
+        <TieuDeHopThoaiForm>
+          {chot ? "Sửa số dư đã chốt" : "Chốt số dư cuối tháng"} {thangNhan}
+        </TieuDeHopThoaiForm>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <p className="text-xs text-muted-foreground">
             Gõ đúng số trên app ngân hàng (tổng các tài khoản THANH TOÁN) và tiền mặt đếm được vào ngày
@@ -200,16 +221,62 @@ export function SoDuChotThangFormModal({
               onChange={(e) => setNote(e.target.value)}
             />
           </Field>
+          {cuoiKySo !== undefined && (
+            <div
+              className="flex flex-col gap-1.5 rounded-lg border border-hairline p-3 text-sm"
+              role="status"
+              aria-live="polite"
+              data-testid="so-du-chot-ket-qua"
+              data-tone={ketQuaTaiCho ? ketQuaTaiCho.cau.tone : "cho"}
+            >
+              {ketQuaTaiCho === null ? (
+                <p className="rounded-md bg-muted px-2.5 py-2 text-center font-semibold text-muted-foreground">
+                  Chờ nhập số
+                </p>
+              ) : (
+                <>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Tiền thật (ngân hàng + tiền mặt)</span>
+                    <b className="tabular-nums">{formatVnd(ketQuaTaiCho.soChot)}</b>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Cuối tháng theo sổ</span>
+                    <b className="tabular-nums">{formatVnd(cuoiKySo)}</b>
+                  </div>
+                  <p
+                    className={cn(
+                      "rounded-md px-2.5 py-2 text-center font-semibold",
+                      ketQuaTaiCho.cau.tone === "khop" ? "bg-tq-tot-nen text-tq-tot-chu" : "bg-tq-xau-nen text-tq-xau-chu",
+                    )}
+                  >
+                    {ketQuaTaiCho.cau.tone === "khop"
+                      ? ketQuaTaiCho.cau.nhan
+                      : `Chênh lệch ${ketQuaTaiCho.chenhLech > 0 ? "+" : ""}${formatVnd(ketQuaTaiCho.chenhLech)}`}
+                  </p>
+                  {ketQuaTaiCho.cau.tone !== "khop" && (
+                    <p className="text-xs text-muted-foreground">
+                      <b>{ketQuaTaiCho.cau.nhan}.</b> {ketQuaTaiCho.cau.giaiThich}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {cuoiKySo !== undefined && (
+            <p className="text-xs text-muted-foreground">
+              Gõ đúng số dư ngân hàng, KHÔNG trừ dư nợ thẻ hay thấu chi.
+            </p>
+          )}
           {hoiCaHaiKhong && (
             <p className="text-xs text-warning" data-testid="so-du-chot-hoi-ca-hai-khong">
               Cả số dư ngân hàng lẫn tiền mặt đang là 0 — đúng là tài khoản rỗng? Bấm Lưu lần nữa để xác nhận.
             </p>
           )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <DialogFooter className={LOP_CHAN_FORM}>
+            <Button type="button" variant="outline" className={LOP_NUT_FORM} onClick={() => onOpenChange(false)}>
               Hủy
             </Button>
-            <Button type="submit" disabled={saving || Boolean(loiTranBank) || Boolean(loiTranMat)}>
+            <Button type="submit" className={LOP_NUT_FORM} disabled={saving || Boolean(loiTranBank) || Boolean(loiTranMat)}>
               {saving ? "Đang lưu…" : hoiCaHaiKhong ? "Lưu (xác nhận 0)" : "Lưu"}
             </Button>
           </DialogFooter>

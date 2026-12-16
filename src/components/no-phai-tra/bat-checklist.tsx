@@ -127,7 +127,7 @@ function LyDo({ loi }: { loi: LoiDieuKienBat }) {
         loi.code === "CON_LAI_NHAP_GOC_CHUA_CAP_TRUOC_M") && (
         <>
           {" "}
-          <Link href="/tai-chinh?tab=dong-tien#khoan-vay" className="underline underline-offset-2">
+          <Link href="/tai-chinh?tab=vay-no#khoan-vay" className="underline underline-offset-2">
             Mở khối Khoản vay
           </Link>
         </>

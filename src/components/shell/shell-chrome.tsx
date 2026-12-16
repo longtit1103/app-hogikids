@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { format, parse } from "date-fns";
 
 import type { TrangThaiLechGiaVon } from "@/lib/gia-von/trang-thai-lech-gia-von";
-import {
-  cauNhacPhieuNhap,
-  type TrangThaiPhieuNhap,
-} from "@/lib/nhap-hang/trang-thai-phieu-nhap";
+import { cauDaiVang, type LoaiNhacViec, type TinHieuNhacViec } from "@/lib/nhac-viec/cau-nhac-viec";
+import type { TrangThaiPhieuNhap } from "@/lib/nhap-hang/trang-thai-phieu-nhap";
 import type { CanhBaoSapCan } from "@/lib/so-quy/du-bao-quy-types";
 
 import { BannerLuiBan } from "./banner-lui-ban";
@@ -39,6 +37,7 @@ export function ShellChrome({
   choPhepDongBo = false,
   choPhepDuyetGiaVon = false,
   dangLuiBanTu = null,
+  anNhacTaiTaiChinh = [],
   children,
 }: {
   shopName: string;
@@ -84,9 +83,21 @@ export function ShellChrome({
    * Server chỉ đọc cho chủ shop (`docDauLuiBan`). Chuỗi, không hàm — qua ranh giới RSC.
    */
   dangLuiBanTu?: string | null;
+  /**
+   * Loại dòng dải vàng ĐÃ có trong "Việc cần làm" của người xem này (`loaiNhacCoTrongViecCanLam`, server tính từ
+   * quyền) — trên `/tai-chinh` (mọi tab: huy hiệu số việc hiện trên thanh tab) dòng thuộc tập này ẩn để không nhắc
+   * đôi. Rỗng (người không thấy Tổng quan, vd nhân viên chi phí) ⇒ dải y cũ. Ba trang con giữ đủ dải. Mảng chuỗi
+   * để qua ranh giới RSC.
+   */
+  anNhacTaiTaiChinh?: readonly LoaiNhacViec[];
   children: React.ReactNode;
 }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Bốn tín hiệu nhắc việc gom lại cho `cauDaiVang` — cùng hàm sinh câu với "Việc cần làm" trang Tài chính.
+  const tinHieu: TinHieuNhacViec = { lechGiaVon, soKhoanVayCoKyCho, phieuNhapChuaGhi, canhBaoSapCanQuy };
+  const pathname = usePathname();
+  /** Dòng dải vàng `loai` có hiện không — ẩn đúng trên `/tai-chinh` khi "Việc cần làm" đã có dòng đó. */
+  const hienNhac = (loai: LoaiNhacViec) => !(pathname === "/tai-chinh" && anNhacTaiTaiChinh.includes(loai));
 
   return (
     <div className="min-h-man-hinh bg-canvas md:grid md:grid-cols-[240px_minmax(0,1fr)]">
@@ -192,35 +203,17 @@ export function ShellChrome({
               `tre` = quá 26 giờ chưa đếm lại ⇒ CON SỐ ĐANG CẦM ĐÃ CŨ. Phải nói thẳng, vì báo "n mã
               lệch" bằng số của ba hôm trước làm chủ shop tin là mình đang nhìn hiện tại.
             */}
-            {lechGiaVon.muc !== "khop" && (
+            {lechGiaVon.muc !== "khop" && hienNhac("gia-von") && (
               <DongNhacViec
                 href={
                   choPhepDuyetGiaVon ? "/san-pham/dong-bo-gia-von" : undefined
                 }
                 nhanHanhDong="Duyệt"
               >
-                {lechGiaVon.muc === "co-lech" ? (
-                  <span className="font-medium">
-                    {lechGiaVon.soLech} mã có giá vốn lệch với Pancake — lãi
-                    đang tính theo giá cũ.
-                  </span>
-                ) : lechGiaVon.muc === "tre" ? (
-                  <span className="font-medium">
-                    Đã hơn một ngày chưa đối chiếu được giá vốn với Pancake —
-                    con số đang hiển thị có thể đã cũ.
-                  </span>
-                ) : (
-                  /*
-                    `chua-kiem` = lượt đêm CHƯA LẦN NÀO ghi được mốc. Ca này bắt buộc phải kêu, dù
-                    nghe như "chưa có gì xảy ra": mốc chưa từng có thì lưới "quá 26 giờ" KHÔNG BAO GIỜ
-                    bật (nó xét mốc-có-hợp-lệ trước), nên im ở đây là im VĨNH VIỄN. Đúng ngay sau
-                    deploy prod cũng rơi vào mức này — đo 07/09: hai ô Setting còn vắng.
-                  */
-                  <span className="font-medium">
-                    Chưa đối chiếu giá vốn với Pancake lần nào — kiểm lượt đồng
-                    bộ đêm ở Cài đặt.
-                  </span>
-                )}
+                {/* Câu (3 mức `co-lech`/`tre`/`chua-kiem`) do `cauDaiVang` sinh — dùng chung với "Việc cần làm".
+                    `chua-kiem` = lượt đêm CHƯA LẦN NÀO ghi được mốc: im ở đây là im VĨNH VIỄN vì lưới "quá 26 giờ"
+                    xét mốc-có-hợp-lệ trước; `tre` = con số đang cầm đã cũ, phải nói thẳng. */}
+                <span className="font-medium">{cauDaiVang("gia-von", tinHieu)}</span>
               </DongNhacViec>
             )}
             {/*
@@ -229,15 +222,12 @@ export function ShellChrome({
               thiếu tiền lãi, quỹ thiếu tiền gốc đã chuyển đi — nên câu phải nói thẳng là số đang lạc
               quan hơn thực tế, đừng chỉ nói "có kỳ chờ".
             */}
-            {soKhoanVayCoKyCho > 0 && (
+            {soKhoanVayCoKyCho > 0 && hienNhac("ky-vay") && (
               <DongNhacViec
-                href="/tai-chinh?tab=dong-tien#khoan-vay"
+                href="/tai-chinh?tab=vay-no#khoan-vay"
                 nhanHanhDong="Duyệt"
               >
-                <span className="font-medium">
-                  {soKhoanVayCoKyCho} khoản vay có kỳ trả nợ tới hạn chưa ghi —
-                  lợi nhuận và quỹ đang lạc quan hơn thực tế.
-                </span>
+                <span className="font-medium">{cauDaiVang("ky-vay", tinHieu)}</span>
               </DongNhacViec>
             )}
             {/*
@@ -249,34 +239,14 @@ export function ShellChrome({
               trên Chromium 07/09 — hai banner cùng `sticky top-2 z-20` thì từ scrollY ≈ 200 chúng TRÙNG
               KHÍT và banner này NUỐT cú bấm của băng đỏ.
             */}
-            {phieuNhapChuaGhi.muc !== "khop" && (
+            {phieuNhapChuaGhi.muc !== "khop" && hienNhac("phieu-nhap") && (
               <DongNhacViec
                 href="/tai-chinh/chi-phi-nhap-hang"
                 nhanHanhDong="Duyệt"
               >
-                {phieuNhapChuaGhi.muc === "co-lech" ? (
-                  /*
-                    Câu do hàm THUẦN `cauNhacPhieuNhap` sinh: "3 phiếu chờ ghi" và "1 phiếu đã ghi nay
-                    bị huỷ bên Pancake" là HAI việc khác nhau, lệch quỹ hai chiều NGƯỢC nhau. Gộp một
-                    con số rồi in câu "chưa vào Sổ chi phí" là làm chủ shop bấm vào rồi không thấy gì
-                    để duyệt — lần sau họ lướt qua banner.
-                  */
-                  <span className="font-medium">
-                    {cauNhacPhieuNhap(phieuNhapChuaGhi)}
-                  </span>
-                ) : phieuNhapChuaGhi.muc === "tre" ? (
-                  <span className="font-medium">
-                    Đã hơn một ngày chưa đối chiếu phiếu nhập hàng với Pancake —
-                    con số đang hiển thị có thể đã cũ.
-                  </span>
-                ) : (
-                  /* `chua-kiem` = lượt đêm CHƯA LẦN NÀO ghi được mốc; im ở đây là im VĨNH VIỄN vì
-                     lưới "quá 26 giờ" xét mốc-có-hợp-lệ trước. Xem banner giá vốn ngay trên. */
-                  <span className="font-medium">
-                    Chưa đối chiếu phiếu nhập hàng với Pancake lần nào — kiểm
-                    lượt đồng bộ đêm ở Cài đặt.
-                  </span>
-                )}
+                {/* `co-lech`: "3 phiếu chờ ghi" và "1 phiếu đã ghi nay bị huỷ" là HAI việc lệch quỹ NGƯỢC chiều —
+                    câu do `cauNhacPhieuNhap` sinh qua `cauDaiVang`; `tre`/`chua-kiem` cùng luật banner giá vốn. */}
+                <span className="font-medium">{cauDaiVang("phieu-nhap", tinHieu)}</span>
               </DongNhacViec>
             )}
             {/*
@@ -284,24 +254,15 @@ export function ShellChrome({
               `docCanhBaoSapCan()` (lib) tự bắt lỗi và trả null khi hỏng nên layout không cần bọc thêm ở
               đây — null cũng là trạng thái bình thường "không chạm ngưỡng trong 30 ngày tới".
             */}
-            {canhBaoSapCanQuy && (
+            {canhBaoSapCanQuy && hienNhac("quy") && (
               <DongNhacViec
-                href="/tai-chinh?tab=so-quy"
+                href="/tai-chinh?tab=tien#lich-tien"
                 nhanHanhDong="Xem"
                 data-testid="banner-du-bao-quy-sap-can"
               >
-                {/* Chưa đặt ngưỡng (= 0) thì "chạm" nghĩa là quỹ dự báo ÂM — nói thẳng như vậy; câu chi tiết
-                    hơn (quỹ đã dưới mức ngay hôm nay…) nằm ở khối cảnh báo tab Sổ quỹ. */}
-                <span className="font-medium">
-                  {canhBaoSapCanQuy.nguongDaDat
-                    ? "Dự báo quỹ chạm mức tối thiểu ngày "
-                    : "Dự báo quỹ ÂM ngày "}
-                  {format(
-                    parse(canhBaoSapCanQuy.ngay, "yyyy-MM-dd", new Date()),
-                    "dd/MM",
-                  )}{" "}
-                  — xem Sổ quỹ
-                </span>
+                {/* Chưa đặt ngưỡng (= 0) thì "chạm" nghĩa là quỹ dự báo ÂM — câu do `cauDaiVang` nói đúng như vậy;
+                    câu chi tiết hơn nằm ở khối Lịch tiền (tab Tiền & quỹ). */}
+                <span className="font-medium">{cauDaiVang("quy", tinHieu)}</span>
               </DongNhacViec>
             )}
           </DaiNhacViec>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasPurchaseSpend } from "@/components/finance/cash-flow-tab";
+import { hasPurchaseSpend } from "@/lib/reports/co-nhap-hang-trong-ky";
 import type { CategoryBreakdownItem } from "@/lib/expenses/expense-queries";
 
 /**

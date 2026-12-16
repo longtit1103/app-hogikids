@@ -16,9 +16,9 @@ const NGAY_VI_COI_LA_CU = 15;
 
 /** Sổ chi phí mở ĐÚNG khoảng tháng đang thiếu — tab đó tự ghi bù định kỳ cho mọi tháng trong range. */
 function hrefSoChiPhi(khoang: DateRange | null): string {
-  if (khoang === null) return "/tai-chinh?tab=so-chi-phi";
+  if (khoang === null) return "/tai-chinh?tab=chi-phi";
   const { tu, den } = serializeDateRange(khoang);
-  return `/tai-chinh?tab=so-chi-phi&tu=${tu}&den=${den}`;
+  return `/tai-chinh?tab=chi-phi&tu=${tu}&den=${den}`;
 }
 
 export function SoQuyCanhBao({
