@@ -35,7 +35,7 @@ export const NHAN_DONG_LAI_LO: Readonly<Record<string, NhanDongLaiLo>> = {
   sellerDiscount: { nhan: "Giảm giá do người bán", khoa: "giam-gia-nguoi-ban", tangLaTot: null },
   "sellerDiscount:san-pham": { nhan: "Giảm giá sản phẩm", khoa: "giam-gia-sp", tangLaTot: null },
   "sellerDiscount:voucher-shop": { nhan: "Voucher shop tạo", khoa: "voucher-shop", tangLaTot: null },
-  platformFunded: { nhan: "Sàn trợ giá thêm", khoa: "san-tro-gia", tangLaTot: null },
+  platformFunded: { nhan: "Voucher sàn hỗ trợ", khoa: "san-tro-gia", tangLaTot: null },
   platformFee: { nhan: "Phí sàn", khoa: "phi-san", tangLaTot: false },
   netRevenue: { nhan: "Thực nhận từ sàn", khoa: "thuc-nhan", tangLaTot: true },
   cogs: { nhan: "Giá vốn hàng bán", khoa: "gia-von", tangLaTot: false },

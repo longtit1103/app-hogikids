@@ -48,6 +48,10 @@ const FILE_CAM = [
   "src/components/tai-chinh/tong-quan/sparkline-lai-lo.tsx",
   "src/components/tai-chinh/tong-quan/the-lai-lo-tong-quan.tsx",
   "src/lib/tai-chinh/nhan-dong-lai-lo.ts",
+  // Trang Kênh mới (12/2026): lãi sản phẩm theo kênh + tách hoàn/huỷ (dời ra khỏi `reports/marketing` để trang Kênh
+  // dùng được mà không import thư mục số sàn báo).
+  "src/lib/reports/lai-san-pham-theo-kenh.ts",
+  "src/lib/reports/hoan-huy-tach.ts",
 ];
 /**
  * Thư mục soi TOÀN BỘ. `src/lib/tai-chinh` + giao diện Tổng quan/Lãi/Lỗ (12/2026): trang Tài chính chỉ bày tiền
@@ -56,6 +60,9 @@ const FILE_CAM = [
  */
 const THU_MUC_CAM = [
   "src/app/(app)/kenh",
+  // Trang Kênh (12/2026): logic thuần + giao diện — quảng cáo theo kênh lấy từ Sổ chi phí/P&L, không số sàn báo.
+  "src/lib/kenh",
+  "src/components/kenh",
   "src/lib/tai-chinh",
   "src/components/tai-chinh/tong-quan",
   "src/components/tai-chinh/lai-lo",
@@ -102,6 +109,7 @@ describe("mục Marketing không rò rỉ vào P&L", () => {
     expect(moiFile.some((x) => x.file === "src/app/(app)/kenh/page.tsx")).toBe(true);
     expect(moiFile.some((x) => x.file === "src/app/(app)/kenh/[id]/page.tsx")).toBe(true);
     expect(moiFile.some((x) => x.file === "src/lib/tai-chinh/kieu-du-lieu-tai-chinh.ts")).toBe(true);
+    expect(moiFile.some((x) => x.file === "src/lib/kenh/kieu-du-lieu-kenh.ts")).toBe(true);
   });
 
   it("mọi thư mục THU_MUC_CAM còn tồn tại", () => {

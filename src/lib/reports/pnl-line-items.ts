@@ -83,7 +83,7 @@ const EXPENSE_CATEGORY_LABEL: Record<string, string> = {
  * phí là của đơn bù (Pancake mất sạch đơn gốc) chính là lúc caveat "phí ước
  * tính" cần hiện nhất, nuốt nó là trình bày phí ước y như phí thật.
  */
-function buildPlatformFeeChildren(
+export function buildPlatformFeeChildren(
   platformFee: number,
   components: PlatformFeeComponent[],
   backfilledFee: number
@@ -153,7 +153,7 @@ function buildPlatformFeeChildren(
  *  - "Giảm giá do người bán" = shop chịu. Gộp cả hai hình thức shop dùng ở sàn
  *    (hạ giá trên từng sản phẩm + mã giảm giá cả đơn) vì với chủ shop chúng
  *    cùng là tiền mình bỏ ra, dù Pancake trừ chúng ở hai bước khác nhau.
- *  - "Sàn trợ giá" = sàn chịu, khách vẫn được giảm nhưng shop thu đủ ⇒ KHÔNG
+ *  - "Voucher sàn hỗ trợ" = sàn chịu, khách vẫn được giảm nhưng shop thu đủ ⇒ KHÔNG
  *    mang dấu trừ và KHÔNG là con của nhóm nào. Trừ nó lần nữa là bóp lãi xuống
  *    oan; cho vào nhóm Doanh thu thì Σ con lại khác dòng tổng.
  *
@@ -200,7 +200,7 @@ function buildDiscountLines(b: PnlBreakdown, v: VoucherBreakdown): PnlLineItem[]
       depth: 1,
       parentId: "netOfDiscount",
       href: "/don-hang",
-      note: "Tiền shop tự bỏ ra giảm cho khách — gồm giảm giá trên từng sản phẩm và mã giảm giá cả đơn. Khoản này shop chịu, khác với phần sàn trợ giá.",
+      note: "Tiền shop tự bỏ ra giảm cho khách — gồm giảm giá trên từng sản phẩm và mã giảm giá cả đơn. Khoản này shop chịu, khác với phần voucher sàn hỗ trợ.",
     },
     {
       id: "sellerDiscount:san-pham",
@@ -229,7 +229,7 @@ function buildDiscountLines(b: PnlBreakdown, v: VoucherBreakdown): PnlLineItem[]
     // triệu (6,5% doanh thu) — chính file này cam kết "cộng tay trên màn phải ra đúng".
     {
       id: "platformFunded",
-      label: "Sàn trợ giá thêm",
+      label: "Voucher sàn hỗ trợ",
       value: v.marketplaceFunded,
       isDeduction: false,
       kind: "line",
@@ -380,7 +380,7 @@ function buildAdsChildren(b: PnlBreakdown): PnlLineItem[] {
  *  1. Σ dòng con (đã đổi dấu) = dòng nhóm, ở MỌI nhóm — KHÔNG kể dòng `aside`
  *     (xem `summableChildren`).
  *  2. Cộng trừ dọc mạch chính ra đúng dòng dưới.
- * Dòng `aside` duy nhất hiện nay là "Sàn trợ giá thêm": sàn trả thay khách nên
+ * Dòng `aside` duy nhất hiện nay là "Voucher sàn hỗ trợ": sàn trả thay khách nên
  * shop thu đủ, cộng vào tổng nhóm là vống lên đúng khoản sàn chịu.
  *
  * Ads expand ĐỘNG theo mọi key có

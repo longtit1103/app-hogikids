@@ -19,12 +19,12 @@ const TU_DIEN_GOC = {
   "truc-lai-lo": "Lãi/Lỗ tính theo ĐƠN BÁN: đơn bán trong kỳ trừ phí sàn, giá vốn và chi phí của kỳ — kể cả tiền sàn chưa trả về. Vì vậy lãi tháng này không bằng số tiền tăng thêm trong tài khoản.",
   "truc-tien-that": "Tiền thật tính theo SỔ QUỸ: chỉ những lần tiền thật sự vào/ra tài khoản ngân hàng và tiền mặt. Tiền sàn chưa về, quảng cáo còn nợ trên thẻ chưa tính.",
   "lai-lo": "Bảng tính shop lời hay lỗ trong kỳ: Doanh thu − Phí sàn − Giá vốn − Chi phí vận hành (+ Thu nhập tài chính) = Lợi nhuận ròng. Tính theo đơn bán, không theo tiền đã về.",
-  "doanh-thu": "Tiền hàng của các đơn hợp lệ trong kỳ (bỏ đơn hủy/hoàn), sau khi trừ giảm giá và voucher shop tự chịu. Phần sàn trợ giá cho khách không bị trừ.",
+  "doanh-thu": "Tiền hàng của các đơn hợp lệ trong kỳ (bỏ đơn hủy/hoàn), sau khi trừ giảm giá và voucher shop tự chịu. Phần voucher sàn hỗ trợ cho khách không bị trừ.",
   "gia-niem-yet": "Tổng giá bán gốc của hàng trong các đơn hợp lệ, trước mọi giảm giá.",
   "giam-gia-nguoi-ban": "Phần giảm giá shop tự bỏ tiền: giảm giá trên sản phẩm + voucher shop tạo.",
   "giam-gia-sp": "Giảm giá shop đặt trên từng sản phẩm, đã nhân số lượng.",
   "voucher-shop": "Voucher do shop tạo và tự chịu tiền.",
-  "san-tro-gia": "Giảm giá do sàn trả thay khách (voucher sàn). Shop vẫn nhận đủ tiền nên không trừ vào doanh thu — chỉ ghi để biết.",
+  "san-tro-gia": "Phần giảm giá do sàn (Shopee, TikTok) bỏ tiền ra trả thay khách. Shop vẫn nhận đủ tiền hàng, nên KHÔNG trừ vào doanh thu và không phải chi phí của shop.",
   "phi-san": "Phí sàn thu trên các đơn hợp lệ (hoa hồng, phí thanh toán, phí dịch vụ…), lấy đúng số Pancake trả về.",
   "thuc-nhan": "Doanh thu − Phí sàn: tiền hàng shop thực nhận từ sàn cho các đơn này (có thể chưa về tài khoản).",
   "gia-von": "Tiền vốn của hàng đã bán = số lượng × giá vốn hiện tại của từng mẫu. Tiền nhập hàng không trừ ở đây (đó là dòng tiền).",
@@ -172,4 +172,61 @@ const THAY_CHU_CAM: readonly [RegExp, string][] = [
 
 export function thayChuCam(s: string): string {
   return THAY_CHU_CAM.reduce((kq, [mau, thay]) => kq.replace(mau, thay), s);
+}
+
+// ─── Trang Kênh (bản mẫu `docs/design-spec/kenh-redesign-261216/du-lieu-ban-mau-kenh.js`, duyệt 16/12) ───────────
+
+/**
+ * Từ điển "?" của trang Kênh — CHÉP NGUYÊN VĂN `TU_DIEN` bản mẫu Kênh (test `tu-dien-kenh-khop-ban-mau.test.ts`
+ * so từng khoá). Khoá trùng tên với `TU_DIEN` Tài chính mà khác chữ ⇒ thêm tiền tố `kenh-` (spec Kênh §6).
+ * Tách object riêng để `TU_DIEN` Tài chính vẫn đúng 1:1 với bản mẫu Tài chính; hai tập khoá KHÔNG giao nhau
+ * (test khoá). Dùng: `<DauHoiThuatNgu noiDung={TU_DIEN_KENH["kenh-doanh-thu"]} nhan="Doanh thu" />`.
+ * Chỗ khác bản mẫu có chủ đích:
+ *  - `kenh-so-cung-ky`: khoảng "(1–16/11)" thành chỗ trống `{cungKy}` — dùng `cauSoCungKyKenh`;
+ *  - `kenh-chi-phi-khac-thac`: "?" hàng Chi phí khác của thác B3 (phí đơn hoàn/huỷ là hàng riêng ở đó);
+ *  - `lai-truoc-qc-don`: "?" cột "Lãi trước quảng cáo" tab Đơn hàng B7.
+ */
+const TU_DIEN_KENH_GOC = {
+  "kenh-doanh-thu": "Tiền hàng của các đơn hợp lệ trong kỳ (bỏ đơn hủy/hoàn), sau khi trừ giảm giá và voucher shop tự chịu. Cùng một con số với dòng Doanh thu ở bảng Lãi/Lỗ.",
+  "gia-ban-truoc-voucher": "Tiền hàng của các đơn hợp lệ theo giá bán, TRƯỚC khi trừ voucher shop tự chịu. Trừ voucher đi thì ra Doanh thu.",
+  "voucher-san": "Phần giảm giá do sàn (Shopee, TikTok) bỏ tiền ra trả thay khách. Shop vẫn nhận đủ tiền hàng, nên KHÔNG trừ vào doanh thu và không phải chi phí của shop.\nGhi ra để biết sàn đang trợ giá cho khách của shop bao nhiêu. Số % đi kèm: sàn trả thay bao nhiêu trên giá bán.",
+  "kenh-voucher-shop": "Voucher do shop tạo và tự chịu tiền. Đã trừ TRƯỚC khi tính doanh thu, nên không nằm trong thanh “mỗi 100 đ”. Số % đi kèm: shop giảm cho khách bao nhiêu trên giá bán.",
+  "loi-nhuan-kenh": "Lợi nhuận kênh = Doanh thu − Phí sàn − Giá vốn − Quảng cáo − Chi phí khác gắn với kênh − Phí sàn của đơn hoàn/huỷ.\nChưa trừ chi phí chung của cả shop (mặt bằng, lãi vay, chi phí không gắn kênh) — xem khối “Từ lợi nhuận các kênh đến lợi nhuận ròng”.\nLưu ý: KHÔNG phải tiền đã cầm về. Lợi nhuận tính theo đơn bán, kể cả tiền sàn chưa trả.",
+  "moi-100": "Cứ 100 đ doanh thu của kênh thì mỗi khoản lấy mất bao nhiêu đồng, và còn lại bao nhiêu là lợi nhuận kênh. Cộng năm phần luôn bằng 100.",
+  "kenh-gia-von": "Tiền vốn của hàng đã bán = số lượng × giá vốn hiện tại của từng mẫu. Tiền nhập hàng không trừ ở đây.",
+  "kenh-phi-san": "Phí sàn thu trên các đơn hợp lệ (hoa hồng, phí thanh toán, phí dịch vụ…), lấy đúng số Pancake trả về — không ước tính theo %.",
+  "ti-le-phi-san": "Phí sàn thật chia cho doanh thu. So với cùng kỳ để thấy khi sàn tăng phí hoặc shop tham gia thêm chương trình có phí.",
+  "kenh-quang-cao": "Chi tiêu quảng cáo gắn với kênh trong kỳ. Riêng TikTok đã trừ phần TikTok tặng tín dụng (shop không phải trả).",
+  "tin-dung-tang": "Phần quảng cáo TikTok trả bằng tín dụng TikTok tặng. Shop không mất tiền nên không tính là chi phí ở Lãi/Lỗ.",
+  "chi-phi-khac": "Vận chuyển, đóng gói và các khoản khác trong Sổ chi phí có gắn kênh này, cộng phí sàn vẫn giữ của đơn hoàn/huỷ.",
+  "phi-don-hoan": "Đơn hoàn/huỷ không tính doanh thu, nhưng sàn vẫn giữ lại một phần phí. Khoản này trừ vào lợi nhuận kênh.",
+  "so-don": "Số đơn hợp lệ trong kỳ (không tính đơn hoàn, đơn huỷ).",
+  "gia-tri-don": "Doanh thu chia cho số đơn hợp lệ: trung bình mỗi đơn mang về bao nhiêu tiền hàng.",
+  "lai-moi-don": "Lợi nhuận kênh chia cho số đơn hợp lệ: trung bình mỗi đơn còn lại bao nhiêu sau mọi chi phí của kênh.",
+  "qc-moi-don": "Tiền quảng cáo chia cho số đơn hợp lệ: trung bình tốn bao nhiêu quảng cáo để có một đơn.",
+  "doanh-thu-tren-qc": "Doanh thu chia cho tiền quảng cáo: mỗi 1 đ quảng cáo đi kèm bao nhiêu đ doanh thu của kênh. App không biết đơn nào đến từ quảng cáo nên đây là tỉ lệ chung của cả kênh.",
+  "ti-le-hoan-huy": "Số đơn hoàn và huỷ chia cho tổng số đơn đặt trong kỳ (hợp lệ + hoàn + huỷ).",
+  "dong-gop": "Mỗi kênh chiếm bao nhiêu phần trong tổng doanh thu và trong tổng lợi nhuận các kênh. Kênh có phần doanh thu to hơn hẳn phần lợi nhuận là kênh bán nhiều mà giữ lại ít.",
+  "chi-phi-chung": "Chi phí của cả shop, không thuộc riêng kênh nào: mặt bằng - cố định, lãi vay và các khoản trong Sổ chi phí không gắn kênh. App không tự chia các khoản này về kênh.",
+  "kenh-thu-nhap-tc": "Lãi sổ tiết kiệm đã nhận trong kỳ. Không thuộc kênh bán nào.",
+  "loi-nhuan-rong": "Lợi nhuận ròng của cả shop = tổng lợi nhuận các kênh − chi phí chung + thu nhập tài chính. Cùng một con số với dòng cuối bảng Lãi/Lỗ.\nLưu ý: KHÔNG phải tiền đã cầm về — lãi tính theo đơn bán, tiền thật xem ở Tài chính › Tiền & quỹ.",
+  "lai-truoc-qc": "Lãi của sản phẩm trên kênh này = doanh thu − phí sàn − giá vốn của chính sản phẩm đó. CHƯA trừ quảng cáo, vì app không quy được tiền quảng cáo về từng sản phẩm.",
+  "kenh-so-cung-ky": "So với cùng số ngày đầu tháng trước ({cungKy}). Mũi tên xanh là tốt lên, đỏ là xấu đi — chi phí tăng thì đỏ.",
+  "dang-chu-y": "App tự viết các câu này từ số liệu theo luật cố định (không dùng AI): doanh thu tăng mà lợi nhuận giảm, tỉ lệ phí sàn tăng, tỉ lệ hoàn/huỷ cao, kênh bán nhiều mà giữ lại ít.",
+  "kenh-chi-phi-khac-thac": "Vận chuyển, đóng gói và các khoản khác trong Sổ chi phí có gắn kênh này.",
+  "lai-truoc-qc-don": "Lãi của riêng đơn này = doanh thu của đơn − phí sàn − giá vốn hàng trong đơn. Đơn hoàn/huỷ không có doanh thu nên chỉ còn phí sàn vẫn giữ lại (số âm). CHƯA trừ quảng cáo và chi phí khác của kênh.",
+} as const;
+
+export type KhoaTuDienKenh = keyof typeof TU_DIEN_KENH_GOC;
+
+export const TU_DIEN_KENH: Readonly<Record<KhoaTuDienKenh, string>> = Object.freeze(TU_DIEN_KENH_GOC);
+
+/**
+ * "?" của dòng kỳ trang Kênh. Kỳ "Tháng này" (so cùng kỳ tháng trước) ⇒ đúng câu bản mẫu với khoảng ngày;
+ * kỳ khác (hôm qua, 7 ngày trước đó…) ⇒ cùng câu nhưng nêu đúng kỳ đang so, không nói "đầu tháng trước".
+ */
+export function cauSoCungKyKenh(nhanKySoSanh: string, khoangSoSanh: string): string {
+  const mau = TU_DIEN_KENH["kenh-so-cung-ky"];
+  if (nhanKySoSanh === "cùng kỳ tháng trước") return mau.replace("{cungKy}", khoangSoSanh);
+  return mau.replace(/^So với cùng số ngày đầu tháng trước \(\{cungKy\}\)/, `So với ${nhanKySoSanh} (${khoangSoSanh})`);
 }

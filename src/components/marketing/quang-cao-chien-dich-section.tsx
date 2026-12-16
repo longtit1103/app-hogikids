@@ -2,11 +2,10 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import { adsSourceLabel } from "@/lib/ads-source-label";
-import { formatPercent, formatSoDem as soGon, formatVnd } from "@/lib/format";
+import { formatPercent, formatRoas, formatSoDem as soGon, formatVnd } from "@/lib/format";
 import type { BangItemChienDich } from "@/lib/reports/marketing/gmv-max-theo-san-pham";
 import type { QuangCaoTheoChienDich } from "@/lib/reports/marketing/quang-cao-chien-dich";
 
-import { formatRoas } from "@/components/kenh/channel-format";
 import { ItemGmvMaxBangCon } from "@/components/marketing/item-gmv-max-bang-con";
 import { SoSanBao } from "@/components/marketing/so-san-bao";
 

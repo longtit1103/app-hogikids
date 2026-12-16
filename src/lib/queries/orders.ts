@@ -129,7 +129,7 @@ export function maDonBenSan(o: { pancakeId: string; backfilledFromMirror: boolea
   return REAL_FEE_CHANNELS.has(o.channelId) ? o.pancakeId : null;
 }
 
-function buildWhere(p: Pick<OrderListParams, "q" | "channels" | "statuses" | "from" | "to">): Prisma.OrderWhereInput {
+export function buildWhere(p: Pick<OrderListParams, "q" | "channels" | "statuses" | "from" | "to">): Prisma.OrderWhereInput {
   const where: Prisma.OrderWhereInput = {};
   if (p.q && p.q.trim()) {
     const q = p.q.trim();

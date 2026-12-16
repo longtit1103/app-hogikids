@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { docSoLieuKenh } from "@/lib/kenh/doc-so-lieu-kenh";
 import { prisma } from "@/lib/prisma";
 import { calcPnl, computeChannelPnl } from "@/lib/reports/pnl";
 
 import { seedReference, truncateBusinessTables } from "./helpers/test-db";
 
 /**
- * Danh sách kênh của trang /kenh chỉ được gồm kênh THỰC SỰ có phát sinh dưới lăng kính kênh.
+ * Danh sách kênh của trang /kenh (`docSoLieuKenh().kenhPhatSinh`) — và của `computeChannelPnl` mà trang chủ/Marketing
+ * còn dùng — chỉ được gồm kênh THỰC SỰ có phát sinh dưới lăng kính kênh.
  *
  * Chi phí Nhập hàng (dòng tiền), Cố định và Lãi vay (chi phí chung của cả shop) KHÔNG BAO GIỜ được
  * phân bổ về kênh — `calcPnlCore` đã loại chúng khi có `channelId`. Nếu câu dò danh sách kênh vẫn đếm
@@ -80,6 +82,19 @@ describe("computeChannelPnl — danh sách kênh", () => {
     expect(kenh.map((k) => k.channelId)).toEqual(["shopee", "tiktok"]);
     expect(kenh.find((k) => k.channelId === "shopee")?.netProfit).toBe(407_500);
     expect(kenh.find((k) => k.channelId === "tiktok")?.netProfit).toBe(-40_000);
+  });
+});
+
+describe("docSoLieuKenh — danh sách kênh trang /kenh", () => {
+  it("cùng luật: kênh CHỈ có Nhập hàng / Cố định / Lãi vay KHÔNG có dòng; số kênh = lăng kính kênh", async () => {
+    await seedKy();
+
+    const so = await docSoLieuKenh(RANGE);
+
+    expect(so.kenhPhatSinh.map((k) => k.id)).toEqual(["shopee", "tiktok"]);
+    expect(so.theoKenh.get("shopee")?.netProfit).toBe(407_500);
+    expect(so.theoKenh.get("tiktok")?.netProfit).toBe(-40_000);
+    expect([...so.theoKenh.keys()]).toEqual(["shopee", "tiktok"]);
   });
 });
 

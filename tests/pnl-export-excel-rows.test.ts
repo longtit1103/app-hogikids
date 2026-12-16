@@ -149,12 +149,12 @@ describe("buildPnlSheetRows — sheet Excel bảng Lãi/Lỗ", () => {
     expect(r["% Doanh thu"]).toBe(100);
   });
 
-  it("dòng 'Sàn trợ giá thêm' mang ghi chú nói rõ nó NGOÀI phép cộng", () => {
+  it("dòng 'Voucher sàn hỗ trợ' mang ghi chú nói rõ nó NGOÀI phép cộng", () => {
     // Trên màn/PDF có chú thích in thẳng; file Excel không có tooltip nên thiếu cột này là người
     // nhận SUM các dòng con của Doanh thu sẽ cộng thừa đúng khoản sàn chịu — chính test này từng
     // phải tự loại dòng đó khỏi phép cộng ở ca 'Σ dòng con = dòng nhóm' mà không nói cho ai biết.
     const rows = sheetRows();
-    const r = rows.find((x) => nhan(x).trim() === "Sàn trợ giá thêm")!;
+    const r = rows.find((x) => nhan(x).trim() === "Voucher sàn hỗ trợ")!;
     expect(String(r["Ghi chú"])).toMatch(/không cộng cũng không trừ/);
   });
 

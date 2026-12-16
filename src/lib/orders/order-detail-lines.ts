@@ -95,7 +95,7 @@ export function buildOrderProfitLines(i: OrderDetailLineInput): PnlLineItem[] {
       kind: "line",
       depth: 1,
       parentId: "netOfDiscount",
-      note: "Tiền shop tự bỏ ra giảm cho khách — khác với phần sàn trợ giá.",
+      note: "Tiền shop tự bỏ ra giảm cho khách — khác với phần voucher sàn hỗ trợ.",
     },
     {
       id: "sellerDiscount:san-pham",
@@ -117,7 +117,7 @@ export function buildOrderProfitLines(i: OrderDetailLineInput): PnlLineItem[] {
     },
     {
       id: "platformFunded",
-      label: "Sàn trợ giá thêm",
+      label: "Voucher sàn hỗ trợ",
       value: i.marketplaceFunded,
       isDeduction: false,
       kind: "line",

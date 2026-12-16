@@ -88,3 +88,8 @@ export function formatSoDem(n: number): string {
   if (!Number.isFinite(n)) return KHONG_CO_SO;
   return boDinhDangSoDem.format(n);
 }
+
+/** ROAS "3,2x" — 1 chữ số thập phân kiểu Việt + hậu tố "x" (cột "ROI sàn" chiến dịch quảng cáo, Marketing). */
+export function formatRoas(n: number): string {
+  return `${n.toFixed(1).replace(".", ",")}x`;
+}

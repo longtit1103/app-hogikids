@@ -98,12 +98,8 @@ const FILE_CAM = [
   // Phân quyền (10/2026): DTO che lãi/COGS chiếu từ `PnlBreakdown` + sheet Excel dựng ở server.
   "src/lib/reports/pnl-che.ts",
   "src/lib/reports/bao-cao-sheet-rows.ts",
-  // Thêm 10/2026: thẻ/bảng so sánh kênh HIỂN THỊ số P&L (`netProfit`/`PnlBreakdown`) mà trước đó nằm ngoài vòng
-  // canh; route xuất Excel báo cáo dựng sheet P&L ở server.
-  "src/components/kenh/channel-card-grid.tsx",
-  "src/components/kenh/channel-card-metric.tsx",
-  "src/components/kenh/channel-compare-table.tsx",
-  "src/components/kenh/channel-kpi-cards.tsx",
+  // Thêm 10/2026: route xuất Excel báo cáo dựng sheet P&L ở server. (Giao diện trang Kênh nằm trọn trong
+  // `THU_MUC_CAM` bên dưới — soi cả thư mục, không cần kê từng tệp.)
   "src/app/api/export/bao-cao/route.ts",
   // Trang Tài chính mới (12/2026): loader CHỈ P&L của thẻ Lợi nhuận ròng (Tổng quan) và của tab Lãi/Lỗ. Phần quỹ
   // của Tổng quan nằm ở file riêng (`doc-quy-tong-quan.ts`) để file P&L không bao giờ phải import sổ quỹ.
@@ -116,6 +112,10 @@ const FILE_CAM = [
   "src/components/tai-chinh/tong-quan/sparkline-lai-lo.tsx",
   "src/components/tai-chinh/tong-quan/the-lai-lo-tong-quan.tsx",
   "src/lib/tai-chinh/nhan-dong-lai-lo.ts",
+  // Trang Kênh mới (12/2026): lãi sản phẩm theo kênh chia số Lãi/Lỗ của đơn về dòng hàng; tách hoàn/huỷ (dời khỏi
+  // thư mục Marketing để trang Kênh dùng được) đếm đơn hoàn/huỷ cùng tập với Lãi/Lỗ.
+  "src/lib/reports/lai-san-pham-theo-kenh.ts",
+  "src/lib/reports/hoan-huy-tach.ts",
 ];
 
 /**
@@ -173,7 +173,11 @@ const THU_MUC_PNL = [
 
 /** Dấu hiệu "file này chạm số P&L" — bốn tên có thật trong `PnlBreakdown`/API dựng dòng. */
 const DAU_HIEU_PNL = /PnlBreakdown|netProfit|financialIncome|buildPnlLineItems/;
-const THU_MUC_CAM = ["src/app/(app)/kenh"];
+/**
+ * Thư mục soi TOÀN BỘ. Trang Kênh (12/2026): route + logic thuần + giao diện — trang chỉ bày số P&L theo kênh, không
+ * file nào được đọc dòng tiền/sổ quỹ/khoản vay/thẻ.
+ */
+const THU_MUC_CAM = ["src/app/(app)/kenh", "src/lib/kenh", "src/components/kenh"];
 
 function docTatCa(duongDan: string): { file: string; noiDung: string }[] {
   const tuyetDoi = path.join(GOC, duongDan);
@@ -189,6 +193,8 @@ describe("khoản tiền khác (CashMovement) không rò rỉ vào P&L", () => {
   it("liệt kê được đủ file cần canh (lưới không bao giờ được rỗng)", () => {
     // /kenh hiện có 2 file thật (page.tsx + [id]/page.tsx) — không giả định số lớn hơn.
     expect(moiFile.length).toBeGreaterThanOrEqual(FILE_CAM.length + 2);
+    expect(moiFile.some((x) => x.file === "src/lib/kenh/kieu-du-lieu-kenh.ts")).toBe(true);
+    expect(moiFile.some((x) => x.file.startsWith("src/components/kenh/"))).toBe(true);
   });
 
   it.each(moiFile.map((f) => [f.file, f.noiDung] as const))("%s không nhắc tới cash-movements / so-quy / Loan", (file, noiDung) => {

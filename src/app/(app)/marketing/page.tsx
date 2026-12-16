@@ -15,7 +15,7 @@ import { affiliateTheoKy } from "@/lib/reports/marketing/affiliate-pancake";
 import { tinhChuThichDoTuoi } from "@/lib/reports/marketing/cau-do-tuoi-du-lieu";
 import { creatorTiktok, donCuaCreator } from "@/lib/reports/marketing/creator-tiktok";
 import { gmvMaxTheoSanPham } from "@/lib/reports/marketing/gmv-max-theo-san-pham";
-import { hoanHuyTach } from "@/lib/reports/marketing/hoan-huy-tach";
+import { hoanHuyTach } from "@/lib/reports/hoan-huy-tach";
 import { khachTheoKy } from "@/lib/reports/marketing/khach-tiktok";
 import { liveTiktok } from "@/lib/reports/marketing/live-tiktok";
 import { ngayTrongKy } from "@/lib/reports/marketing/cong-so-san";

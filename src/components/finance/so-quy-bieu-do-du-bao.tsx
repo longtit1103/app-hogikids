@@ -58,7 +58,7 @@ function buildDiem(lichSu: DiemSoDu[], duBao: DiemSoDu[]): DiemBieuDo[] {
 }
 
 /** Props tối thiểu Recharts truyền vào `Tooltip content=` — khai lỏng thay vì kiểu generic nội bộ
- * của recharts, cùng khuôn `channel-trend-tooltip.tsx`. */
+ * của recharts. */
 type ChartTooltipPayloadItem = { dataKey?: unknown; value?: unknown };
 
 /** Khoản/sự kiện của từng ngày để tooltip kể tên (chuỗi đã định dạng sẵn). */

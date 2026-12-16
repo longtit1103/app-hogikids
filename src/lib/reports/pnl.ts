@@ -184,7 +184,7 @@ const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
  * của `calcPnlCore` lẫn câu dò "kênh nào có phát sinh" của `computeChannelPnl` — hai chỗ lệch nhau là
  * trang /kenh hiện thẻ kênh toàn số 0 (có chi phí trong DB nhưng P&L kênh không đếm).
  */
-const DANH_MUC_KHONG_PHAN_BO_KENH: readonly string[] = ["purchase", "fixed", "interest"];
+export const DANH_MUC_KHONG_PHAN_BO_KENH: readonly string[] = ["purchase", "fixed", "interest"];
 
 // CHỐT (plan.md Global Constraints — BẤT BIẾN):
 // - Đơn hợp lệ = status ∉ {RETURNED, CANCELLED}, tính theo orderedAt trong kỳ.

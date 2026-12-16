@@ -2,8 +2,7 @@
  * Gộp chuỗi điểm THEO NGÀY thành bucket 7-ngày cho biểu đồ kỳ dài — cộng dồn
  * các khoá số, giữ nguyên các field còn lại của điểm đầu bucket (nhãn ngày…).
  *
- * Module RIÊNG, THUẦN (không import gì): các chart Client Component
- * (`channel-revenue-ads-chart.tsx`, `channel-trend-chart.tsx`) gọi trực tiếp —
+ * Module RIÊNG, THUẦN (không import gì) để chart Client Component gọi trực tiếp được —
  * đặt trong `daily-series.ts` là kéo cả `@/lib/prisma` + `pnl.ts` vào browser
  * bundle của /kenh (cùng lý do `pnl-percent-base.ts` tách khỏi `pnl.ts`).
  */

@@ -1,6 +1,6 @@
 import { formatPercent, formatSoDem as soGon, formatVnd } from "@/lib/format";
 import type { AffiliateTheoKy } from "@/lib/reports/marketing/affiliate-pancake";
-import type { HoanHuyTach } from "@/lib/reports/marketing/hoan-huy-tach";
+import type { HoanHuyTach } from "@/lib/reports/hoan-huy-tach";
 import type { KhachTheoKy } from "@/lib/reports/marketing/khach-tiktok";
 
 

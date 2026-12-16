@@ -30,6 +30,19 @@ export type DateRange = {
 
 export type RangePreset = "today" | "yesterday" | "7d" | "30d" | "this_month" | "last_month";
 
+/**
+ * Nhãn tiếng Việt của từng preset — MỘT nguồn cho dải tab bộ chọn ngày (`DATE_RANGE_PRESETS`, đúng thứ tự khai
+ * báo ở đây) và cho trang server cần ghi tên kỳ đang chọn (dòng kỳ trang Kênh).
+ */
+export const NHAN_PRESET: Readonly<Record<RangePreset, string>> = Object.freeze({
+  today: "Hôm nay",
+  yesterday: "Hôm qua",
+  "7d": "7 ngày",
+  "30d": "30 ngày",
+  this_month: "Tháng này",
+  last_month: "Tháng trước",
+});
+
 /** Design spec cap for the custom range popover: "tối đa 366 ngày". */
 export const MAX_RANGE_DAYS = 366;
 

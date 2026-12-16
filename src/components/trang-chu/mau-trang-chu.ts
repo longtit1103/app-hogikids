@@ -4,7 +4,7 @@ import type { ChiSoBieuDo } from "@/lib/trang-chu/kieu-du-lieu-trang-chu";
 /**
  * Màu trang chủ cho chỗ KHÔNG dùng được class Tailwind (Recharts `stroke`/`fill`, thuộc tính SVG).
  * Dùng HEX trực tiếp (không `var(--tq-…)`) — cùng quy ước `bao-cao/trend-chart.tsx` và
- * `kenh/channel-revenue-ads-chart.tsx`: `fill`/`stroke` SVG là attribute, CSS custom property không đảm
+ * `kenh/mot-kenh/bieu-do-doanh-thu-quang-cao.tsx`: `fill`/`stroke` SVG là attribute, CSS custom property không đảm
  * bảo resolve nhất quán trên mọi trình duyệt (nhất là WebKit/iPhone PWA).
  *
  * Mỗi HEX PHẢI bằng token `--tq-*` cùng tên ở `:root` của `globals.css` (spec trang chủ §6) — chú thích

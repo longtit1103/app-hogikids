@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { hoanHuyTach } from "@/lib/reports/marketing/hoan-huy-tach";
+import { hoanHuyTach } from "@/lib/reports/hoan-huy-tach";
 import { prisma } from "@/lib/prisma";
 
 import { seedReference, truncateBusinessTables } from "../helpers/test-db";

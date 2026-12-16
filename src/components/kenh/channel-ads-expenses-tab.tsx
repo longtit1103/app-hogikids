@@ -6,7 +6,6 @@ import { Pencil, Trash2 } from "lucide-react";
 
 import { ExpenseDeleteDialog } from "@/components/expenses/expense-delete-dialog";
 import { ExpenseFormModal } from "@/components/expenses/expense-form-modal";
-import { formatRoas } from "@/components/kenh/channel-format";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { adsSourceLabel } from "@/lib/ads-source-label";
@@ -32,7 +31,7 @@ function sourceBadge(source: string) {
 }
 
 /**
- * Tab "Chi phí ads" của `/kenh/:id` — mọi khoản danh mục "ads" gắn ĐÚNG kênh
+ * Tab "Chi phí quảng cáo" của `/kenh/:id` — mọi khoản danh mục "ads" gắn ĐÚNG kênh
  * trong kỳ. Sửa/Xóa tái dùng nguyên `ExpenseFormModal`/`ExpenseDeleteDialog`
  * (phase 4) + khóa dòng ADS_API y hệt `expense-table.tsx` (text-link "Xem
  * log" thay ✎, 🗑 disabled cùng tooltip nguyên văn).
@@ -41,18 +40,22 @@ export function ChannelAdsExpensesTab({
   rows,
   categories,
   channels,
-  roas,
+  doanhThuTrenQc,
   choPhepSua,
   adsTinDungTang = 0,
+  nutGhi,
 }: {
   rows: ExpenseRow[];
   categories: { id: string; name: string }[];
   channels: { id: string; name: string; color: string }[];
-  roas: number | null;
+  /** Mỗi 1 đ quảng cáo đi kèm bao nhiêu đ doanh thu (số của thẻ Quảng cáo ở đầu trang); `null` = không quảng cáo. */
+  doanhThuTrenQc: number | null;
   /** `chi-phi:sua` — thiếu thì không nút sửa/xoá (action cũng tự từ chối). */
   choPhepSua: boolean;
   /** Tín dụng TikTok tặng Lãi/Lỗ đã trừ trong kỳ — > 0 thì nói rõ bảng này là chi tiêu sàn báo, chưa trừ. */
   adsTinDungTang?: number;
+  /** Nút "+ Ghi chi phí quảng cáo" ở trạng thái trống (null/vắng khi không có quyền `chi-phi:sua`). */
+  nutGhi?: React.ReactNode;
 }) {
   const [editingRow, setEditingRow] = useState<ExpenseRow | null>(null);
   const [deletingRow, setDeletingRow] = useState<ExpenseRow | null>(null);
@@ -63,15 +66,15 @@ export function ChannelAdsExpensesTab({
     if (!choPhepSua) return null;
     if (row.source === "ADS_API") {
       return (
-        <div className="flex items-center justify-end gap-3">
-          <Link href={ADS_LOG_HREF} className="text-sm text-primary hover:underline">
+        <div className="flex items-center justify-end gap-1 md:gap-3">
+          <Link href={ADS_LOG_HREF} className="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">
             Xem log
           </Link>
           <button
             type="button"
             disabled
             title="Số ads tự về mỗi đêm từ Meta/TikTok — không xóa tay"
-            className="cursor-not-allowed text-muted-foreground opacity-50"
+            className="grid min-h-11 min-w-11 cursor-not-allowed place-items-center text-muted-foreground opacity-50 md:min-h-0 md:min-w-0"
           >
             <Trash2 className="size-4" />
           </button>
@@ -79,11 +82,11 @@ export function ChannelAdsExpensesTab({
       );
     }
     return (
-      <div className="flex items-center justify-end gap-3">
-        <button type="button" aria-label="Sửa" onClick={() => setEditingRow(row)} className="text-muted-foreground hover:text-ink">
+      <div className="flex items-center justify-end gap-1 md:gap-3">
+        <button type="button" aria-label="Sửa" onClick={() => setEditingRow(row)} className="grid min-h-11 min-w-11 place-items-center text-muted-foreground hover:text-ink md:min-h-0 md:min-w-0">
           <Pencil className="size-4" />
         </button>
-        <button type="button" aria-label="Xóa" onClick={() => setDeletingRow(row)} className="text-muted-foreground hover:text-error">
+        <button type="button" aria-label="Xóa" onClick={() => setDeletingRow(row)} className="grid min-h-11 min-w-11 place-items-center text-muted-foreground hover:text-error md:min-h-0 md:min-w-0">
           <Trash2 className="size-4" />
         </button>
       </div>
@@ -93,15 +96,19 @@ export function ChannelAdsExpensesTab({
   return (
     <div className="flex flex-col gap-3">
       {rows.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">Chưa có chi phí ads nào trong kỳ</p>
+        <div className="flex flex-col items-center gap-2 px-4 py-12 text-center text-sm text-muted-foreground">
+          <b className="text-[15px] font-semibold text-ink">Chưa có chi phí quảng cáo nào gắn kênh này</b>
+          <span>Kỳ này chưa có khoản quảng cáo nào gắn kênh.</span>
+          {nutGhi}
+        </div>
       ) : (
-        <div className="rounded-xl border border-hairline">
+        <div>
           {/* Desktop: bảng */}
           <Table className="hidden md:table">
             <TableHeader>
               <TableRow>
                 <TableHead>Ngày</TableHead>
-                <TableHead>Nguồn ads</TableHead>
+                <TableHead>Nguồn quảng cáo</TableHead>
                 <TableHead>Mô tả</TableHead>
                 <TableHead className="text-right">Số tiền</TableHead>
                 <TableHead>Nguồn ghi</TableHead>
@@ -145,13 +152,17 @@ export function ChannelAdsExpensesTab({
           </div>
 
           <div className="flex flex-col gap-1 border-t border-hairline px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>Tổng ads: {formatVnd(totalAds)}</span>
-            <span>ROAS kỳ: {roas === null ? "—" : formatRoas(roas)}</span>
+            <span>Tổng quảng cáo: {formatVnd(totalAds)}</span>
+            <span>
+              {doanhThuTrenQc === null
+                ? "Kênh này không chạy quảng cáo"
+                : `mỗi 1 đ quảng cáo đi kèm ${doanhThuTrenQc.toFixed(1).replace(".", ",")} đ doanh thu`}
+            </span>
           </div>
           {adsTinDungTang > 0 && (
             <p className="border-t border-hairline px-4 py-2 text-xs text-muted-foreground" data-testid="bang-ads-chua-tru-tin-dung">
-              Bảng = chi tiêu sàn báo — chưa trừ tín dụng TikTok tặng ({formatVnd(adsTinDungTang)} trong kỳ). ROAS kỳ tính
-              trên chi phí ads của Lãi/Lỗ (đã trừ khoản đó).
+              Bảng = chi tiêu sàn báo — chưa trừ tín dụng TikTok tặng ({formatVnd(adsTinDungTang)} trong kỳ). Tỉ lệ doanh
+              thu trên mỗi 1 đ quảng cáo tính trên chi phí quảng cáo của Lãi/Lỗ (đã trừ khoản đó).
             </p>
           )}
         </div>

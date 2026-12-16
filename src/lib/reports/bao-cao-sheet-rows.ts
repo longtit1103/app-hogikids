@@ -149,7 +149,7 @@ export function buildPnlSheetRows(
       "% Doanh thu": pct === null ? "" : Math.round(pct * 10) / 10,
       "So tháng trước (%)": deltaPct === null ? "" : Math.round(deltaPct * 10) / 10,
       // File đi ra ngoài app: không có tooltip, không có chú thích in thẳng như màn/PDF — mất cột
-      // này là mất luôn ngữ nghĩa dòng `aside` ("Sàn trợ giá thêm" KHÔNG cộng vào Doanh thu, SUM
+      // này là mất luôn ngữ nghĩa dòng `aside` ("Voucher sàn hỗ trợ" KHÔNG cộng vào Doanh thu, SUM
       // các dòng con là thừa đúng khoản sàn chịu) và caveat "Đơn bù — phí ước tính".
       "Ghi chú": item.note ?? item.hint ?? "",
     };

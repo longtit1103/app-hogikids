@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import type { RangePreset } from "@/lib/date-range";
+import { NHAN_PRESET, type RangePreset } from "@/lib/date-range";
 
 const QUERY_DATE_FORMAT = "yyyy-MM-dd";
 
@@ -18,14 +18,9 @@ export type PresetOption = { value: RangePreset; label: string };
  * Dashboard/Tài chính/Kênh/Báo cáo + bộ lọc /don-hang). Một nguồn duy nhất để
  * các màn đồng bộ — thêm/bớt preset chỉ sửa ở đây.
  */
-export const DATE_RANGE_PRESETS: ReadonlyArray<PresetOption> = [
-  { value: "today", label: "Hôm nay" },
-  { value: "yesterday", label: "Hôm qua" },
-  { value: "7d", label: "7 ngày" },
-  { value: "30d", label: "30 ngày" },
-  { value: "this_month", label: "Tháng này" },
-  { value: "last_month", label: "Tháng trước" },
-];
+export const DATE_RANGE_PRESETS: ReadonlyArray<PresetOption> = (
+  ["today", "yesterday", "7d", "30d", "this_month", "last_month"] as const
+).map((value) => ({ value, label: NHAN_PRESET[value] }));
 
 function tabClassName(active: boolean): string {
   return cn(

@@ -150,26 +150,33 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
     ).toBeVisible();
   });
 
-  test("/kenh hiện card Shopee", async ({ page }) => {
+  test("/kenh hiện kênh Shopee trong bảng xếp hạng", async ({ page }) => {
     await page.goto("/kenh");
-    await expect(page.getByText("Shopee", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Shopee", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    // Lối sang chi tiết quảng cáo (giữ từ trang cũ) nằm dưới thẻ Quảng cáo.
+    await expect(page.getByRole("link", { name: "Xem quảng cáo ›" })).toHaveAttribute("href", "/marketing?tab=quang-cao");
   });
 
-  test("/kenh/shopee hiện đủ 8 KPI card", async ({ page }) => {
+  // 8 thẻ KPI cũ thay bằng 4 thẻ số + thác "Từ doanh thu đến lợi nhuận" (đủ mọi số; chữ AOV/ROAS/LN đã đổi theo luật
+  // chữ: "Giá trị đơn trung bình", "Doanh thu trên mỗi đồng quảng cáo", "Lợi nhuận kênh"); Hoàn/Bom ⇒ khối "Hoàn và huỷ".
+  test("/kenh/shopee hiện 4 thẻ số, thác lợi nhuận và khối hoàn/huỷ", async ({ page }) => {
     await page.goto("/kenh/shopee");
-    await expect(page.getByText("Doanh thu", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Số đơn", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("AOV", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Chi phí ads", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Phí sàn (từ đơn)").first()).toBeVisible();
-    await expect(page.getByText("Hoàn/Bom", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("LN ròng", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("ROAS", { exact: true }).first()).toBeVisible();
+    const the = page.getByRole("region", { name: "Số liệu chính của kênh" });
+    for (const ten of ["Doanh thu", "Lợi nhuận kênh", "Số đơn", "Quảng cáo"]) {
+      // Nhãn đi kèm nút "?" trong cùng khối ⇒ khớp chuỗi con, không `exact`.
+      await expect(the.getByText(ten).first(), ten).toBeVisible();
+    }
+    await expect(the.getByText(/giá trị đơn trung bình/i).first()).toBeVisible();
+    const thac = page.getByRole("region", { name: "Từ doanh thu đến lợi nhuận" });
+    for (const ten of ["Giá vốn", "Phí sàn", "Quảng cáo", "Lợi nhuận kênh"]) {
+      await expect(thac.getByText(ten).filter({ visible: true }).first(), ten).toBeVisible();
+    }
+    await expect(page.getByRole("heading", { name: /Hoàn và huỷ/ })).toBeVisible();
   });
 
-  test("/kenh/shopee có khối sản phẩm bán chạy theo kênh", async ({ page }) => {
+  test("/kenh/shopee có khối sản phẩm trên kênh", async ({ page }) => {
     await page.goto("/kenh/shopee");
-    await expect(page.getByRole("heading", { name: /Sản phẩm bán chạy/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Sản phẩm trên kênh này/ })).toBeVisible();
   });
 
   test("/kenh/shopee tab Đơn hàng: đơn sàn không có cột Khách, không lộ tên khách, ô tìm không nhắc tên khách", async ({ page }) => {

@@ -145,6 +145,12 @@ describe("buildSettlementLines — mạch đối chiếu sàn quyết toán", ()
     expect(tong).toBe(m.get("settlement:ship")!.value);
   });
 
+  it("gợi ý dòng Vận chuyển nói về sàn trợ giá phí ship, không nhắc voucher sàn hỗ trợ", () => {
+    const hint = byId(buildSettlementLines(Q, 80_000)).get("settlement:ship")!.hint;
+    expect(hint).toContain("sàn trợ giá bù đúng bằng phí ship");
+    expect(hint).not.toMatch(/voucher/i);
+  });
+
   /**
    * Đơn hoàn/hủy: app CỐ TÌNH không tính "thực nhận" (loại khỏi P&L) nên không có
    * gì để so. Đem trừ một số không tồn tại thì mọi đơn hoàn/hủy đỏ rực dòng chênh

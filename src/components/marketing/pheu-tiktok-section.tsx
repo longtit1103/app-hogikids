@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
  * Khối "Tổng quan" của tab `tong-quan` — Hàng KPI + "Nguồn doanh số (sàn báo)" + Xu hướng ngày.
  * Đặt TRÊN `TongQuanP1Section` (P1) trong `page.tsx`, KHÔNG lồng vào trong.
  *
- * "use client" vì chart Xu hướng ngày dùng recharts (như `channel-revenue-ads-chart.tsx`) — kéo cả
+ * "use client" vì chart Xu hướng ngày dùng recharts (như biểu đồ trang Kênh) — kéo cả
  * KPI/bar theo cùng file cho gọn, page.tsx (server) render thẳng component client này với data đã
  * resolve sẵn (không có state/hiệu ứng nào khác cần client ở đây).
  *
@@ -244,7 +244,7 @@ function XuHuongNgayChart({ diem }: { diem: DiemXuHuong[] }) {
             />
             <Tooltip content={XuHuongTooltip} />
             {/* --primary (globals.css) — HEX trực tiếp: CSS custom property không resolve nhất quán
-                qua thuộc tính SVG `stroke` (cùng lý do đã ghi ở channel-revenue-ads-chart.tsx). */}
+                qua thuộc tính SVG `stroke` (cùng lý do đã ghi ở `trang-chu/mau-trang-chu.ts`). */}
             <Line
               yAxisId="traffic"
               type="monotone"

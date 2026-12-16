@@ -563,7 +563,7 @@ describe("buildPnlLineItems — mạch giảm giá đầu bảng", () => {
     );
   });
 
-  it("Sàn trợ giá đứng SAU dòng Doanh thu và không mang dấu — cộng tay không lệch", () => {
+  it("Voucher sàn hỗ trợ đứng SAU dòng Doanh thu và không mang dấu — cộng tay không lệch", () => {
     const items = buildPnlLineItems(B, [], V);
     const san = byId(items).get("platformFunded")!;
     expect(san.value).toBe(3_835_735);
@@ -592,7 +592,7 @@ describe("buildPnlLineItems — mạch giảm giá đầu bảng", () => {
     ]);
   });
 
-  it("Sàn trợ giá nằm trong nhóm Doanh thu nhưng KHÔNG cộng vào tổng nhóm", () => {
+  it("Voucher sàn hỗ trợ nằm trong nhóm Doanh thu nhưng KHÔNG cộng vào tổng nhóm", () => {
     const items = buildPnlLineItems(B, [], V);
     const san = items.find((i) => i.id === "platformFunded")!;
     // Thu/bung cùng nhóm và trông y hệt anh em cùng bậc…

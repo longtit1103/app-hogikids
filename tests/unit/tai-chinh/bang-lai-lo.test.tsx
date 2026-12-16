@@ -191,7 +191,7 @@ describe("BangLaiLo — link dòng, cảnh báo, huy hiệu", () => {
     expect(canhBao[0].previousElementSibling?.getAttribute("data-id")).toBe("ads:TIKTOK_ADS");
   });
 
-  it("dòng tín dụng hiển thị dương có dấu +, dòng 'Sàn trợ giá thêm' bọc ngoặc", () => {
+  it("dòng tín dụng hiển thị dương có dấu +, dòng 'Voucher sàn hỗ trợ' bọc ngoặc", () => {
     render_();
     fireEvent.click(screen.getAllByRole("button", { name: "Bung tất cả" })[0]);
     expect(document.querySelector('[data-id="ads:TIKTOK_ADS:tin-dung"]')?.textContent).toContain("+1.300.000 ₫");
