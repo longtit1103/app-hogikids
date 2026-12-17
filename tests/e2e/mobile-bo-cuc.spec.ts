@@ -129,8 +129,40 @@ test.describe("Nút đồng bộ", () => {
     }
   });
 });
-test.describe("Thanh chọn kỳ", () => {
+test.describe("Thanh chọn kỳ — điện thoại dọc", () => {
   test.use({ viewport: KHUNG_IPHONE });
+  test("xuống dòng: thấy đủ mọi kỳ kể cả kỳ đang chọn, không cuộn ngang, không mép mờ", async ({ page }) => {
+    await dangNhap(page);
+    const nhom = page.getByRole("group", { name: "Chọn khoảng thời gian" });
+    await expect(nhom.getByRole("button")).toHaveCount(7);
+    expect(await nhom.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    const khung = await nhom.boundingBox();
+    for (const nut of await nhom.getByRole("button").all()) {
+      await expect(nut).toBeVisible();
+      const o = await nut.boundingBox();
+      expect(o!.x).toBeGreaterThanOrEqual(khung!.x - 0.5);
+      expect(o!.x + o!.width).toBeLessThanOrEqual(khung!.x + khung!.width + 0.5);
+    }
+    await expect(nhom.getByRole("button", { name: "Tháng này" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-slot="mo-cuon-phai"]')).toHaveCount(0);
+  });
+});
+test.describe("Thanh chọn kỳ — màn vừa còn cuộn ngang", () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+  test("kỳ đang chọn tự nằm trong tầm nhìn dù thanh còn cuộn", async ({ page }) => {
+    await dangNhap(page);
+    const nhom = page.getByRole("group", { name: "Chọn khoảng thời gian" });
+    expect(await nhom.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+    const dangChon = nhom.getByRole("button", { name: "Tháng này" });
+    await expect(dangChon).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(async () => {
+        const [k, o] = [await nhom.boundingBox(), await dangChon.boundingBox()];
+        return o!.x >= k!.x - 0.5 && o!.x + o!.width <= k!.x + k!.width + 0.5;
+      })
+      .toBe(true);
+  });
+
   test("mờ mép phải khi còn cuộn, mất khi cuộn hết, không chặn chạm", async ({ page }) => {
     await dangNhap(page);
     const mo = page.locator('[data-slot="mo-cuon-phai"]');

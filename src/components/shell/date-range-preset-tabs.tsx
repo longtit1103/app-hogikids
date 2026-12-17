@@ -99,7 +99,8 @@ export function DateRangePresetTabs({
 
   // Mép phải mờ dần = "còn nữa, vuốt ngang" (ảnh iPhone 26/09: thanh bị cắt ở chữ "T…" mà không
   // có dấu hiệu nào). Tắt khi đã cuộn hết để khỏi che nút cuối; không bao giờ chặn chạm. KHÔNG gắn
-  // theo breakpoint: dưới xl (kể cả iPhone xoay ngang có sidebar) thanh vẫn cuộn — tự bật/tắt theo đo.
+  // theo breakpoint: từ sm tới dưới xl (kể cả iPhone xoay ngang có sidebar) thanh vẫn cuộn; điện thoại
+  // dọc thì xuống dòng nên không tràn ⇒ phép đo tự tắt mép mờ.
   const cuonRef = useRef<HTMLDivElement>(null);
   const [conBenPhai, setConBenPhai] = useState(false);
   useEffect(() => {
@@ -120,6 +121,20 @@ export function DateRangePresetTabs({
     };
   }, []);
 
+  // Khi thanh còn phải cuộn ngang (màn vừa 640–1279px), tự đưa nút ĐANG CHỌN vào giữa tầm nhìn:
+  // mặc định "Tháng này" nằm thứ 5, bị đẩy khuất bên phải nên người xem không biết đang ở kỳ nào.
+  // Chỉ cuộn chính dải tab (đổi scrollLeft), không cuộn trang.
+  useEffect(() => {
+    const el = cuonRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    const nut = el.querySelector<HTMLElement>('[data-dang-chon="true"]');
+    if (!nut) return;
+    const khung = el.getBoundingClientRect();
+    const o = nut.getBoundingClientRect();
+    if (o.left >= khung.left && o.right <= khung.right) return;
+    el.scrollLeft += o.left - khung.left - (khung.width - o.width) / 2;
+  }, [activePreset]);
+
   return (
     <div className="relative">
       <div
@@ -127,7 +142,9 @@ export function DateRangePresetTabs({
         role="group"
         aria-label="Chọn khoảng thời gian"
         aria-busy={dangCapNhat}
-        className={`flex items-center gap-1 overflow-x-auto rounded-lg bg-surface-soft p-1 transition-opacity ${
+        // Điện thoại (< sm): XUỐNG DÒNG thay vì cuộn ngang — 7 nút vừa 2 hàng, thấy hết mọi kỳ, không
+        // phải vuốt mới thấy kỳ đang chọn. Từ sm trở lên giữ một hàng cuộn ngang + mép mờ như cũ.
+        className={`flex flex-wrap items-center gap-1 rounded-lg bg-surface-soft p-1 transition-opacity sm:flex-nowrap sm:overflow-x-auto ${
           dangCapNhat ? "opacity-60" : ""
         }`}
       >
@@ -137,6 +154,7 @@ export function DateRangePresetTabs({
             type="button"
             onClick={() => onSelectPreset(option.value)}
             aria-pressed={activePreset === option.value}
+            data-dang-chon={activePreset === option.value}
             className={tabClassName(activePreset === option.value)}
           >
             {option.label}
@@ -144,7 +162,10 @@ export function DateRangePresetTabs({
         ))}
 
         <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-          <PopoverTrigger className={tabClassName(activePreset === "custom")}>
+          <PopoverTrigger
+            data-dang-chon={activePreset === "custom"}
+            className={tabClassName(activePreset === "custom")}
+          >
             {customLabel}
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72">
