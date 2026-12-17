@@ -4,9 +4,10 @@
  * Ngưỡng 15 s chỉ chặn ca thoái hoá nặng (vd vòng lặp bậc hai) — xét MỌI lượt, không chỉ trung vị (trung vị che
  * mất một lượt kẹt).
  *
- * Từng pha in thời gian ngay khi xong, và bộ canh `batDauCanhPhaKet` chụp Postgres khi một pha quá 15 s: trên CI
- * public từng có lượt cả test vượt 120 s trong khi trung vị loader chỉ ~100 ms, mà máy local và CI private không
- * tái hiện — lượt kẹt kế tiếp phải tự để lại bằng chứng nó đứng ở pha nào, chờ gì.
+ * Từng pha in thời gian ngay khi xong, và bộ canh `batDauCanhPhaKet` chụp Postgres khi một pha quá 15 s. Bộ canh
+ * đã bắt được một lượt kẹt 145 s trên CI public (17/12/2026): `computeVoucherBreakdown` chạy CPU, không chờ khoá —
+ * kế hoạch bậc ba khi thống kê bảng báo 0 dòng; đã viết lại câu, test canh riêng
+ * `tests/voucher-breakdown-thong-ke-rong.integration.test.ts`. Giữ bộ canh cho loại kẹt chưa biết.
  */
 import { endOfDay, startOfDay } from "date-fns";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

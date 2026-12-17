@@ -70,18 +70,21 @@ export async function computeVoucherBreakdown(
   // `z.coerce` chấp nhận `"quantity":"1"` nên mapping/drawer đều tính, mà coi
   // chuỗi là 0 ở đây thì phần sàn tài trợ của đúng đơn đó biến mất khỏi bảng kỳ
   // (drawer hiện số, bảng hiện 0). Chuỗi KHÔNG phải số (regex chặn) mới coi 0.
+  //
+  // HÌNH DẠNG CỐ Ý: một lượt quét đơn, mỗi đơn hai LATERAL gom-không-nhóm (luôn đúng MỘT dòng) — giảm giá
+  // thô từ `raw.items` của chính đơn, và Σ `lineDiscount` qua chỉ mục `OrderItem(orderId)`. Bản cũ dựng CTE
+  // `don` rồi nối nó với hai CTE gom theo đơn: khi thống kê bảng báo ~0 dòng (bảng từng bị DELETE sạch rồi
+  // ANALYZE — gặp trên CI sau cả bộ test), planner ước `don` = 1 dòng, chọn nested loop và chạy lại TOÀN BỘ
+  // khối gom `OrderItem` × `don` cho MỖI đơn ⇒ bậc ba, 2.000 đơn × 6.000 dòng × 2.000 = 24 tỉ phép so, quá
+  // 60 s. Ở dạng này kế hoạch xấu nhất vẫn là tuyến tính theo số đơn. Test canh:
+  // `tests/voucher-breakdown-thong-ke-rong.integration.test.ts`.
   const [row] = await prisma.$queryRaw<{ shop_line: bigint; san: bigint }[]>`
-    WITH don AS (
-      SELECT o.id, o.raw
-      FROM "Order" o
-      WHERE o."orderedAt" >= ${range.from}
-        AND o."orderedAt" <= ${to}
-        AND o.status::text NOT IN ('RETURNED', 'CANCELLED')
-        AND (${channelId}::text IS NULL OR o."channelId" = ${channelId}::text)
-    ),
-    giam_gia_dong_tho AS (
-      SELECT d.id,
-        COALESCE(SUM(
+    SELECT
+      COALESCE(SUM(s.shop), 0)::bigint AS shop_line,
+      COALESCE(SUM(GREATEST(0, g.tho - s.shop)), 0)::bigint AS san
+    FROM "Order" o
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(SUM(
           GREATEST(0, ROUND(
             CASE WHEN jsonb_typeof(it->'discount_each_product') = 'number'
                    OR (jsonb_typeof(it->'discount_each_product') = 'string'
@@ -93,25 +96,19 @@ export async function computeVoucherBreakdown(
                      AND it->>'quantity' ~ '^-?[0-9]{1,15}(\\.[0-9]+)?$')
                THEN (it->>'quantity')::numeric ELSE 0 END
         ), 0) AS tho
-      FROM don d
-      LEFT JOIN LATERAL jsonb_array_elements(
-        CASE WHEN jsonb_typeof(d.raw->'items') = 'array' THEN d.raw->'items' ELSE '[]'::jsonb END
-      ) AS it ON true
-      GROUP BY d.id
-    )
-    ,
-    shop_line_theo_don AS (
-      SELECT oi."orderId" AS id, SUM(oi."lineDiscount")::numeric AS shop
+      FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(o.raw->'items') = 'array' THEN o.raw->'items' ELSE '[]'::jsonb END
+      ) AS it
+    ) g
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(SUM(oi."lineDiscount"), 0)::numeric AS shop
       FROM "OrderItem" oi
-      WHERE oi."orderId" IN (SELECT id FROM don)
-      GROUP BY oi."orderId"
-    )
-    SELECT
-      COALESCE(SUM(COALESCE(s.shop, 0)), 0)::bigint AS shop_line,
-      COALESCE(SUM(GREATEST(0, g.tho - COALESCE(s.shop, 0))), 0)::bigint AS san
-    FROM don d
-    JOIN giam_gia_dong_tho g ON g.id = d.id
-    LEFT JOIN shop_line_theo_don s ON s.id = d.id
+      WHERE oi."orderId" = o.id
+    ) s
+    WHERE o."orderedAt" >= ${range.from}
+      AND o."orderedAt" <= ${to}
+      AND o.status::text NOT IN ('RETURNED', 'CANCELLED')
+      AND (${channelId}::text IS NULL OR o."channelId" = ${channelId}::text)
   `;
 
   return {
