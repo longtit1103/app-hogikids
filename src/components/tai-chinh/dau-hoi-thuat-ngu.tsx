@@ -7,6 +7,9 @@
  * - cảm ứng: chạm mở ngay, chạm lần hai đóng;
  * - bàn phím: focus hiện, blur ẩn; Esc đóng; bấm ra ngoài đóng; cuộn trang đóng (trừ 400ms đầu sau khi hiện
  *   do focus — trình duyệt tự cuộn tới nút); đổi cỡ cửa sổ đóng;
+ * - "cuộn" = NÚT ĐÃ DỊCH trong khung nhìn so với lúc mở. Sự kiện `scroll` mà nút đứng yên thì bỏ qua: trình
+ *   duyệt bắn `scroll` ở khung hình KẾ TIẾP sau khi vị trí cuộn đổi, nên cú cuộn ngay TRƯỚC lần bấm (cuộn tới
+ *   nút rồi bấm liền) có thể tới SAU khi ô đã mở và đóng nhầm nó; ô `fixed` vẫn đúng chỗ khi nút không dịch;
  * - MỖI LÚC MỘT ô: mở cái mới thì cái đang mở đóng.
  * `\n` trong câu = tách đoạn `<p>`. Vùng chạm 44px (nút 18px + `before:-inset-[13px]`). Ô kẹp trong viewport.
  * Không dùng `info-tip.tsx` (hành vi khác, đang dùng ở nơi khác — giữ nguyên).
@@ -22,6 +25,8 @@ const TRE_AN_MS = 100;
 const MIEN_CUON_SAU_FOCUS_MS = 400;
 const LE_MAN_HINH = 8;
 const KHOANG_CACH = 6;
+/** Nút dịch dưới ngưỡng này (px) coi như đứng yên — chống sai số làm tròn toạ độ. */
+const NGUONG_DICH_PX = 1;
 
 /** Hàm đóng của ô đang mở (nếu có) — để mở ô mới thì đóng ô cũ. */
 let dongODangMo: (() => void) | null = null;
@@ -58,7 +63,10 @@ export function DauHoiThuatNgu({ khoa, noiDung, nhan, className }: DauHoiThuatNg
   const [viTri, setViTri] = useState<{ left: number; top: number } | null>(null);
   const ghim = useRef(false);
   const vuaBam = useRef(false);
-  const lucHienDoFocus = useRef(0);
+  // -Infinity = chưa từng hiện do focus (0 sẽ áp nhầm miễn cuộn trong 400ms đầu sau khi tải trang).
+  const lucHienDoFocus = useRef(Number.NEGATIVE_INFINITY);
+  /** Toạ độ nút trong khung nhìn lúc ô được đặt chỗ — mốc để biết sự kiện cuộn có thật làm nút dịch không. */
+  const nutKhiMo = useRef<{ left: number; top: number } | null>(null);
   const hgHien = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hgAn = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -98,6 +106,7 @@ export function DauHoiThuatNgu({ khoa, noiDung, nhan, className }: DauHoiThuatNg
   useLayoutEffect(() => {
     if (!mo || !nutRef.current || !oRef.current) return;
     const r = nutRef.current.getBoundingClientRect();
+    nutKhiMo.current = { left: r.left, top: r.top };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const w = Math.min(oRef.current.offsetWidth, vw - 2 * LE_MAN_HINH);
@@ -121,6 +130,9 @@ export function DauHoiThuatNgu({ khoa, noiDung, nhan, className }: DauHoiThuatNg
     };
     const khiCuon = () => {
       if (performance.now() - lucHienDoFocus.current < MIEN_CUON_SAU_FOCUS_MS) return;
+      const goc = nutKhiMo.current;
+      const r = nutRef.current?.getBoundingClientRect();
+      if (goc && r && Math.abs(r.top - goc.top) < NGUONG_DICH_PX && Math.abs(r.left - goc.left) < NGUONG_DICH_PX) return;
       dong();
     };
     document.addEventListener("keydown", khiPhim);

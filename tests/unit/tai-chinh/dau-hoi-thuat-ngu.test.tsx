@@ -23,6 +23,11 @@ function datThietBi(coChuot: boolean) {
 }
 
 const tooltip = () => screen.queryByRole("tooltip");
+/** jsdom không dàn trang (rect toàn 0) — giả vị trí nút trong khung nhìn để mô phỏng cuộn làm nút dịch. */
+function datViTriNut(nut: HTMLElement, top: number) {
+  nut.getBoundingClientRect = () =>
+    ({ top, left: 40, bottom: top + 16, right: 56, width: 16, height: 16, x: 40, y: top, toJSON: () => ({}) }) as DOMRect;
+}
 const doi = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 beforeEach(() => vi.useFakeTimers());
@@ -119,9 +124,34 @@ describe("DauHoiThuatNgu — cảm ứng + bàn phím", () => {
     render(<DauHoiThuatNgu khoa="quy" nhan="Quỹ" />);
     const nut = screen.getByRole("button");
     fireEvent.focus(nut);
+    datViTriNut(nut, 300);
     fireEvent.scroll(window);
     expect(tooltip()).not.toBeNull();
     doi(400);
+    fireEvent.scroll(window);
+    expect(tooltip()).toBeNull();
+  });
+
+  it("sự kiện cuộn tới SAU khi bấm mà nút không dịch (cú cuộn tới nút trước đó) không đóng ô", () => {
+    render(<DauHoiThuatNgu khoa="quy" nhan="Quỹ" />);
+    const nut = screen.getByRole("button");
+    datViTriNut(nut, 120);
+    fireEvent.click(nut);
+    expect(tooltip()).not.toBeNull();
+    fireEvent.scroll(window);
+    expect(tooltip()).not.toBeNull();
+    doi(1000);
+    fireEvent.scroll(window);
+    expect(tooltip()).not.toBeNull();
+  });
+
+  it("cuộn thật làm nút dịch thì đóng ô mở bằng bấm", () => {
+    render(<DauHoiThuatNgu khoa="quy" nhan="Quỹ" />);
+    const nut = screen.getByRole("button");
+    datViTriNut(nut, 120);
+    fireEvent.click(nut);
+    expect(tooltip()).not.toBeNull();
+    datViTriNut(nut, 60);
     fireEvent.scroll(window);
     expect(tooltip()).toBeNull();
   });

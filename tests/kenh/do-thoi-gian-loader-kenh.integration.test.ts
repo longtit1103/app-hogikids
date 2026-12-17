@@ -1,7 +1,12 @@
 /**
  * ĐO thời gian hai loader trang Kênh (không phải test hiệu năng có ngưỡng chặt — chỉ log để so giữa các lần thay
  * đổi): một lượt trên seed ca biên, một lượt trên seed khối lượng ~ một tháng bận (3.000 đơn × 2 dòng, 600 chi phí).
- * Ngưỡng 15 s chỉ chặn ca thoái hoá nặng (vd vòng lặp bậc hai).
+ * Ngưỡng 15 s chỉ chặn ca thoái hoá nặng (vd vòng lặp bậc hai) — xét MỌI lượt, không chỉ trung vị (trung vị che
+ * mất một lượt kẹt).
+ *
+ * Từng pha in thời gian ngay khi xong, và bộ canh `batDauCanhPhaKet` chụp Postgres khi một pha quá 15 s: trên CI
+ * public từng có lượt cả test vượt 120 s trong khi trung vị loader chỉ ~100 ms, mà máy local và CI private không
+ * tái hiện — lượt kẹt kế tiếp phải tự để lại bằng chứng nó đứng ở pha nào, chờ gì.
  */
 import { endOfDay, startOfDay } from "date-fns";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,6 +15,7 @@ import { docDuLieuMotKenh } from "@/lib/kenh/doc-du-lieu-mot-kenh";
 import { docDuLieuSoKenh } from "@/lib/kenh/doc-du-lieu-so-kenh";
 import { prisma } from "@/lib/prisma";
 
+import { batDauCanhPhaKet, type CanhPhaKetDb } from "../helpers/canh-pha-ket-db";
 import { seedReference, truncateBusinessTables } from "../helpers/test-db";
 import { donSoLieuKenh, NOW, RANGE, seedSoLieuKenh, type IdBienThe } from "./seed-so-lieu-kenh";
 
@@ -20,6 +26,10 @@ const DAU_VAO = {
   quyenThaoTac: { suaChiPhi: true, xemCaiDat: true },
 };
 const KY = { tu: "2026-06-01", den: "2026-06-30" };
+const NHAN = "đo loader kênh";
+const NGUONG_MS = 15_000;
+
+let canh: CanhPhaKetDb;
 
 async function doMs(f: () => Promise<unknown>): Promise<number> {
   const bd = performance.now();
@@ -27,22 +37,29 @@ async function doMs(f: () => Promise<unknown>): Promise<number> {
   return Math.round(performance.now() - bd);
 }
 
-/** Chạy loader + chờ mọi khối stream; trả trung vị 3 lượt (ms). */
-async function doLoader(): Promise<{ soKenh: number; motKenh: number }> {
+/** Chạy loader + chờ mọi khối stream, 3 lượt mỗi loader; trả mọi mẫu (ms). */
+async function doLoader(seed: string): Promise<{ soKenh: number[]; motKenh: number[] }> {
   const choHet = async (du: object) => Promise.all(Object.values(du).filter((v) => v instanceof Promise));
   const a: number[] = [];
   const b: number[] = [];
   for (let i = 0; i < 3; i++) {
-    a.push(await doMs(async () => choHet(await docDuLieuSoKenh({ ...DAU_VAO, thamSo: { xep: "loi-nhuan", ky: KY } }))));
+    a.push(
+      await canh.pha(`${seed} /kenh lượt ${i + 1}`, () =>
+        doMs(async () => choHet(await docDuLieuSoKenh({ ...DAU_VAO, thamSo: { xep: "loi-nhuan", ky: KY } })))
+      )
+    );
     b.push(
-      await doMs(async () =>
-        choHet(await docDuLieuMotKenh({ ...DAU_VAO, kenhId: "tiktok", thamSo: { tab: "don-hang", q: "", trang: 1, trangThai: [], ky: KY } }))
+      await canh.pha(`${seed} /kenh/:id lượt ${i + 1}`, () =>
+        doMs(async () =>
+          choHet(await docDuLieuMotKenh({ ...DAU_VAO, kenhId: "tiktok", thamSo: { tab: "don-hang", q: "", trang: 1, trangThai: [], ky: KY } }))
+        )
       )
     );
   }
-  const trungVi = (xs: number[]) => [...xs].sort((x, y) => x - y)[1];
-  return { soKenh: trungVi(a), motKenh: trungVi(b) };
+  return { soKenh: a, motKenh: b };
 }
+
+const trungVi = (xs: number[]) => [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)];
 
 async function seedKhoiLuong(id: IdBienThe): Promise<void> {
   const KENH = ["shopee", "tiktok"];
@@ -81,26 +98,38 @@ async function seedKhoiLuong(id: IdBienThe): Promise<void> {
 }
 
 beforeAll(async () => {
-  await seedReference();
-  await truncateBusinessTables();
+  canh = await batDauCanhPhaKet(process.env.DATABASE_URL!, { nhan: NHAN, nguongPhaMs: NGUONG_MS });
+  await canh.pha("chuẩn bị", async () => {
+    await seedReference();
+    await truncateBusinessTables();
+  });
 }, 60_000);
 
+// Hạn 60 s (mặc định 10 s): nếu thân test hết hạn khi một truy vấn còn chạy, dọn dữ liệu phải chờ nó — hạn ngắn chỉ
+// thêm một lỗi HookTimeout che lỗi gốc. Bộ canh vẫn chạy tới khi dọn xong để chụp được cả lúc này.
 afterAll(async () => {
-  await truncateBusinessTables();
-  await donSoLieuKenh();
-  await prisma.$disconnect();
-});
+  try {
+    await canh.pha("dọn", async () => {
+      await truncateBusinessTables();
+      await donSoLieuKenh();
+    });
+  } finally {
+    await canh.dung();
+    await prisma.$disconnect();
+  }
+}, 60_000);
 
 describe("đo thời gian loader trang Kênh", () => {
   it("seed ca biên rồi seed khối lượng", async () => {
-    const id = await seedSoLieuKenh();
-    const nho = await doLoader();
-    await seedKhoiLuong(id);
-    const lon = await doLoader();
+    const id = await canh.pha("seed ca biên", () => seedSoLieuKenh());
+    const nho = await doLoader("ca biên");
+    await canh.pha("seed 3.000 đơn", () => seedKhoiLuong(id));
+    const lon = await doLoader("3.000 đơn");
     console.log(
-      `[đo loader kênh] seed ca biên: /kenh ${nho.soKenh} ms · /kenh/:id ${nho.motKenh} ms — ` +
-        `seed 3.000 đơn: /kenh ${lon.soKenh} ms · /kenh/:id ${lon.motKenh} ms (trung vị 3 lượt, PG local)`
+      `[${NHAN}] seed ca biên: /kenh ${trungVi(nho.soKenh)} ms · /kenh/:id ${trungVi(nho.motKenh)} ms — ` +
+        `seed 3.000 đơn: /kenh ${trungVi(lon.soKenh)} ms · /kenh/:id ${trungVi(lon.motKenh)} ms (trung vị 3 lượt) · ` +
+        `mọi lượt: ${JSON.stringify({ nho, lon })}`
     );
-    for (const ms of [nho.soKenh, nho.motKenh, lon.soKenh, lon.motKenh]) expect(ms).toBeLessThan(15_000);
+    for (const ms of [...nho.soKenh, ...nho.motKenh, ...lon.soKenh, ...lon.motKenh]) expect(ms).toBeLessThan(NGUONG_MS);
   }, 120_000);
 });
