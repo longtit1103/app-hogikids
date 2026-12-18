@@ -8,11 +8,13 @@ import { hasBronzeBacklog } from "@/lib/bronze/bronze-only";
 import { canhBaoTrungMocBanner } from "@/lib/bronze/dem-trung-moc-phien-ban-bang-tien";
 import { chuanHoaLuaChonDaLuu } from "@/lib/date-range-cookie";
 import { docLuaChonDaLuu } from "@/lib/date-range-cookie-server";
+import { clampRangeEndToNow, resolveRangePreset } from "@/lib/date-range";
 import { boQuaLoiCanhBao, docTinHieuNhacViec } from "@/lib/nhac-viec/doc-tin-hieu-nhac-viec";
-import { countMissingCostVariants, hasLowStockVariants } from "@/lib/queries/variants";
+import { hasLowStockVariants } from "@/lib/queries/variants";
 import { getRecentDataErrorKinds, getTrungMocBronzeTien } from "@/lib/queries/sync-health";
 import { coQuyen, laChuShop } from "@/lib/quyen/nguoi-dung-phien";
 import { yeuCauQuyenTrang } from "@/lib/quyen/cong-trang";
+import { docMaDaBanThieuGiaVon } from "@/lib/san-pham/doc/doc-ma-da-ban-thieu-gia-von";
 import { docShopProfile } from "@/lib/shop-profile/doc-shop-profile";
 import { loaiNhacCoTrongViecCanLam } from "@/lib/tai-chinh/gom-viec-can-lam";
 import { quyenTaiChinh } from "@/lib/tai-chinh/quyen-tai-chinh";
@@ -30,6 +32,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Lựa chọn khoảng ngày đã lưu (cookie, đã kiểm hình) — cùng nguồn 6 trang dùng để dựng số liệu,
   // truyền xuống bộ chọn để nhãn không lệch số (#254).
   const luaChonDaLuu = await docLuaChonDaLuu();
+  // Kỳ của số đỏ "Sản phẩm": đúng kỳ mà thẻ việc "Đã bán mà chưa có giá vốn" tính khi trang mở không kèm `?tu&den` (cookie,
+  // không có ⇒ "Tháng này"), kẹp về hôm nay như loader của trang — hai nơi cùng một con số.
+  const bayGio = new Date();
+  const kySoDo = clampRangeEndToNow(luaChonDaLuu?.range ?? resolveRangePreset("this_month", bayGio), bayGio);
   const [
     shop,
     missingCostCount,
@@ -42,7 +48,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     dangLuiBanTu,
   ] = await Promise.all([
     docShopProfile().catch(boQuaLoiCanhBao("shopProfile", { shopName: "HogiKids", shopPhone: null, shopLogoPath: null })),
-    coGiaVon ? countMissingCostVariants().catch(boQuaLoiCanhBao("thieuGiaVon", 0)) : Promise.resolve(0),
+    // Hàm đếm nằm SAU cổng `coGiaVon`: số đỏ lọc theo `costPrice = 0` nên chính con số là thông tin giá vốn — thiếu quyền
+    // thì KHÔNG gọi hàm (không chỉ che số).
+    coGiaVon
+      ? docMaDaBanThieuGiaVon(kySoDo).then((ma) => ma.length, boQuaLoiCanhBao("thieuGiaVon", 0))
+      : Promise.resolve(0),
     coQuyen(nd, "ton-kho:xem") ? hasLowStockVariants().catch(boQuaLoiCanhBao("tonThap", false)) : Promise.resolve(false),
     // CHỈ kind ảnh hưởng số liệu — BACKUP cố ý đứng ngoài nhánh này (nó có nhánh banner RIÊNG
     // ngay dưới, vì backup hỏng không làm thiếu số liệu), xem `NON_DATA_SYNC_KINDS`.

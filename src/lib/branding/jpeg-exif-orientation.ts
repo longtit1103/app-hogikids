@@ -3,7 +3,8 @@
 /**
  * Đọc thẻ Exif Orientation (0x0112) của JPEG, KHÔNG giải mã ảnh. Logo chụp bằng điện thoại thường
  * gắn cờ này (máy giữ nguyên điểm ảnh theo hướng cầm máy, chỉ đổi cờ). Renderer của `next/og` có tự
- * xoay theo cờ hay không TUỲ BẢN `sharp`/librsvg bên dưới, nên `app-icon.tsx` tự bù chiều bằng CSS
+ * xoay theo cờ hay không TUỲ BỘ DỰNG bên dưới (đến next 16.5.1 là `sharp`/librsvg, từ 16.5.2 mặc định
+ * resvg), nên `app-icon.tsx` tự bù chiều bằng CSS
  * (`cssXoayTheoExif`, từ thẻ Exif ĐẦU TIÊN của JPEG) và gỡ cờ khỏi ảnh nhúng (`boCoXoayExif`: JPEG ghi
  * Orientation=1 ở MỌI đoạn Exif, PNG bỏ chunk `eXIf`) để chỉ còn một nguồn xoay.
  *
@@ -146,14 +147,15 @@ function boChunkExifPng(bytes: Buffer): Buffer {
  *  - JPEG: ghi Orientation=1 ở MỌI đoạn Exif APP1 có thẻ khác 1 (không chỉ đoạn đầu — ảnh có thể mang
  *    nhiều đoạn Exif, đoạn nào renderer đọc cũng không được ra cờ xoay).
  *  - PNG: bỏ chunk `eXIf`. `docHuongXoayExif` trả 1 cho PNG (CSS không xoay) nên renderer cũng không
- *    được xoay; sharp 0.35.6 xoay PNG theo `eXIf`, sharp 0.35.5 thì không — bỏ chunk để kết quả
- *    không phụ thuộc bản.
+ *    được xoay; (đo thời `sharp`, trước next 16.5.2) sharp 0.35.6 xoay PNG theo `eXIf`, sharp 0.35.5 thì
+ *    không — bỏ chunk để kết quả không phụ thuộc bản.
  *
  * Vì sao cần: `app-icon.tsx` tự bù chiều bằng `cssXoayTheoExif`, nên renderer phải vẽ ĐÚNG điểm ảnh
- * lưu trong file. `next/og` chạy Node rasterize SVG của Satori bằng `sharp` → librsvg, và librsvg
- * 2.63.4 (sharp 0.35.6) bắt đầu tự xoay `<image>` theo cờ EXIF (2.63.2 / sharp 0.35.5 thì không) —
- * giữ cờ là xoay HAI LẦN (đo 14/12/2026: Orientation 6 ra hình xoay 180°). Gỡ cờ trước khi nhúng ⇒
- * chỉ còn một nguồn xoay (CSS), đúng với mọi bản renderer.
+ * lưu trong file. Đến next 16.5.1, `next/og` chạy Node rasterize SVG của Satori bằng `sharp` → librsvg,
+ * và librsvg 2.63.4 (sharp 0.35.6) bắt đầu tự xoay `<image>` theo cờ EXIF (2.63.2 / sharp 0.35.5 thì
+ * không) — giữ cờ là xoay HAI LẦN (đo 14/12/2026: Orientation 6 ra hình xoay 180°). Từ next 16.5.2
+ * `ImageResponse` mặc định dựng bằng resvg (không qua `sharp`); các ca dựng thật vẫn khoá chiều xoay
+ * đúng. Gỡ cờ trước khi nhúng ⇒ chỉ còn một nguồn xoay (CSS), đúng với mọi bộ dựng.
  */
 export function boCoXoayExif(bytes: Buffer): Buffer {
   if (khopBon(bytes, 0, CHU_KY_PNG)) return boChunkExifPng(bytes);

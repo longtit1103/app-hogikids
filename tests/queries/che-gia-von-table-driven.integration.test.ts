@@ -1,4 +1,4 @@
-import { endOfMonth, startOfMonth } from "date-fns";
+import { endOfMonth, startOfMonth, subMonths } from "date-fns";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { prisma } from "@/lib/prisma";
@@ -9,8 +9,9 @@ import { channelPnlTheoQuyen, dailySeriesTheoQuyen, pnlTheoQuyen } from "@/lib/r
 import { computeProductReport } from "@/lib/reports/product-report";
 import type { QuyenGiaVon } from "@/lib/queries/che-gia-von-types";
 import { getOrderDetail, getOrderListPage } from "@/lib/queries/orders";
-import { getProductListPage } from "@/lib/queries/products";
 import { getLowStockPreview, getVariantListPage, getVariantsForExport } from "@/lib/queries/variants";
+import { docDuLieuSanPham } from "@/lib/san-pham/doc/doc-du-lieu-san-pham";
+import { TRANG_THAI_MAC_DINH } from "@/lib/san-pham/tham-so-san-pham";
 
 import { seedReference, truncateBusinessTables } from "../helpers/test-db";
 
@@ -49,7 +50,9 @@ type Ca = { ten: string; goi: (q: QuyenGiaVon) => Promise<unknown>; docThangGiaV
 const CAC_HAM: Ca[] = [
   { ten: "getVariantListPage", goi: (q) => getVariantListPage({ page: 1 }, q), docThangGiaVon: true, coSku: true },
   { ten: "getVariantsForExport", goi: (q) => getVariantsForExport({}, q), docThangGiaVon: true, coSku: true },
-  { ten: "getProductListPage", goi: (q) => getProductListPage({ page: 1 }, q), docThangGiaVon: true, coSku: true },
+  // Trang Sản phẩm: một loader cho cả hai vai; nhánh che dựng từ đầu vào KHÔNG có `costPrice` (SKU chỉ nằm trong chuỗi
+  // tìm kiếm viết thường nên dò theo doanh thu đơn dò, không theo SKU).
+  { ten: "docDuLieuSanPham (trang Sản phẩm)", goi: (q) => docDuLieuSanPham(thamSoTrangSanPham(q)), docThangGiaVon: true },
   { ten: "getOrderDetail", goi: (q) => getOrderDetail(orderId, q), docThangGiaVon: true, coSku: true },
   { ten: "computeProductReport", goi: (q) => computeProductReport(thangNay(), undefined, q), docThangGiaVon: false, coSku: true },
   { ten: "computeMonthlyTrend", goi: (q) => computeMonthlyTrend(6, q), docThangGiaVon: false },
@@ -66,6 +69,24 @@ const CAC_HAM: Ca[] = [
     docThangGiaVon: false,
   },
 ];
+
+/** Kỳ tháng này so với tháng trước; bỏ khối Pancake (đọc Bronze, không liên quan phép dò giá vốn của bảng này). */
+function thamSoTrangSanPham(quyen: QuyenGiaVon): Parameters<typeof docDuLieuSanPham>[0] {
+  const now = new Date();
+  const ky = thangNay();
+  const thangTruoc = { from: startOfMonth(subMonths(now, 1)), to: endOfMonth(subMonths(now, 1)) };
+  return {
+    kyTinh: ky,
+    kySoSanh: thangTruoc,
+    nhanKySoSanh: "tháng trước",
+    nhanKy: "Tháng này",
+    thamSo: { ...TRANG_THAI_MAC_DINH },
+    quyen,
+    quyenThaoTac: { coQuyenSua: true, coQuyenXuat: true },
+    now,
+    boQuaLechPancake: true,
+  };
+}
 
 function thangNay() {
   const now = new Date();

@@ -51,6 +51,11 @@ export type DongBangLaiLoProps = {
   href?: string;
   /** Chỉ dòng tổng cuối: gắn nhãn "tạm tính". */
   tamTinh: boolean;
+  /**
+   * Link của dấu cảnh báo "thiếu giá vốn" ở dòng COGS, đã neo kỳ đang xem (`resolvePnlDrillHref`) để số mã bên `/san-pham`
+   * cùng kỳ với cảnh báo; vắng ⇒ link không kỳ (trang mở theo kỳ đã lưu).
+   */
+  hrefThieuGiaVon?: string;
 };
 
 function chuSoTien(item: PnlLineItem, soTien: number): string {
@@ -59,7 +64,7 @@ function chuSoTien(item: PnlLineItem, soTien: number): string {
   return formatVnd(soTien);
 }
 
-export function DongBangLaiLo({ item, soTien, tiLe, huyHieu, coCon, mo, onToggle, href, tamTinh }: DongBangLaiLoProps) {
+export function DongBangLaiLo({ item, soTien, tiLe, huyHieu, coCon, mo, onToggle, href, tamTinh, hrefThieuGiaVon }: DongBangLaiLoProps) {
   const { nhan } = nhanHienThi(item);
   const tong = item.kind === "total";
   const bac = item.depth ?? 0;
@@ -142,7 +147,7 @@ export function DongBangLaiLo({ item, soTien, tiLe, huyHieu, coCon, mo, onToggle
           {item.warn ? (
             item.id === "cogs" && item.warnCoDich !== false ? (
               <Link
-                href={HREF_SKU_THIEU_GIA_VON}
+                href={hrefThieuGiaVon ?? HREF_SKU_THIEU_GIA_VON}
                 title="Có SKU thiếu giá vốn — không tính được giá vốn đầy đủ"
                 aria-label="Có SKU thiếu giá vốn, mở danh sách để sửa"
                 className="relative inline-flex size-4 flex-none items-center text-warning before:absolute before:-inset-3.5 before:content-['']"

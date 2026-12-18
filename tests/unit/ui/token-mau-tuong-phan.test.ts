@@ -118,7 +118,6 @@ describe("quét mã nguồn: chữ trên nền tối dùng token on-dark", () =>
   // `ham: null` = soi cả file; có tên hàm = chỉ soi thân hàm (file còn thẻ nền sáng dùng token be hợp lệ).
   const VUNG_NEN_TOI: Record<string, { ham: string[] | null }> = {
     "app/layout.tsx": { ham: null },
-    "components/products/product-kpi-cards.tsx": { ham: ["KpiCard"] },
     "components/inventory/inventory-kpi-cards.tsx": { ham: ["Card"] },
     "components/orders/order-returned-panel.tsx": { ham: null },
     "components/orders/order-profit-tree.tsx": { ham: ["rowBandClass"] },

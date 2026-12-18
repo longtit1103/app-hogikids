@@ -19,7 +19,8 @@ vi.mock("next/navigation", () => ({
 
 const nguon = vi.hoisted(() => ({
   docShopProfile: vi.fn(),
-  countMissingCostVariants: vi.fn(),
+  docMaDaBanThieuGiaVon: vi.fn(),
+  docLuaChonDaLuu: vi.fn(),
   hasLowStockVariants: vi.fn(),
   getRecentDataErrorKinds: vi.fn(),
   getTrungMocBronzeTien: vi.fn(),
@@ -31,10 +32,8 @@ const nguon = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/shop-profile/doc-shop-profile", () => ({ docShopProfile: nguon.docShopProfile }));
-vi.mock("@/lib/queries/variants", () => ({
-  countMissingCostVariants: nguon.countMissingCostVariants,
-  hasLowStockVariants: nguon.hasLowStockVariants,
-}));
+vi.mock("@/lib/queries/variants", () => ({ hasLowStockVariants: nguon.hasLowStockVariants }));
+vi.mock("@/lib/san-pham/doc/doc-ma-da-ban-thieu-gia-von", () => ({ docMaDaBanThieuGiaVon: nguon.docMaDaBanThieuGiaVon }));
 vi.mock("@/lib/queries/sync-health", () => ({
   getRecentDataErrorKinds: nguon.getRecentDataErrorKinds,
   getTrungMocBronzeTien: nguon.getTrungMocBronzeTien,
@@ -44,7 +43,7 @@ vi.mock("@/lib/backup/doc-trang-thai-sao-luu", () => ({ docTrangThaiSaoLuu: nguo
 vi.mock("@/lib/prisma", () => ({ prisma: { setting: { findMany: nguon.settingFindMany } } }));
 vi.mock("@/lib/so-quy/khoan-vay-queries", () => ({ demKhoanVayCoKyChoDuyet: nguon.demKhoanVayCoKyChoDuyet }));
 vi.mock("@/lib/so-quy/du-bao-quy-queries", () => ({ docCanhBaoSapCan: nguon.docCanhBaoSapCan }));
-vi.mock("@/lib/date-range-cookie-server", () => ({ docLuaChonDaLuu: async () => null }));
+vi.mock("@/lib/date-range-cookie-server", () => ({ docLuaChonDaLuu: nguon.docLuaChonDaLuu }));
 // Dấu lùi bản (chỉ OWNER) có suite riêng: `banner-lui-ban-layout.test.ts`.
 vi.mock("@/lib/backup/dau-lui-ban", () => ({ docDauLuiBan: async () => null }));
 // Khung client không liên quan tới phép đo "nguồn nào được gọi".
@@ -62,7 +61,9 @@ function propsShell(el: unknown): Record<string, unknown> {
 beforeEach(() => {
   vi.clearAllMocks();
   nguon.docShopProfile.mockResolvedValue({ shopName: "Shop thử" });
-  nguon.countMissingCostVariants.mockResolvedValue(3);
+  // Ba mã đã bán thiếu giá vốn trong kỳ ⇒ số đỏ = 3.
+  nguon.docMaDaBanThieuGiaVon.mockResolvedValue([{}, {}, {}]);
+  nguon.docLuaChonDaLuu.mockResolvedValue(null);
   nguon.hasLowStockVariants.mockResolvedValue(true);
   nguon.getRecentDataErrorKinds.mockResolvedValue([]);
   nguon.getTrungMocBronzeTien.mockResolvedValue([]);
@@ -82,7 +83,7 @@ describe("layout (app) tải theo quyền", () => {
 
     expect(nguon.docShopProfile).toHaveBeenCalledTimes(1);
     expect(nguon.hasLowStockVariants).toHaveBeenCalledTimes(1);
-    expect(nguon.countMissingCostVariants).not.toHaveBeenCalled();
+    expect(nguon.docMaDaBanThieuGiaVon).not.toHaveBeenCalled();
     expect(nguon.getRecentDataErrorKinds).not.toHaveBeenCalled();
     expect(nguon.getTrungMocBronzeTien).not.toHaveBeenCalled();
     expect(nguon.hasBronzeBacklog).not.toHaveBeenCalled();
@@ -105,7 +106,7 @@ describe("layout (app) tải theo quyền", () => {
     const el = await AppLayout({ children: null });
 
     expect(nguon.docShopProfile).toHaveBeenCalledTimes(1);
-    expect(nguon.countMissingCostVariants).toHaveBeenCalledTimes(1);
+    expect(nguon.docMaDaBanThieuGiaVon).toHaveBeenCalledTimes(1);
     expect(nguon.hasLowStockVariants).toHaveBeenCalledTimes(1);
     expect(nguon.getRecentDataErrorKinds).toHaveBeenCalledTimes(1);
     expect(nguon.getTrungMocBronzeTien).toHaveBeenCalledTimes(1);
@@ -131,7 +132,7 @@ describe("layout (app) tải theo quyền", () => {
   it("giá vốn cần CẢ san-pham:xem và gia-von-loi-nhuan:xem", async () => {
     nguoiHienTai = nguoiDungGia({ role: "STAFF", quyen: new Set<Quyen>(["san-pham:xem"]) });
     await AppLayout({ children: null });
-    expect(nguon.countMissingCostVariants).not.toHaveBeenCalled();
+    expect(nguon.docMaDaBanThieuGiaVon).not.toHaveBeenCalled();
 
     vi.clearAllMocks();
     nguon.docShopProfile.mockResolvedValue({ shopName: "x" });
@@ -141,7 +142,7 @@ describe("layout (app) tải theo quyền", () => {
       quyen: new Set<Quyen>(["san-pham:xem", "gia-von-loi-nhuan:xem"]),
     });
     await AppLayout({ children: null });
-    expect(nguon.countMissingCostVariants).toHaveBeenCalledTimes(1);
+    expect(nguon.docMaDaBanThieuGiaVon).toHaveBeenCalledTimes(1);
   });
 
   it("chỉ sổ quỹ: nạp khoản vay + dự báo quỹ, không nạp giá vốn/phiếu nhập", async () => {
@@ -156,5 +157,56 @@ describe("layout (app) tải theo quyền", () => {
     nguoiHienTai = null;
     await expect(AppLayout({ children: null })).rejects.toThrow(/REDIRECT:\/dang-nhap/);
     expect(nguon.docShopProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("số đỏ 'Sản phẩm' ở thanh bên", () => {
+  const dauThang = () => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  };
+
+  it("= số mã đã bán thiếu giá vốn trong kỳ (kỳ mặc định 'Tháng này' khi cookie trống, kẹp về hôm nay)", async () => {
+    nguoiHienTai = nguoiDungGia({ role: "OWNER" });
+    const el = await AppLayout({ children: null });
+    expect(propsShell(el).missingCostCount).toBe(3);
+    const [ky] = nguon.docMaDaBanThieuGiaVon.mock.calls[0] as [{ from: Date; to: Date }];
+    expect(ky.from.getTime()).toBe(dauThang().getTime());
+    // Kẹp về CUỐI ngày hôm nay (không kéo tới cuối tháng): không vượt cuối ngày, không non hơn thời điểm hiện tại.
+    const cuoiHomNay = new Date();
+    cuoiHomNay.setHours(23, 59, 59, 999);
+    expect(ky.to.getTime()).toBeLessThanOrEqual(cuoiHomNay.getTime());
+    expect(ky.to.getTime()).toBeGreaterThanOrEqual(Date.now() - 1000);
+  });
+
+  it("theo kỳ trong cookie, không phải 'từ trước tới nay'", async () => {
+    nguoiHienTai = nguoiDungGia({ role: "OWNER" });
+    const from = new Date(2026, 10, 1);
+    const to = new Date(2026, 10, 30, 23, 59, 59, 999);
+    nguon.docLuaChonDaLuu.mockResolvedValue({ preset: "custom", range: { from, to } });
+    await AppLayout({ children: null });
+    expect(nguon.docMaDaBanThieuGiaVon).toHaveBeenCalledTimes(1);
+    expect(nguon.docMaDaBanThieuGiaVon).toHaveBeenCalledWith({ from, to });
+  });
+
+  it("thiếu quyền giá vốn ⇒ KHÔNG gọi hàm đếm (chính con số là thông tin giá vốn), số = 0", async () => {
+    nguoiHienTai = nguoiDungGia({ role: "STAFF", quyen: new Set<Quyen>(["san-pham:xem", "ton-kho:xem"]) });
+    const el = await AppLayout({ children: null });
+    expect(nguon.docMaDaBanThieuGiaVon).not.toHaveBeenCalled();
+    expect(propsShell(el).missingCostCount).toBe(0);
+
+    // Chỉ có quyền giá vốn mà thiếu quyền xem sản phẩm: cũng không gọi.
+    nguoiHienTai = nguoiDungGia({ role: "STAFF", quyen: new Set<Quyen>(["gia-von-loi-nhuan:xem", "ton-kho:xem"]) });
+    await AppLayout({ children: null });
+    expect(nguon.docMaDaBanThieuGiaVon).not.toHaveBeenCalled();
+  });
+
+  it("nguồn đếm lỗi ⇒ số 0, không kéo sập khung app", async () => {
+    nguoiHienTai = nguoiDungGia({ role: "OWNER" });
+    nguon.docMaDaBanThieuGiaVon.mockRejectedValue(new Error("db hỏng"));
+    const loi = vi.spyOn(console, "error").mockImplementation(() => {});
+    const el = await AppLayout({ children: null });
+    expect(propsShell(el).missingCostCount).toBe(0);
+    loi.mockRestore();
   });
 });

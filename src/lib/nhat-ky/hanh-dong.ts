@@ -136,12 +136,11 @@ export const ANH_XA_ACTION_HANH_DONG: Record<string, HanhDong> = {
   luuKetNoiN8n: HANH_DONG.N8N_LUU_KET_NOI,
   caiWorkflowsN8n: HANH_DONG.N8N_CAI_WORKFLOWS,
   triggerSyncNow: HANH_DONG.DONG_BO_KICH_HOAT,
-  updateVariantThreshold: HANH_DONG.NGUONG_TON_SUA,
-  updateProductThreshold: HANH_DONG.NGUONG_TON_SUA,
-  updateVariantCost: HANH_DONG.GIA_VON_SUA,
-  updateProductCost: HANH_DONG.GIA_VON_SUA,
   importCostPrices: HANH_DONG.GIA_VON_IMPORT,
   apGiaVonTheoPancake: HANH_DONG.GIA_VON_AP_THEO_PANCAKE,
+  // Lưu hàng loạt ở ngăn kéo Sản phẩm: bảng ánh MỘT action → MỘT hành động nên ghi `GIA_VON_SUA`; lượt chỉ có đổi
+  // ngưỡng ghi `NGUONG_TON_SUA` (và lượt đổi cả hai ghi cả hai dòng) — mỗi dòng chỉ có `soDong`, không giá trị.
+  luuGiaVonVaNguongSanPham: HANH_DONG.GIA_VON_SUA,
   importAdsExpenses: HANH_DONG.ADS_IMPORT,
   // Tiền: dòng tiền, sổ quỹ, khoản vay, tiết kiệm, chi phí, thùng rác.
   createCashMovement: HANH_DONG.DONG_TIEN_TAO,

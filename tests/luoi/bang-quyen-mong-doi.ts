@@ -95,13 +95,11 @@ export const BANG_QUYEN_MONG_DOI: Readonly<Record<string, CongMongDoiCoKieu>> = 
   [`${A}/thung-rac.ts#xoaVinhVienBanGhi`]: THUNG_RAC,
 
   // ── Sản phẩm: giá vốn + ngưỡng từng biến thể ──
-  [`${A}/cost-price.ts#updateVariantCost`]: "san-pham:sua",
-  [`${A}/cost-price.ts#updateVariantThreshold`]: "san-pham:sua",
-  [`${A}/cost-price.ts#updateProductCost`]: "san-pham:sua",
-  [`${A}/cost-price.ts#updateProductThreshold`]: "san-pham:sua",
   [`${A}/cost-price.ts#previewCostImport`]: "san-pham:sua",
   [`${A}/cost-price.ts#importCostPrices`]: "san-pham:sua",
   [`${A}/dong-bo-gia-von-pancake.ts#apGiaVonTheoPancake`]: "san-pham:sua",
+  // Cổng thứ hai (xem giá vốn) nằm bên trong, chỉ khi lô có `costPrice`; chỉ-ngưỡng thì chỉ cần `san-pham:sua`.
+  [`${A}/luu-gia-von-nguong-san-pham.ts#luuGiaVonVaNguongSanPham`]: "san-pham:sua",
 
   // ── Cài đặt ──
   [`${A}/settings-channels.ts#updateChannels`]: "cai-dat:sua",
@@ -158,7 +156,10 @@ export const BANG_QUYEN_MONG_DOI: Readonly<Record<string, CongMongDoiCoKieu>> = 
   "src/app/api/export/don-hang/route.ts#GET": "don-hang:xem",
   "src/app/api/export/gia-von/route.ts#GET": "san-pham:xem",
   "src/app/api/export/so-quy/route.ts#GET": "tai-chinh-so-quy:xem",
+  "src/app/api/export/san-pham/route.ts#GET": "san-pham:xem",
   "src/app/api/export/ton-kho/route.ts#GET": "ton-kho:xem",
+  "src/app/api/san-pham/chi-tiet/route.ts#GET": "san-pham:xem",
+  "src/app/api/san-pham/dien-nhanh/route.ts#GET": "san-pham:sua",
 
   // ── Chỉ-test, CHỈ có trong bản build e2e cổng ghi (`E2E_CONG_GHI_BUILD=1`; build thường Next bỏ qua đuôi
   // `.e2e.*`) — gác bằng cổng chủ shop như code thật. Luật riêng: `tests/luoi/file-chi-build-e2e.test.ts`.

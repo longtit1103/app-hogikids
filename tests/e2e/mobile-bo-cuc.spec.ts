@@ -44,22 +44,25 @@ test.describe("PageTitle", () => {
 
   test.describe("Sản phẩm mobile 390", () => {
     test.use({ viewport: KHUNG_IPHONE });
-    test("số SKU (mất cùng tiêu đề) còn ở thẻ Tổng sản phẩm", async ({ page }) => {
+    test("dòng 'x sản phẩm · y SKU' ở màn hẹp nằm đúng MỘT chỗ khi tiêu đề trang ẩn (dưới md)", async ({ page }) => {
       await dangNhap(page);
       await page.goto("/san-pham");
-      const the = page.getByText("Tổng sản phẩm", { exact: true }).locator("xpath=..");
-      await expect(the.getByText(/\d+ SKU$/)).toBeVisible();
+      const tieuDe = page.locator('main [data-slot="page-title"]');
+      await expect(tieuDe).toBeHidden();
+      // Thanh trên cùng đã ghi tên mục nên dòng đếm có chỗ riêng; không thẻ nào khác lặp lại chữ "… SKU" cuối dòng.
+      const dongHienThi = page.locator("main").getByText(/\d+ sản phẩm · \d+ SKU$/).locator("visible=true");
+      await expect(dongHienThi).toHaveCount(1);
+      await expect(page.locator("[data-dem-san-pham-hep]")).toBeVisible();
     });
 
-    test("bản in: KHÔNG lặp dòng SKU (PageTitle hiện lại đã có sẵn)", async ({ page }) => {
+    test("bản in: tiêu đề hiện lại và dòng đếm của màn hẹp ẩn đi — chỉ còn MỘT dòng 'x sản phẩm · y SKU'", async ({ page }) => {
       await dangNhap(page);
       await page.goto("/san-pham");
       await page.emulateMedia({ media: "print" });
-      // Bản mobile-only trong thẻ "Tổng sản phẩm" phải ẩn khi in — PageTitle (`print:flex`, Task 1)
-      // đã có đúng 1 dòng "x sản phẩm · y SKU".
-      const the = page.getByText("Tổng sản phẩm", { exact: true }).locator("xpath=..");
-      await expect(the.getByText(/\d+ SKU$/)).toBeHidden();
-      await expect(page.locator('main [data-slot="page-title"]').getByText(/\d+ SKU$/)).toBeVisible();
+      // PageTitle có `print:flex` nên hiện khi in dù khổ giấy hẹp; dòng riêng của màn hẹp có `print:hidden`.
+      const dongHienThi = page.locator("main").getByText(/\d+ sản phẩm · \d+ SKU$/).locator("visible=true");
+      await expect(dongHienThi).toHaveCount(1);
+      await expect(page.locator('main [data-slot="page-title"]').getByText(/\d+ sản phẩm · \d+ SKU$/)).toBeVisible();
     });
   });
 
@@ -76,8 +79,10 @@ test.describe("PageTitle", () => {
       await expect(tieuDe.getByRole("heading", { level: 1 }), url).toHaveText(url === "/" ? "Tổng quan" : tenMenu);
     }
     await page.goto("/san-pham");
-    // Máy tính: số SKU đã có trong dòng mô tả của tiêu đề ⇒ chú thích trong thẻ ẩn.
-    await expect(page.getByText("Tổng sản phẩm", { exact: true }).locator("xpath=..").getByText(/\d+ SKU$/)).toBeHidden();
+    // Máy tính: số sản phẩm + số SKU nằm trong dòng mô tả của tiêu đề, đúng một chỗ.
+    await expect(page.locator('main [data-slot="page-title"]').getByText(/\d+ sản phẩm · \d+ SKU$/)).toBeVisible();
+    // Dòng riêng của màn hẹp (md:hidden) vẫn có trong DOM nhưng không hiện ở 1280 ⇒ đếm theo phần HIỆN.
+    await expect(page.locator("main").getByText(/\d+ sản phẩm · \d+ SKU$/).locator("visible=true")).toHaveCount(1);
   });
 });
 test.describe("Nút đồng bộ", () => {

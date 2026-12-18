@@ -142,7 +142,8 @@ describe("BangLaiLo — link dòng, cảnh báo, huy hiệu", () => {
     const dong = document.querySelector('[data-id="cogs"]') as HTMLElement;
     const lienKet = within(dong).getByRole("link", { name: /thiếu giá vốn/ });
     expect(lienKet.className).toContain("text-warning");
-    expect(lienKet.getAttribute("href")).toBe("/san-pham?loc=da_ban_thieu_gia_von");
+    // Nhóm "đã bán mà chưa có giá vốn" tính THEO KỲ ⇒ link mang kỳ của tab (tháng 12) để số mã khớp cảnh báo COGS.
+    expect(lienKet.getAttribute("href")).toBe("/san-pham?loc=da_ban_thieu_gia_von&tu=2026-12-01&den=2026-12-31");
     expect(within(dong).getByText("Giá vốn hàng bán").className).toContain("text-warning");
   });
 

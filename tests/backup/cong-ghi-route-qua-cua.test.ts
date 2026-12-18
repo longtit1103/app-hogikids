@@ -24,6 +24,9 @@ const MIEN: Readonly<Record<string, string>> = {
   "src/app/api/export/don-hang/route.ts#GET": "Chỉ đọc (xuất Excel).",
   "src/app/api/export/gia-von/route.ts#GET": "Chỉ đọc (xuất Excel).",
   "src/app/api/export/so-quy/route.ts#GET": "Chỉ đọc (xuất Excel).",
+  "src/app/api/export/san-pham/route.ts#GET": "Chỉ đọc (xuất Excel).",
+  "src/app/api/san-pham/chi-tiet/route.ts#GET": "Chỉ đọc (JSON ngăn kéo).",
+  "src/app/api/san-pham/dien-nhanh/route.ts#GET": "Chỉ đọc (JSON Điền nhanh).",
   "src/app/api/export/ton-kho/route.ts#GET": "Chỉ đọc (xuất Excel).",
   "src/app/api/uploads/[name]/route.ts#GET": "Chỉ đọc file logo công khai.",
   "src/app/api/ingest/meta-token/route.ts#GET":

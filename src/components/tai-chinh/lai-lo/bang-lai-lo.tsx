@@ -22,7 +22,7 @@ import {
 import { resolvePnlDrillHref } from "@/lib/reports/pnl-drill-href";
 import { expandableIds, visiblePnlItems } from "@/lib/reports/pnl-line-tree";
 import { huyHieuSoSanh } from "@/lib/tai-chinh/huy-hieu-so-sanh";
-import { nhanHienThi } from "@/lib/tai-chinh/nhan-dong-lai-lo";
+import { HREF_SKU_THIEU_GIA_VON, nhanHienThi } from "@/lib/tai-chinh/nhan-dong-lai-lo";
 import { nhanCot, type KyLaiLo } from "@/lib/tai-chinh/tham-so-tai-chinh";
 import { dienTuDien } from "@/lib/tai-chinh/tu-dien-thuat-ngu";
 import { cn } from "@/lib/utils";
@@ -166,6 +166,7 @@ export function BangLaiLo({ ky, items, itemsSoSanh, doanhThu, canhBaoTinDung }: 
                 onToggle={() => thuBung(item.id)}
                 href={item.kind !== "total" && item.href ? resolvePnlDrillHref(item.href, ky.tinh.from) : undefined}
                 tamTinh={item.id === "netProfit" && ky.dangChay}
+                hrefThieuGiaVon={item.id === "cogs" ? resolvePnlDrillHref(HREF_SKU_THIEU_GIA_VON, ky.tinh.from) : undefined}
               />
               {item.id === idNeo ? cauCanhBao : null}
             </div>

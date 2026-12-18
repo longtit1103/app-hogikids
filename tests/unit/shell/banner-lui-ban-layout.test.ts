@@ -26,10 +26,8 @@ const nguon = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/shop-profile/doc-shop-profile", () => ({ docShopProfile: async () => ({ shopName: "Shop" }) }));
-vi.mock("@/lib/queries/variants", () => ({
-  countMissingCostVariants: async () => 0,
-  hasLowStockVariants: async () => false,
-}));
+vi.mock("@/lib/queries/variants", () => ({ hasLowStockVariants: async () => false }));
+vi.mock("@/lib/san-pham/doc/doc-ma-da-ban-thieu-gia-von", () => ({ docMaDaBanThieuGiaVon: async () => [] }));
 vi.mock("@/lib/queries/sync-health", () => ({
   getRecentDataErrorKinds: async () => [],
   getTrungMocBronzeTien: async () => [],

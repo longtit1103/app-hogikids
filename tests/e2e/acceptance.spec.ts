@@ -163,16 +163,16 @@ test.describe("Acceptance", () => {
     expect(await readPnlAmount(page, "Giá vốn hàng bán")).toBe(cogsBefore - cogsContribution1);
     expect(await readPnlAmount(page, "Lợi nhuận gộp")).toBe(grossBefore + grossContribution1);
 
-    // Sửa giá vốn ở /san-pham (COGS = giá vốn HIỆN HÀNH, không snapshot).
-    // "AC2 Product" 1 biến thể → áp cấp sản phẩm không bung confirm.
+    // Sửa giá vốn ở NGĂN KÉO sản phẩm (COGS = giá vốn HIỆN HÀNH, không snapshot). `?q=<đúng một SKU>` được trang
+    // đổi hướng sang `?sp=<id>` nên ngăn kéo mở sẵn; sửa ô giá vốn của mã rồi bấm Lưu ở thanh đáy.
     await page.goto(`/san-pham?q=${sku}`);
-    const row = page.getByTestId("product-row").filter({ hasText: "AC2 Product" }).first();
-    await row.getByTestId("gia-von-sp").click();
-    const input = row.getByTestId("gia-von-sp");
+    await expect(page).toHaveURL(/[?&]sp=/);
+    const input = page.getByLabel(`Giá vốn mã ${sku}`);
     const newCost = 60000;
     await input.fill(String(newCost));
-    await input.press("Enter");
-    await expect(row.getByTestId("gia-von-sp")).toContainText("60.000");
+    await page.locator("[data-nut-luu]").click();
+    await expect(page.locator("[data-thanh-day]")).toBeHidden();
+    await expect(input).toHaveValue("60.000");
 
     const cogsContribution2 = qty * newCost; // 120.000
     const grossContribution2 = netRevenueContribution - cogsContribution2; // 75.000

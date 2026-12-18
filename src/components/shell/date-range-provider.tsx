@@ -64,12 +64,19 @@ type DateRangeContextValue = {
 const DateRangeContext = createContext<DateRangeContextValue | null>(null);
 
 // Routes that show the global date-range picker: "/", "/tai-chinh",
-// "/kenh" (+ nested "/kenh/*"), "/bao-cao", "/marketing". "/" is checked exactly elsewhere.
-const APPLICABLE_ROUTE_PREFIXES = ["/tai-chinh", "/kenh", "/bao-cao", "/marketing"];
+// "/kenh" (+ nested "/kenh/*"), "/bao-cao", "/marketing", "/san-pham". "/" is checked exactly elsewhere.
+const APPLICABLE_ROUTE_PREFIXES = ["/tai-chinh", "/kenh", "/bao-cao", "/marketing", "/san-pham"];
+
+// Route con của tiền tố trên KHÔNG dùng kỳ: màn đồng bộ giá vốn làm việc trên giá vốn hiện hành (không theo kỳ), nên
+// không hiện thanh chọn kỳ. Kiểm TRƯỚC danh sách tiền tố vì `/san-pham/dong-bo-gia-von` khớp `startsWith("/san-pham/")`.
+const ROUTE_KHONG_AP_DUNG_KY = ["/san-pham/dong-bo-gia-von"];
 
 function isApplicablePathname(pathname: string): boolean {
   if (pathname === "/") {
     return true;
+  }
+  if (ROUTE_KHONG_AP_DUNG_KY.some((r) => pathname === r || pathname.startsWith(`${r}/`))) {
+    return false;
   }
   return APPLICABLE_ROUTE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)

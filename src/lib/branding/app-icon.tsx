@@ -98,10 +98,11 @@ function iconTuLogo(logo: LogoChuShop, size: number): ReactElement {
   const canh = size - 2 * le;
   // Logo JPG chụp bằng điện thoại thường mang cờ EXIF Orientation. Chiều xoay do app bù bằng CSS
   // (MỘT nguồn duy nhất, đọc từ thẻ Exif đầu tiên của JPEG), còn ảnh nhúng vào renderer thì GỠ cờ
-  // (`boCoXoayExif`): renderer của `next/og` có tự xoay theo cờ hay không tuỳ bản librsvg trong `sharp`
-  // (0.35.5 không, 0.35.6 có) — để nguyên cờ là xoay hai lần trên bản mới. JPEG: Orientation=1 ở mọi
-  // đoạn Exif; PNG: bỏ chunk `eXIf` (CSS không xoay PNG nên renderer cũng không được xoay). Hàm tự nhận
-  // định dạng theo byte đầu nên không cần rẽ nhánh theo `mime`.
+  // (`boCoXoayExif`) để kết quả không phụ thuộc bộ dựng tự xoay theo cờ hay không. Từ next 16.5.2
+  // `ImageResponse` mặc định dựng PNG bằng resvg (không qua `sharp`); trước đó là librsvg trong `sharp`,
+  // bản 0.35.5 không tự xoay còn 0.35.6 có — để nguyên cờ là xoay hai lần (lý do thiết kế, giữ lại làm
+  // lịch sử). JPEG: Orientation=1 ở mọi đoạn Exif; PNG: bỏ chunk `eXIf` (CSS không xoay PNG nên renderer
+  // cũng không được xoay). Hàm tự nhận định dạng theo byte đầu nên không cần rẽ nhánh theo `mime`.
   const xoay = cssXoayTheoExif(docHuongXoayExif(logo.bytes));
   const bytesVe = boCoXoayExif(logo.bytes);
   return khungIcon(
@@ -162,7 +163,8 @@ export async function dungIconPng(
     if (logo) {
       const tuLogo = await render(iconTuLogo(logo, size), size);
       // Ảnh có header hợp lệ nhưng THÂN hỏng (IDAT lỗi, JPG bị cắt): next/og KHÔNG ném mà lặng lẽ
-      // vẽ ô nền trống (đo 26/09: trùng từng byte bản không ảnh) — `catch` không bao giờ chạy.
+      // vẽ ô nền trống (đo 26/09: trùng từng byte bản không ảnh; vẫn đúng với resvg từ next 16.5.2, các ca
+      // dựng thật của `app-icon.test.tsx` khoá) — `catch` không bao giờ chạy.
       // So với bản nền trống cùng kích thước: trùng ⇒ logo không vẽ được ⇒ dùng dự phòng.
       const nenTrong = await render(khungIcon(), size);
       png = Buffer.from(tuLogo).equals(Buffer.from(nenTrong))
