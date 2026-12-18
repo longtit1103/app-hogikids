@@ -18,6 +18,7 @@ import { KEY_QUY_TOI_THIEU } from "../src/lib/so-quy/du-bao-quy-queries";
 import { taoPrismaClient } from "../src/lib/tao-prisma-client";
 
 import { MOC_M } from "./seed-preview-tai-chinh/bo-so-xem-thu";
+import { kiemDbXemThu } from "./seed-preview-tai-chinh/kiem-db-xem-thu";
 import { isoNgay } from "./seed-preview-tai-chinh/ngay-xem-thu";
 import { dungBoSo, ghiChiPhi } from "./seed-preview-tai-chinh/sinh-chi-phi-xem-thu";
 import { ghiDonHang } from "./seed-preview-tai-chinh/sinh-don-hang-xem-thu";
@@ -30,20 +31,8 @@ import {
   ghiTheTinDung,
 } from "./seed-preview-tai-chinh/sinh-vay-the-tiet-kiem-xem-thu";
 
-/** Rút tên DB từ URL Postgres; ném nếu tên không phải DB test/dev local. Không mở kết nối. */
-export function kiemDbXemThu(url: string | undefined): string {
-  if (!url) throw new Error("Thiếu DATABASE_URL — từ chối seed dữ liệu xem thử.");
-  let ten: string;
-  try {
-    ten = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
-  } catch {
-    throw new Error("DATABASE_URL không phải URL hợp lệ — từ chối seed dữ liệu xem thử.");
-  }
-  if (!/(_test|_dev_local)$/.test(ten)) {
-    throw new Error(`DATABASE_URL trỏ DB "${ten}" — không phải *_test / *_dev_local. Từ chối để không đụng dữ liệu thật.`);
-  }
-  return ten;
-}
+/** Rào chung của mọi script xem thử — nguồn thật ở `seed-preview-tai-chinh/kiem-db-xem-thu.ts` (nhẹ, chạy được trước prisma generate). */
+export { kiemDbXemThu };
 
 const SHOP = { kho: "714995134", shopee: "1942992175", tiktok: "100975192", tiktokShop: "7494544063361551019" } as const;
 

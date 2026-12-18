@@ -61,6 +61,8 @@ type DrillTarget = {
   toParam: string;
   /** Param cố định phải gắn kèm để số bên đích khớp dòng P&L vừa bấm. */
   extraParams?: Record<string, string>;
+  /** Route con KHÔNG dùng kỳ (giữ href nguyên) dù nằm dưới `base`. */
+  loaiTru?: readonly string[];
 };
 
 /**
@@ -74,6 +76,9 @@ type DrillTarget = {
 const DRILL_TARGETS: readonly DrillTarget[] = [
   { base: "/tai-chinh", fromParam: "tu", toParam: "den" },
   { base: "/bao-cao", fromParam: "tu", toParam: "den" },
+  // Dòng COGS của Lãi/Lỗ trỏ `?loc=da_ban_thieu_gia_von` — nhóm đó tính THEO KỲ, nên phải mang kỳ của dòng vừa bấm
+  // (không thì trang mở theo kỳ đã lưu và số mã lệch cảnh báo COGS ngay trên dòng). Màn đồng bộ giá vốn không theo kỳ.
+  { base: "/san-pham", fromParam: "tu", toParam: "den", loaiTru: ["/san-pham/dong-bo-gia-von"] },
   {
     base: "/don-hang",
     fromParam: "ngay_tu",
@@ -104,7 +109,7 @@ function isUnder(path: string, base: string): boolean {
 export function resolvePnlDrillHref(href: string, month: Date): string {
   const { path, params, neo } = splitHref(href);
 
-  const target = DRILL_TARGETS.find((t) => isUnder(path, t.base));
+  const target = DRILL_TARGETS.find((t) => isUnder(path, t.base) && !(t.loaiTru ?? []).some((r) => isUnder(path, r)));
   if (!target) {
     return href;
   }

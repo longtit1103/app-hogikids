@@ -50,10 +50,11 @@ import {
   suaDieuChinhChuyenDoi,
   updateCashMovement,
 } from "@/lib/actions/cash-movements";
-import { updateVariantCost, updateVariantThreshold, updateProductCost, updateProductThreshold, importCostPrices } from "@/lib/actions/cost-price";
+import { importCostPrices } from "@/lib/actions/cost-price";
 import { deleteAllData, dungLaiTuKhoTho } from "@/lib/actions/data-admin";
 import { ghiChiPhiNhapHang } from "@/lib/actions/chi-phi-nhap-hang";
 import { apGiaVonTheoPancake } from "@/lib/actions/dong-bo-gia-von-pancake";
+import { luuGiaVonVaNguongSanPham } from "@/lib/actions/luu-gia-von-nguong-san-pham";
 import { createExpense, updateExpense, deleteExpense, stopRecurring, batLaiDinhKy } from "@/lib/actions/expenses";
 import {
   ghiKyTraNo,
@@ -165,11 +166,10 @@ const DUONG_GHI: [string, () => Promise<ActionResult<unknown>>][] = [
   // dòng tiền ở nơi này và dòng thùng rác nói ngược lại ở nơi kia.
   ["thung-rac.khoiPhucBanGhi", () => khoiPhucBanGhi("id-gia")],
   ["thung-rac.xoaVinhVienBanGhi", () => xoaVinhVienBanGhi("id-gia")],
-  ["cost-price.updateVariantCost", () => updateVariantCost("id-gia", 1000)],
-  ["cost-price.updateVariantThreshold", () => updateVariantThreshold("id-gia", 5)],
-  ["cost-price.updateProductCost", () => updateProductCost("id-gia", 1000)],
-  ["cost-price.updateProductThreshold", () => updateProductThreshold("id-gia", 5)],
   ["cost-price.importCostPrices", () => importCostPrices([{ sku: "SKU1", costPrice: 1000, lowStockThreshold: null }])],
+  // Lô mang CẢ giá vốn lẫn ngưỡng: đường ghi giá vốn duy nhất của ngăn kéo Sản phẩm (thay bốn action sửa lẻ cũ) phải
+  // dừng ở cửa bảo trì trước mọi lượt ghi.
+  ["luu-gia-von-nguong-san-pham.luuGiaVonVaNguongSanPham", () => luuGiaVonVaNguongSanPham({ productId: "id-gia", dong: [{ variantId: "id-gia", costPrice: 1000, costPriceGoc: 0, lowStockThreshold: 5, lowStockThresholdGoc: null }] })],
   ["shopee-wallet-import.importShopeeWallet", () => importShopeeWallet(new FormData())],
   ["settings-shop-info.updateShopInfo", () => updateShopInfo(new FormData())],
   ["settings-channels.updateChannels", () => updateChannels([])],

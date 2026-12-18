@@ -169,11 +169,30 @@ describe("VALID_ORDER_STATUS_SLUGS — chốt định nghĩa 'đơn hợp lệ'"
   });
 });
 
-describe("resolvePnlDrillHref — đích khác giữ nguyên", () => {
-  it("/san-pham giữ nguyên cả query lọc sẵn có", () => {
-    expect(resolvePnlDrillHref("/san-pham?loc=thieu_gia_von", MONTH)).toBe(
-      "/san-pham?loc=thieu_gia_von",
+describe("resolvePnlDrillHref — /san-pham neo kỳ của dòng P&L", () => {
+  it("giữ query lọc sẵn có và thêm tu/den đầu–cuối tháng", () => {
+    const out = resolvePnlDrillHref("/san-pham?loc=da_ban_thieu_gia_von", MONTH);
+    const [path, qs] = out.split("?");
+    expect(path).toBe("/san-pham");
+    const params = new URLSearchParams(qs);
+    expect(params.get("loc")).toBe("da_ban_thieu_gia_von");
+    expect(params.get("tu")).toBe("2026-06-01");
+    expect(params.get("den")).toBe("2026-06-30");
+  });
+
+  it("link không query vẫn mang kỳ", () => {
+    expect(resolvePnlDrillHref("/san-pham", MONTH)).toBe("/san-pham?tu=2026-06-01&den=2026-06-30");
+  });
+
+  it("màn đồng bộ giá vốn (không theo kỳ) giữ nguyên href", () => {
+    expect(resolvePnlDrillHref("/san-pham/dong-bo-gia-von", MONTH)).toBe("/san-pham/dong-bo-gia-von");
+    expect(resolvePnlDrillHref("/san-pham/dong-bo-gia-von?che_do=chi-thieu", MONTH)).toBe(
+      "/san-pham/dong-bo-gia-von?che_do=chi-thieu",
     );
+  });
+
+  it("không dính route chỉ giống tiền tố", () => {
+    expect(resolvePnlDrillHref("/san-pham-khac?x=1", MONTH)).toBe("/san-pham-khac?x=1");
   });
 });
 
@@ -205,9 +224,16 @@ describe("resolvePnlDrillHref — giữ nguyên neo #… của href drill", () =
   });
 
   it("đích KHÔNG neo kỳ vẫn giữ nguyên cả neo", () => {
-    expect(resolvePnlDrillHref("/san-pham?loc=thieu_gia_von#top", MONTH)).toBe(
-      "/san-pham?loc=thieu_gia_von#top",
-    );
+    expect(resolvePnlDrillHref("/cai-dat?tab=du-lieu#top", MONTH)).toBe("/cai-dat?tab=du-lieu#top");
+  });
+
+  it("đích neo kỳ giữ cả query lẫn neo", () => {
+    const out = resolvePnlDrillHref("/san-pham?loc=thieu_gia_von#top", MONTH);
+    expect(out.endsWith("#top")).toBe(true);
+    const params = new URLSearchParams(out.split("?")[1].split("#")[0]);
+    expect(params.get("loc")).toBe("thieu_gia_von");
+    expect(params.get("tu")).toBe("2026-06-01");
+    expect(out).not.toContain("%23");
   });
 
   it("href không có neo thì không mọc dấu # thừa", () => {

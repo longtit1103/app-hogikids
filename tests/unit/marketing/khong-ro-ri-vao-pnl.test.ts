@@ -66,6 +66,10 @@ const THU_MUC_CAM = [
   "src/lib/tai-chinh",
   "src/components/tai-chinh/tong-quan",
   "src/components/tai-chinh/lai-lo",
+  // Trang Sản phẩm (12/2026): logic thuần của sản phẩm không đọc số marketing.
+  "src/lib/san-pham",
+  // Giao diện trang Sản phẩm: chỉ vẽ số từ lớp thuần, không đọc số marketing.
+  "src/components/san-pham",
 ];
 
 /**

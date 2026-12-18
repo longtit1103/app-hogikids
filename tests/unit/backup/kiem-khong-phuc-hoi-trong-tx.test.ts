@@ -57,11 +57,21 @@ vi.mock("@/lib/session", () => ({
   thuHoiPhienCuaNguoi: vi.fn(async () => "0".repeat(32)),
 }));
 
-import { importCostPrices, updateVariantCost } from "@/lib/actions/cost-price";
+import { importCostPrices } from "@/lib/actions/cost-price";
+import { luuGiaVonVaNguongSanPham } from "@/lib/actions/luu-gia-von-nguong-san-pham";
 import { suaQuyenTaiKhoan, taoTaiKhoan } from "@/lib/actions/tai-khoan";
 import { LOI_DANG_PHUC_HOI, thuGiuKhoaPhucHoi } from "@/lib/backup/khoa-bao-tri";
 import { kiemKhongPhucHoiTrongTx, LoiDangPhucHoiTrongTx } from "@/lib/backup/kiem-khong-phuc-hoi-trong-tx";
 import { donKhoaPhucHoi } from "../../helpers/khoa-bao-tri-reset";
+
+/** Lô sửa giá vốn một mã (gốc 0 ⇒ 12.000): đủ để đi qua pha so giá trị gốc và ghi MỘT dòng. */
+const LO_DOI_GIA_VON = { productId: "p1", dong: [{ variantId: "v1", costPrice: 12_000, costPriceGoc: 0 }] };
+
+/** Câu đọc `lock_timeout` (mẫu có thẻ) trả `{ cu }`; câu khoá dòng `FOR UPDATE` (Prisma.sql) trả đúng mã `v1` của sản phẩm `p1`. */
+const dungHangBienThe = () =>
+  nguon.fakeTx.$queryRaw.mockReset().mockImplementation(async (q: unknown) =>
+    Array.isArray(q) ? [{ cu: "0" }] : [{ id: "v1", productId: "p1", costPrice: 0, lowStockThreshold: null }],
+  );
 
 const bat = () => {
   expect(thuGiuKhoaPhucHoi()).not.toBeNull();
@@ -97,18 +107,21 @@ describe("kiemKhongPhucHoiTrongTx", () => {
 });
 
 describe("cờ phục hồi bật GIỮA transaction → cuộn lại", () => {
-  it("updateVariantCost: lượt phục hồi bắt đầu sau câu UPDATE ⇒ cuộn lại, trả câu đang-phục-hồi", async () => {
+  it("luuGiaVonVaNguongSanPham: lượt phục hồi bắt đầu sau câu UPDATE ⇒ cuộn lại, trả câu đang-phục-hồi", async () => {
+    dungHangBienThe();
     nguon.fakeTx.variant.update.mockImplementation(async () => {
       bat();
       return {};
     });
-    const kq = await updateVariantCost("v1", 12_000);
+    const kq = await luuGiaVonVaNguongSanPham(LO_DOI_GIA_VON);
     expect(kq).toEqual({ ok: false, error: LOI_DANG_PHUC_HOI });
     expect(nguon.daCuonLai.v).toBe(true);
+    expect(nguon.ghiNhatKy).not.toHaveBeenCalled();
   });
 
-  it("updateVariantCost: không có phục hồi → vẫn thành công, không cuộn lại", async () => {
-    const kq = await updateVariantCost("v1", 12_000);
+  it("luuGiaVonVaNguongSanPham: không có phục hồi → vẫn thành công, không cuộn lại", async () => {
+    dungHangBienThe();
+    const kq = await luuGiaVonVaNguongSanPham(LO_DOI_GIA_VON);
     expect(kq.ok).toBe(true);
     expect(nguon.daCuonLai.v).toBe(false);
     expect(nguon.ghiNhatKy).toHaveBeenCalledTimes(1);

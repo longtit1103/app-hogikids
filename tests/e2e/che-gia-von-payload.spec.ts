@@ -35,7 +35,8 @@ const CHUOI_SUY_RA = ["14422234", "14.422.234", "14662234", "14.662.234"];
 const URL_KIEM: { url: string; phaiCo?: string }[] = [
   { url: "/" },
   { url: "/san-pham" },
-  { url: `/san-pham?q=${SKU_DO_GIA_VON}`, phaiCo: SKU_DO_GIA_VON },
+  // Lọc theo TÊN (không phải mã): `?q=<đúng một mã SKU>` được trang đổi hướng sang `?sp=<id>` nên không phải phản hồi 200.
+  { url: `/san-pham?q=${encodeURIComponent(TEN_SP_DO_GIA_VON)}`, phaiCo: TEN_SP_DO_GIA_VON },
   { url: "/ton-kho" },
   { url: `/ton-kho?q=${SKU_DO_GIA_VON}`, phaiCo: SKU_DO_GIA_VON },
   { url: "/don-hang" },
@@ -53,6 +54,16 @@ function khongLoGiaVon(noiDung: string, nhan: string): void {
   expect(noiDung, `${nhan} lộ giá vốn dạng thô`).not.toContain(CHUOI_DO_GIA_VON);
   expect(noiDung, `${nhan} lộ giá vốn dạng định dạng tiền`).not.toContain(CHUOI_DINH_DANG);
   for (const chuoi of CHUOI_SUY_RA) expect(noiDung, `${nhan} lộ số suy ra từ giá vốn (${chuoi})`).not.toContain(chuoi);
+}
+
+/** Id sản phẩm dò — ngăn kéo `?sp=` và route chi tiết cần id thật. */
+async function idSanPhamDo(): Promise<string> {
+  const prisma = testPrisma();
+  try {
+    return (await prisma.product.findFirstOrThrow({ where: { name: TEN_SP_DO_GIA_VON }, select: { id: true } })).id;
+  } finally {
+    await prisma.$disconnect();
+  }
 }
 
 /** Id đơn dò — mở drawer `?don=` cần id thật. */
@@ -134,6 +145,30 @@ test.describe("người không có quyền giá vốn", () => {
     }
   });
 
+  test("ngăn kéo sản phẩm dò (`?sp=`) và route chi tiết: 200, có mã dò, không giá vốn; Điền nhanh bị từ chối 403", async ({ page }) => {
+    await dangNhapVoi(page, EMAIL_XEM, MAT_KHAU);
+    const id = await idSanPhamDo();
+    const trang = `/san-pham?sp=${id}`;
+    for (const [ten, headers, duongDan] of [
+      ["HTML", undefined, trang],
+      ["RSC", { RSC: "1" }, `${trang}&_rsc`],
+    ] as const) {
+      const res = await page.request.get(duongDan, { maxRedirects: 0, headers });
+      expect(res.status(), `${ten} ${trang} phải 200, không redirect`).toBe(200);
+      khongLoGiaVon(await res.text(), `${ten} ${trang}`);
+    }
+    // Ngăn kéo đọc dữ liệu qua route JSON: bản che phải có mã dò (dòng thật đã được vẽ) mà không chứa giá vốn.
+    const ct = await page.request.get(`/api/san-pham/chi-tiet?sp=${id}`, { maxRedirects: 0 });
+    expect(ct.status(), "route chi tiết phải 200").toBe(200);
+    const json = await ct.text();
+    expect(json, "chi tiết phải chứa mã dò").toContain(SKU_DO_GIA_VON);
+    khongLoGiaVon(json, "route chi tiết");
+    // Danh sách Điền nhanh chính là thông tin giá vốn: thiếu quyền ⇒ 403, không mảng rỗng.
+    const dn = await page.request.get("/api/san-pham/dien-nhanh", { maxRedirects: 0 });
+    expect(dn.status(), "Điền nhanh phải 403 với người thiếu quyền").toBe(403);
+    khongLoGiaVon(await dn.text(), "route Điền nhanh");
+  });
+
   test("drawer đơn dò (`?don=`) không chứa giá vốn hay lãi suy ra", async ({ page }) => {
     await dangNhapVoi(page, EMAIL_XEM, MAT_KHAU);
     const url = `/don-hang?q=DO-GIA-VON-01&don=${await idDonDo()}`;
@@ -154,7 +189,7 @@ test.describe("người không có quyền giá vốn", () => {
 test.describe("đối chứng chủ shop — phép dò có bắt được giá vốn", () => {
   test("/san-pham và /ton-kho CÓ giá vốn (HTML định dạng hoặc payload thô)", async ({ page }) => {
     await dangNhap(page);
-    for (const url of [`/san-pham?q=${SKU_DO_GIA_VON}`, `/ton-kho?q=${SKU_DO_GIA_VON}`]) {
+    for (const url of [`/san-pham?q=${encodeURIComponent(TEN_SP_DO_GIA_VON)}`, `/ton-kho?q=${SKU_DO_GIA_VON}`]) {
       const res = await page.request.get(url, { maxRedirects: 0 });
       expect(res.status(), `${url} phải 200`).toBe(200);
       const html = await res.text();
@@ -165,6 +200,14 @@ test.describe("đối chứng chủ shop — phép dò có bắt được giá v
         `${url} của chủ shop phải có giá vốn dò`,
       ).toBe(true);
     }
+  });
+
+  test("route chi tiết sản phẩm dò của chủ shop CÓ giá vốn (phép dò bắt được ngăn kéo)", async ({ page }) => {
+    await dangNhap(page);
+    const res = await page.request.get(`/api/san-pham/chi-tiet?sp=${await idSanPhamDo()}`, { maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+    const json = await res.text();
+    expect(json.includes(CHUOI_DO_GIA_VON) || json.includes(CHUOI_DINH_DANG), "chi tiết của chủ shop phải có giá vốn dò").toBe(true);
   });
 
   test("/don-hang của chủ shop CÓ lãi đơn dò; chip thiếu giá vốn CÓ hiệu lực", async ({ page }) => {

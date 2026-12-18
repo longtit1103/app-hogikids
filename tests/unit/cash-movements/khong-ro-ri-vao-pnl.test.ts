@@ -177,7 +177,8 @@ const DAU_HIEU_PNL = /PnlBreakdown|netProfit|financialIncome|buildPnlLineItems/;
  * Thư mục soi TOÀN BỘ. Trang Kênh (12/2026): route + logic thuần + giao diện — trang chỉ bày số P&L theo kênh, không
  * file nào được đọc dòng tiền/sổ quỹ/khoản vay/thẻ.
  */
-const THU_MUC_CAM = ["src/app/(app)/kenh", "src/lib/kenh", "src/components/kenh"];
+// Trang Sản phẩm (12/2026): lãi sản phẩm là phép tính riêng (doanh thu dòng − giá vốn hiện hành), không đọc sổ quỹ.
+const THU_MUC_CAM = ["src/app/(app)/kenh", "src/lib/kenh", "src/components/kenh", "src/lib/san-pham", "src/components/san-pham"];
 
 function docTatCa(duongDan: string): { file: string; noiDung: string }[] {
   const tuyetDoi = path.join(GOC, duongDan);

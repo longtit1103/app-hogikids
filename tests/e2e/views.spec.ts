@@ -55,79 +55,45 @@ async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL("/");
 }
 
-test.describe("Sản phẩm — giá vốn (gộp theo sản phẩm)", () => {
+test.describe("Sản phẩm — giá vốn (ngăn kéo)", () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
-    await page.goto("/san-pham");
   });
 
-  test("áp giá vốn cấp sản phẩm → mọi biến thể đổi + reload còn giá trị", async ({ page }) => {
-    // "Sản phẩm mẫu 1" có 5 biến thể đang cùng giá 100.000 → áp giá mới bung hộp xác nhận ghi đè hàng loạt.
-    const row = page.getByTestId("product-row").filter({ hasText: "Sản phẩm mẫu 1" }).first();
-    await row.getByTestId("gia-von-sp").click();
-    const input = row.getByTestId("gia-von-sp");
-    await input.fill("123456");
-    await input.press("Enter");
-    // Hộp xác nhận của app (không còn hộp confirm gốc của trình duyệt).
-    await page.getByTestId("xac-nhan-dong-y").click();
-    await expect(row.getByTestId("gia-von-sp")).toContainText("123.456");
-
-    await page.reload();
-    const reloaded = page.getByTestId("product-row").filter({ hasText: "Sản phẩm mẫu 1" }).first();
-    await expect(reloaded.getByTestId("gia-von-sp")).toContainText("123.456");
-
-    // Mở rộng → biến thể kế thừa giá vốn mới
-    await reloaded.getByRole("button", { name: "Xem biến thể" }).click();
-    await expect(
-      page.getByTestId("variant-row").filter({ hasText: "SB0190" }).getByTestId("gia-von"),
-    ).toContainText("123.456");
-  });
-
-  test("mở rộng sửa giá vốn RIÊNG 1 biến thể → reload còn", async ({ page }) => {
-    const row = page.getByTestId("product-row").filter({ hasText: "Sản phẩm mẫu 1" }).first();
-    await row.getByRole("button", { name: "Xem biến thể" }).click();
-    const variantRow = page.getByTestId("variant-row").filter({ hasText: "SB01130" });
-    await variantRow.getByTestId("gia-von").click();
-    const input = variantRow.getByTestId("gia-von");
+  test("sửa giá vốn RIÊNG một mã trong ngăn kéo → thanh đáy báo lãi đổi, Lưu, reload còn giá trị", async ({ page }) => {
+    // `?q=<đúng một SKU>` đổi hướng sang `?sp=<id>` ⇒ ngăn kéo của sản phẩm chứa mã đó mở sẵn.
+    await page.goto("/san-pham?q=SB01130");
+    await expect(page).toHaveURL(/[?&]sp=/);
+    const input = page.getByLabel("Giá vốn mã SB01130");
     await input.fill("77777");
-    await input.press("Enter");
-    await expect(variantRow.getByTestId("gia-von")).toContainText("77.777");
+    await expect(page.locator("[data-thanh-day]")).toContainText("1 thay đổi chưa lưu");
+    await page.locator("[data-nut-luu]").click();
+    await expect(page.locator("[data-thanh-day]")).toBeHidden();
+    await expect(input).toHaveValue("77.777");
 
     await page.reload();
-    const reRow = page.getByTestId("product-row").filter({ hasText: "Sản phẩm mẫu 1" }).first();
-    await reRow.getByRole("button", { name: "Xem biến thể" }).click();
-    await expect(
-      page.getByTestId("variant-row").filter({ hasText: "SB01130" }).getByTestId("gia-von"),
-    ).toContainText("77.777");
+    await expect(page.getByLabel("Giá vốn mã SB01130")).toHaveValue("77.777");
   });
 
-  test('"?loc=thieu_gia_von" chỉ hiện sản phẩm còn thiếu giá vốn', async ({ page }) => {
+  test('link cũ "?loc=thieu_gia_von" đổi hướng sang nhãn "chưa có giá vốn" của trang mới', async ({ page }) => {
+    // Trang đã bắt đầu stream khi lệnh đổi hướng chạy nên mã HTTP là 200 + chỉ dẫn đổi hướng trong luồng; điều cần
+    // khoá là ĐÍCH cuối cùng người dùng đứng ở, không phải mã trạng thái.
     await page.goto("/san-pham?loc=thieu_gia_von");
-    const rows = page.getByTestId("product-row");
-    const count = await rows.count();
-    expect(count).toBeGreaterThan(0);
-    for (let i = 0; i < count; i++) {
-      // Thiếu giá vốn: ô cấp SP là placeholder "Nhập giá vốn" (mọi biến thể 0) hoặc "Nhiều mức"
-      // (một số biến thể đã có giá) — không phải một mức tiền cụ thể.
-      await expect(rows.nth(i).getByTestId("gia-von-sp")).toHaveText(/Nhập giá vốn|Nhiều mức/);
-    }
+    await expect(page).toHaveURL(/loc=chua-co-gia-von/);
   });
 
-  test('"?loc=da_ban_thieu_gia_von" rỗng → chúc mừng ĐÚNG việc, KHÔNG xui đi đồng bộ', async ({
-    page,
-  }) => {
-    // Rỗng ở bộ lọc này là ĐÍCH CẦN ĐẠT (nhập xong giá vốn cho mọi SKU đã bán). Trước khi có nhánh
-    // riêng, màn rơi xuống câu chốt "Chưa có sản phẩm — chờ đồng bộ Pancake" — sai sự thật (kho vẫn
-    // đủ SKU) và xui người dùng đi đồng bộ ngay sau khi họ vừa làm xong việc cần làm.
+  test('link cũ "?loc=da_ban_thieu_gia_von" đổi hướng; rỗng → chúc mừng ĐÚNG việc, KHÔNG xui đi đồng bộ', async ({ page }) => {
+    // Rỗng ở bộ lọc này là ĐÍCH CẦN ĐẠT (nhập xong giá vốn cho mọi mã đã bán). Trước khi có nhánh riêng, màn rơi
+    // xuống câu chốt "Chưa có sản phẩm — chờ đồng bộ Pancake" — sai sự thật và xui đi đồng bộ ngay sau khi vừa xong việc.
     // Seed e2e không có đơn hàng nào ⇒ tập "đã bán" rỗng, đúng cảnh cần chốt.
     await page.goto("/san-pham?loc=da_ban_thieu_gia_von");
-
-    await expect(page.getByText(/Mọi SKU đã bán đều đã có giá vốn/)).toBeVisible();
+    await expect(page).toHaveURL(/loc=viec-daBanThieuGiaVon/);
+    await expect(page.getByText(/Mọi mã đã bán đều đã có giá vốn/)).toBeVisible();
     await expect(page.getByText(/Chưa có sản phẩm/)).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Xem cả kho" })).toBeVisible();
   });
 
-  test("import file 3 SKU → toast + biến thể đổi giá vốn", async ({ page }) => {
+  test("import file 3 SKU → toast + giá vốn mới hiện ở ngăn kéo", async ({ page }) => {
+    await page.goto("/san-pham");
     const wsData = [
       ["SKU", "Giá vốn", "Ngưỡng"],
       ["SB01100", "111000", ""],
@@ -155,12 +121,9 @@ test.describe("Sản phẩm — giá vốn (gộp theo sản phẩm)", () => {
 
     await expect(page.getByText(/Đã cập nhật giá vốn 3 biến thể/)).toBeVisible();
 
-    // Mở rộng sản phẩm chứa SB01100 → biến thể hiện giá vốn mới.
+    // Mở ngăn kéo của sản phẩm chứa SB01100 (đổi hướng theo SKU) → ô giá vốn của mã hiện giá mới.
     await page.goto("/san-pham?q=SB01100");
-    await page.getByTestId("product-row").first().getByRole("button", { name: "Xem biến thể" }).click();
-    await expect(
-      page.getByTestId("variant-row").filter({ hasText: "SB01100" }).getByTestId("gia-von"),
-    ).toContainText("111.000");
+    await expect(page.getByLabel("Giá vốn mã SB01100")).toHaveValue("111.000");
   });
 });
 
@@ -352,16 +315,16 @@ test.describe("Đơn hàng", () => {
     // Lãi gộp dòng RÒNG = 200.000 − 40.000(giảm giá dòng) − 80.000(cogs) = 80.000 (khớp cơ sở itemsTotal)
     await expect(hop.getByTestId("line-profit")).toHaveText("80.000 ₫");
 
-    // Đóng drawer, sửa giá vốn ở /san-pham, mở lại → lãi đổi (COGS hiện hành, không snapshot).
-    // "SP Drawer Test" 1 biến thể → áp cấp sản phẩm không bung confirm.
+    // Đóng drawer đơn, sửa giá vốn ở NGĂN KÉO sản phẩm, mở lại đơn → lãi đổi (COGS hiện hành, không snapshot).
+    // `?q=<đúng một SKU>` đổi hướng sang `?sp=<id>` nên ngăn kéo mở sẵn.
     await page.keyboard.press("Escape");
     await page.goto("/san-pham?q=E2E-DRAWER-SKU");
-    const prodRow = page.getByTestId("product-row").filter({ hasText: "SP Drawer Test" }).first();
-    await prodRow.getByTestId("gia-von-sp").click();
-    const input = prodRow.getByTestId("gia-von-sp");
+    await expect(page).toHaveURL(/[?&]sp=/);
+    const input = page.getByLabel("Giá vốn mã E2E-DRAWER-SKU");
     await input.fill("60000");
-    await input.press("Enter");
-    await expect(prodRow.getByTestId("gia-von-sp")).toContainText("60.000");
+    await page.locator("[data-nut-luu]").click();
+    await expect(page.locator("[data-thanh-day]")).toBeHidden();
+    await expect(input).toHaveValue("60.000");
 
     // Tìm theo mã: DB e2e sống qua nhiều lượt và nhiều spec ghi đơn hôm nay, đơn fixture không còn nằm
     // ở trang đầu của danh sách mặc định.

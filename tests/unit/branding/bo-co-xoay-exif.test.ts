@@ -12,7 +12,8 @@ import { dungJpegMoPhongMayAnhThat, dungTiffExif, EXIF_SIG } from "../../helpers
 
 /**
  * `boCoXoayExif` gỡ cờ Orientation khỏi ảnh nhúng vào renderer của icon PWA — app tự bù chiều bằng
- * CSS, renderer (librsvg trong `sharp`) từ sharp 0.35.6 lại tự xoay theo cờ ⇒ giữ cờ là xoay hai lần.
+ * CSS, renderer (librsvg trong `sharp`, đến next 16.5.1) từ sharp 0.35.6 lại tự xoay theo cờ ⇒ giữ cờ
+ * là xoay hai lần; từ next 16.5.2 mặc định dựng bằng resvg, vẫn gỡ cờ để chỉ còn một nguồn xoay.
  * File này khoá: chỉ ĐÚNG giá trị thẻ IFD0 đổi thành 1, không byte nào khác đổi (điểm ảnh, IFD1,
  * độ dài), không sửa buffer gốc, và các ca không có gì để gỡ thì trả lại chính buffer.
  * Chiều xoay cuối cùng đọc từ pixel thật ở `icon-huong-xoay-mau-goc.test.ts`.

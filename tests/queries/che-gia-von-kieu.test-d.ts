@@ -1,11 +1,11 @@
 import { describe, expectTypeOf, it } from "vitest";
 
 import type { OrderDetailTheoQuyen } from "@/lib/queries/orders";
-import type { ProductListPage } from "@/lib/queries/products";
 import type { VariantExport, VariantListPage } from "@/lib/queries/variants";
 import type { MonthlyTrend } from "@/lib/reports/monthly-trend";
 import type { ChannelPnlChe, DailyPointChe, PnlChe } from "@/lib/reports/pnl-che";
 import type { ProductReport } from "@/lib/reports/product-report";
+import type { ChiTietSanPhamTheoQuyen, DuLieuTrangSanPhamTheoQuyen } from "@/lib/san-pham/kieu-du-lieu-san-pham";
 
 /**
  * Lưới KIỂU (spec phân quyền §8.4): nhánh `coQuyenGiaVon: false` KHÔNG có trường giá vốn/lãi ở mức
@@ -15,7 +15,8 @@ import type { ProductReport } from "@/lib/reports/product-report";
 
 declare const variants: VariantListPage;
 declare const variantExport: VariantExport;
-declare const products: ProductListPage;
+declare const trangSanPham: DuLieuTrangSanPhamTheoQuyen;
+declare const chiTietSanPham: ChiTietSanPhamTheoQuyen;
 declare const order: OrderDetailTheoQuyen;
 declare const productReport: ProductReport;
 declare const trend: MonthlyTrend;
@@ -39,11 +40,30 @@ describe("kiểu DTO che giá vốn", () => {
       void variantExport.rows[0].stockValue;
     }
 
-    if (!products.coQuyenGiaVon) {
-      // @ts-expect-error — biến thể che không có costPrice
-      void products.products[0].variants[0].costPrice;
-      // @ts-expect-error — sản phẩm che không có giá vốn chung
-      void products.products[0].uniformCost;
+    if (!trangSanPham.coQuyenGiaVon) {
+      // @ts-expect-error — dòng sản phẩm che không có lãi
+      void trangSanPham.dong[0].lai;
+      // @ts-expect-error — dòng sản phẩm che không có biên lãi
+      void trangSanPham.dong[0].bien;
+      // @ts-expect-error — dòng sản phẩm che không có giá vốn kỳ
+      void trangSanPham.dong[0].giaVonKy;
+      // @ts-expect-error — dòng sản phẩm che không có giá trị tồn
+      void trangSanPham.dong[0].giaTriTon;
+      // @ts-expect-error — thẻ số che không có lãi
+      void trangSanPham.theSo.lai;
+      // @ts-expect-error — thẻ số che không có giá trị tồn
+      void trangSanPham.theSo.giaTriTon;
+      // @ts-expect-error — bộ việc che không có nhóm "đã bán mà chưa có giá vốn"
+      void trangSanPham.viec.daBanThieuGiaVon;
+    } else {
+      expectTypeOf(trangSanPham.dong[0].giaVonKy).toEqualTypeOf<number>();
+    }
+
+    if (!chiTietSanPham.coQuyenGiaVon) {
+      // @ts-expect-error — mã chi tiết che không có giá vốn
+      void chiTietSanPham.ma[0].giaVon;
+      // @ts-expect-error — mã chi tiết che không có lãi
+      void chiTietSanPham.ma[0].lai;
     }
 
     if (!order.coQuyenGiaVon) {

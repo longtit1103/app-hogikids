@@ -29,7 +29,7 @@ export type VariantRow = VariantRowChe & {
 export type VariantListParams = {
   q?: string;
   missingCost?: boolean;
-  /** Hẹp hơn `missingCost` — chỉ biến thể ĐÃ BÁN trong đơn hợp lệ. Xem `ProductListParams`. */
+  /** Hẹp hơn `missingCost` — chỉ biến thể ĐÃ BÁN trong đơn hợp lệ. */
   soldMissingCost?: boolean;
   lowOnly?: boolean;
   sort?: "ton" | "von";
@@ -82,8 +82,7 @@ function buildWhere(
     conds.push(Prisma.sql`(v.sku ILIKE ${like} OR p.name ILIKE ${like} OR v.label ILIKE ${like})`);
   }
   if (quyen.coQuyenGiaVon && p.missingCost) conds.push(Prisma.sql`v."costPrice" = 0`);
-  // Hẹp hơn `missingCost` — xem chú thích ở `ProductListParams.soldMissingCost` (products.ts):
-  // chỉ biến thể ĐÃ BÁN trong đơn HỢP LỆ, tức tập nhập giá vốn vào là đổi số P&L thật.
+  // Hẹp hơn `missingCost`: chỉ biến thể ĐÃ BÁN trong đơn HỢP LỆ, tức tập nhập giá vốn vào là đổi số P&L thật.
   if (quyen.coQuyenGiaVon && p.soldMissingCost) {
     conds.push(Prisma.sql`v."costPrice" = 0 AND EXISTS(
       SELECT 1 FROM "OrderItem" oi
