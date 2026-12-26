@@ -1,0 +1,201 @@
+{
+  "code": 0,
+  "message": "Success",
+  "data": {
+    "next_page_token": "",
+    "total_count": 3,
+    "live_stream_sessions": [
+      {
+        "id": "7690000000000000001",
+        "title": "tieu_de_0001",
+        "start_time": "2026-12-07 00:30:00",
+        "end_time": "2026-12-07 02:30:00",
+        "creator": {
+          "author_type": "OFFICIAL",
+          "creator_country": "VN",
+          "nick_name": "shop_chinh",
+          "open_id": "openid_shop_chinh",
+          "user_name": "shop_chinh"
+        },
+        "sales_performance": {
+          "aov": {
+            "amount": "0",
+            "currency": "USD"
+          },
+          "attributed_customers": 3,
+          "avg_price": {
+            "amount": "0",
+            "currency": "USD"
+          },
+          "created_sku_orders": 4,
+          "gmv_with_tiktok_coupons": {
+            "amount": "37",
+            "currency": "USD"
+          },
+          "live_attributed_gmv": {
+            "amount": "35",
+            "currency": "USD"
+          },
+          "live_attributed_items_sold": 4,
+          "live_attributed_orders": 4,
+          "live_attributed_sku_orders": 4,
+          "live_gmv": {
+            "amount": "27",
+            "currency": "USD"
+          },
+          "live_indirect_gmv": {
+            "amount": "8",
+            "currency": "USD"
+          },
+          "payment_rate": "1.0000",
+          "products_sold": 1
+        },
+        "traffic": {
+          "avg_viewing_duration": 46,
+          "ctor_sku_order": "0.0206",
+          "live_ctr": "0.1399",
+          "product_clicks": 3882,
+          "product_impressions": 27749,
+          "products_added": 12,
+          "viewers": 18323,
+          "views": 112993,
+          "ctor": "0.0129"
+        },
+        "interaction_performance": {
+          "comment_rate": "0.0047",
+          "comments": 534,
+          "follow_rate": "0.0007",
+          "like_rate": "0.0216",
+          "likes": 2442,
+          "new_followers": 12,
+          "share_rate": "0.0014",
+          "shares": 156
+        }
+      },
+      {
+        "id": "7690000000000000002",
+        "title": "tieu_de_0002",
+        "start_time": "2026-12-08 20:00:00",
+        "end_time": "2026-12-08 21:00:00",
+        "creator": {
+          "author_type": "MARKETING",
+          "creator_country": "VN",
+          "nick_name": "shop_phu",
+          "open_id": "openid_shop_phu",
+          "user_name": "shop_phu"
+        },
+        "sales_performance": {
+          "aov": {
+            "amount": "0",
+            "currency": "USD"
+          },
+          "attributed_customers": 0,
+          "avg_price": {
+            "amount": "0",
+            "currency": "USD"
+          },
+          "created_sku_orders": 0,
+          "gmv_with_tiktok_coupons": {
+            "amount": "0",
+            "currency": "USD"
+          },
+          "live_attributed_gmv": {
+            "amount": "0",
+            "currency": "USD"
+          },
+          "live_attributed_items_sold": 0,
+          "live_attributed_orders": 0,
+          "live_attributed_sku_orders": 0,
+          "live_gmv": {
+            "amount": "0",
+            "currency": "USD"
+          },
+          "live_indirect_gmv": {
+            "amount": "0",
+            "currency": "USD"
+          },
+          "payment_rate": "1.0000",
+          "products_sold": 1
+        },
+        "traffic": {
+          "avg_viewing_duration": 46,
+          "ctor_sku_order": "0.0206",
+          "live_ctr": "0.1399",
+          "product_clicks": 3882,
+          "product_impressions": 27749,
+          "products_added": 12,
+          "viewers": 18323,
+          "views": 112993,
+          "ctor": "0.0129"
+        },
+        "interaction_performance": {
+          "comment_rate": "0.0047",
+          "comments": 534,
+          "follow_rate": "0.0007",
+          "like_rate": "0.0216",
+          "likes": 2442,
+          "new_followers": 12,
+          "share_rate": "0.0014",
+          "shares": 156
+        }
+      },
+      {
+        "id": "7690000000000000003",
+        "title": "tieu_de_0003",
+        "start_time": "2026-12-09 19:15:30",
+        "end_time": "2026-12-09 19:45:00",
+        "creator": {
+          "author_type": "AFFILIATE",
+          "creator_country": "VN",
+          "nick_name": "koc_1",
+          "open_id": "openid_koc_1",
+          "user_name": "koc_1"
+        },
+        "sales_performance": {
+          "aov": {
+            "amount": "0",
+            "currency": "VND"
+          },
+          "attributed_customers": 1,
+          "avg_price": {
+            "amount": "0",
+            "currency": "VND"
+          },
+          "created_sku_orders": 1,
+          "live_attributed_gmv": {
+            "amount": "150000",
+            "currency": "VND"
+          },
+          "live_attributed_items_sold": 1,
+          "live_attributed_sku_orders": 1,
+          "live_gmv": {
+            "amount": "150000",
+            "currency": "VND"
+          },
+          "live_indirect_gmv": {
+            "amount": "0",
+            "currency": "VND"
+          },
+          "payment_rate": "1.0000",
+          "products_sold": 1
+        },
+        "traffic": {
+          "avg_viewing_duration": 46,
+          "ctor_sku_order": "0.0312",
+          "live_ctr": "0.1399",
+          "product_clicks": 3882,
+          "product_impressions": 27749,
+          "products_added": 12,
+          "viewers": 18323,
+          "views": 112993
+        },
+        "interaction_performance": {
+          "comments": 3,
+          "likes": 10,
+          "new_followers": 0,
+          "shares": 0
+        }
+      }
+    ]
+  }
+}

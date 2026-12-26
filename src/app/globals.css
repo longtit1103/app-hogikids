@@ -1,0 +1,295 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn-tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * HogiKids brand tokens — source of truth: claude-DESIGN.md
+ * Exact hex values per Task 1 brief. Do not hand-edit hex here without
+ * updating claude-DESIGN.md first.
+ *
+ * Tương phản (WCAG AA 4,5:1 cho chữ thường): các token dùng làm CHỮ (`muted`, `error`, `warning`,
+ * `success`) và nền nút `primary` (chữ trắng) đã được hạ sáng tới khi đạt AA trên canvas/soft/card
+ * và trên nền tint 10–15% của chính màu (bg-warning/10, bg-error/15…) đặt trên canvas/soft/card (cream-strong: tint 10%). Bảng đo trước/sau: docs/huong-dan-thiet-ke.md mục "Tương phản".
+ * Muốn màu sáng hơn cho nền/biểu đồ thì dùng `--accent-amber`/`--accent-teal` hoặc hex cố định,
+ * ĐỪNG nâng lại các token này — chữ cảnh báo/thành công sẽ rớt dưới 3:1.
+ */
+:root {
+  --canvas: #faf9f5;
+  --surface-soft: #f5f0e8;
+  --surface-card: #efe9de;
+  --surface-cream-strong: #e8e0d2;
+  --surface-dark: #181715;
+  --surface-dark-elevated: #252320;
+  --ink: #141413;
+  --body: #3d3d3a;
+  --muted: #64625c;
+  --hairline: #e6dfd8;
+  --primary: #b0553a;
+  --primary-active: #8f4530;
+  --primary-disabled: #e6dfd8;
+  --on-primary: #ffffff;
+  --on-dark: #faf9f5;
+  --accent-teal: #5db8a6;
+  --accent-amber: #e8a55a;
+  --success: #1f6335;
+  --warning: #705300;
+  --error: #9b2a2a;
+
+  /*
+   * Bản CHỮ cho nền TỐI (`surface-dark` #181715 / `surface-dark-elevated` #252320): bốn token chữ ở trên đã hạ
+   * sáng cho nền be nên trên nền tối chỉ còn 2,5–2,9:1. Chữ đặt trên `bg-surface-dark` PHẢI dùng cặp `*-on-dark`
+   * này (≥ 4,5:1 trên cả hai nền tối) — khoá ở tests/unit/ui/token-mau-tuong-phan.test.ts.
+   */
+  --error-on-dark: #f08a80;
+  --warning-on-dark: #e8b84a;
+  --success-on-dark: #6fcf8f;
+  --muted-on-dark: #a8a69e;
+
+  /* shadcn/ui semantic slots, wired to the brand tokens above.
+   * Note: shadcn's --muted is a *background* role (e.g. hover states,
+   * table rows) while the brief's --muted (#6c6a64) is a *text* role
+   * ("sub-headings, breadcrumbs, footer text" per claude-DESIGN.md).
+   * These are kept as separate variables and reconciled below in
+   * @theme inline: --color-muted (bg) uses --surface-soft while
+   * --color-muted-foreground (text) uses --muted, so shadcn components
+   * (Table, DropdownMenu, Input placeholder, etc.) render correctly. */
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--canvas);
+  --card-foreground: var(--ink);
+  --popover: var(--canvas);
+  --popover-foreground: var(--ink);
+  --primary-foreground: var(--on-primary);
+  --secondary: var(--surface-card);
+  --secondary-foreground: var(--ink);
+  --muted-bg: var(--surface-soft);
+  --accent: var(--surface-card);
+  --accent-foreground: var(--ink);
+  --destructive: var(--error);
+  --border: var(--hairline);
+  --input: var(--hairline);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: var(--accent-teal);
+  --chart-3: var(--accent-amber);
+  --chart-4: var(--success);
+  --chart-5: var(--warning);
+  --sidebar: var(--canvas);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--on-primary);
+  --sidebar-accent: var(--surface-card);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--hairline);
+  --sidebar-ring: var(--primary);
+
+  /* Radius scale — buttons/inputs 8px, cards 12px, badges pill (claude-DESIGN.md rounded.*) */
+  --radius: 0.625rem;
+
+  /* Trang chủ (spec trang-chu-redesign-261031 §6) — token RIÊNG tiền tố --tq-*, trang `/` và `/don-hang`
+   * dùng (spec don-hang-redesign-261127 §9); không thay token chung ở trên. */
+  --tq-nen: #f1f1f1;
+  --tq-the: #ffffff;
+  --tq-chu-dam: #1a1a1a;
+  --tq-chu: #303030;
+  --tq-chu-phu: #616161;
+  --tq-doanh-so: #2c6ecb;
+  --tq-chi-phi: #e8a55a;
+  --tq-loi-nhuan: #29845a;
+  --tq-loi-nhuan-chu: #0c5132;
+  --tq-don: #7a5af5;
+  --tq-tot-nen: #cdfee1;
+  --tq-tot-chu: #0c5132;
+  --tq-xau-nen: #fee9e8;
+  --tq-xau-chu: #8e1f0b;
+  --tq-gia-von: #8a8378;
+  --tq-quang-cao: #e8a55a;
+  --tq-phi-san: #cc785c;
+  --tq-van-hanh: #5db8a6;
+  --tq-thanh-cong: #29845a;
+  --tq-dang-giao: #2c6ecb;
+  --tq-cho-xu-ly: #e8a55a;
+  --tq-hoan: #9b6b3c;
+  --tq-huy: #c64545;
+  --tq-ky-truoc: #cfcfcf;
+}
+
+@theme inline {
+  /* Fonts — set in src/app/layout.tsx via next/font/google */
+  --font-serif: var(--font-eb-garamond);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+
+  /* Brand color tokens exposed as Tailwind utilities: bg-canvas, text-ink, border-hairline, etc. */
+  --color-canvas: var(--canvas);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-card: var(--surface-card);
+  --color-surface-cream-strong: var(--surface-cream-strong);
+  --color-surface-dark: var(--surface-dark);
+  --color-surface-dark-elevated: var(--surface-dark-elevated);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-hairline: var(--hairline);
+  --color-on-primary: var(--on-primary);
+  --color-on-dark: var(--on-dark);
+  --color-accent-teal: var(--accent-teal);
+  --color-accent-amber: var(--accent-amber);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-error-on-dark: var(--error-on-dark);
+  --color-warning-on-dark: var(--warning-on-dark);
+  --color-success-on-dark: var(--success-on-dark);
+  --color-muted-on-dark: var(--muted-on-dark);
+  --color-primary-active: var(--primary-active);
+  --color-primary-disabled: var(--primary-disabled);
+
+  /* shadcn/ui semantic scale */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted-bg);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Radius scale: rounded-lg (buttons/inputs) = 8px, rounded-xl (cards) = 12px,
+   * rounded-4xl stays large enough to read as a pill on badge-height elements. */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Trang chủ: bg-tq-nen, text-tq-chu-phu, shadow-tq-the… (token --tq-* ở :root) */
+  --color-tq-nen: var(--tq-nen);
+  --color-tq-the: var(--tq-the);
+  --color-tq-chu-dam: var(--tq-chu-dam);
+  --color-tq-chu: var(--tq-chu);
+  --color-tq-chu-phu: var(--tq-chu-phu);
+  --color-tq-doanh-so: var(--tq-doanh-so);
+  --color-tq-chi-phi: var(--tq-chi-phi);
+  --color-tq-loi-nhuan: var(--tq-loi-nhuan);
+  --color-tq-loi-nhuan-chu: var(--tq-loi-nhuan-chu);
+  --color-tq-don: var(--tq-don);
+  --color-tq-tot-nen: var(--tq-tot-nen);
+  --color-tq-tot-chu: var(--tq-tot-chu);
+  --color-tq-xau-nen: var(--tq-xau-nen);
+  --color-tq-xau-chu: var(--tq-xau-chu);
+  --color-tq-gia-von: var(--tq-gia-von);
+  --color-tq-quang-cao: var(--tq-quang-cao);
+  --color-tq-phi-san: var(--tq-phi-san);
+  --color-tq-van-hanh: var(--tq-van-hanh);
+  --color-tq-thanh-cong: var(--tq-thanh-cong);
+  --color-tq-dang-giao: var(--tq-dang-giao);
+  --color-tq-cho-xu-ly: var(--tq-cho-xu-ly);
+  --color-tq-hoan: var(--tq-hoan);
+  --color-tq-huy: var(--tq-huy);
+  --color-tq-ky-truoc: var(--tq-ky-truoc);
+  --shadow-tq-the: 0 1px 0 rgba(0, 0, 0, 0.07), 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+/*
+  Chiều cao tối thiểu "một màn hình" TRỪ phần đệm safe-area của body (PWA iPhone): `min-h-screen`
+  cộng với đệm body làm trang ngắn vẫn cuộn dư đúng bằng inset trên + dưới. Máy tính inset = 0 ⇒
+  bằng đúng `min-h-screen`. Lưới: tests/e2e/pwa-vo.spec.ts.
+*/
+@utility min-h-man-hinh {
+  min-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    /*
+      PWA iPhone (`viewport-fit=cover` ở app/layout.tsx): nội dung được vẽ tới mép màn hình, phần
+      bị tai thỏ / thanh home / cạnh khi xoay ngang che được bù ở đây. Máy tính mọi inset = 0 nên
+      bố cục desktop không đổi (lưới: tests/e2e/pwa-vo.spec.ts).
+    */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+  html {
+    @apply font-sans;
+  }
+  /* Display headlines: serif, weight 400, negative tracking — never bold (claude-DESIGN.md typography) */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-serif font-normal tracking-tight;
+  }
+}
+
+/*
+ * In báo cáo (/bao-cao, window.print()) — chỉ in card của tab đang mở, ẩn
+ * toàn bộ chrome (sidebar/topbar/nút điều khiển). Từng nút/hàng điều khiển cụ
+ * thể tự đánh dấu `print:hidden` (Tailwind) ngay tại component; phần dưới xử
+ * lý CHROME CHUNG của app (sidebar/topbar) mà /bao-cao/page.tsx không sở hữu
+ * DOM nên không thể gắn class trực tiếp — chọn theo thẻ ngữ nghĩa `aside`/
+ * `header` do ShellChrome (src/components/shell/shell-chrome.tsx) render.
+ */
+@media print {
+  aside,
+  header {
+    display: none !important;
+  }
+
+  /* ShellChrome bọc {Sidebar,content} trong 1 CSS grid 2 cột (240px + 1fr).
+     Khi `aside` biến mất khỏi layout, cột nội dung phải tự trải hết chiều
+     rộng trang in — chọn qua thuộc tính class (không phụ thuộc thứ tự
+     utility Tailwind) để không phải sửa shell-chrome.tsx (ngoài phạm vi Task 5). */
+  [class*="md:grid"] {
+    display: block !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  /* Bảng dài hơn khổ giấy: container cuộn ngang (overflow-x-auto, Table
+     component) không tồn tại khi in — overflow:auto sẽ bị CẮT thay vì cuộn,
+     mất cột. Cho tràn tự nhiên thay vì clip âm thầm. */
+  [data-slot="table-container"] {
+    overflow: visible !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+}
