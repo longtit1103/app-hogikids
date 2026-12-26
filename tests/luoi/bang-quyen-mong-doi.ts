@@ -189,6 +189,7 @@ export const BANG_QUYEN_MONG_DOI: Readonly<Record<string, CongMongDoiCoKieu>> = 
   "src/app/(app)/marketing/page.tsx#default": "marketing:xem",
   "src/app/(app)/san-pham/page.tsx#default": "san-pham:xem",
   "src/app/(app)/san-pham/dong-bo-gia-von/page.tsx#default": "san-pham:sua",
+  "src/app/(app)/san-pham/nhap-xuat/page.tsx#default": "san-pham:xem",
   "src/app/(app)/ton-kho/page.tsx#default": "san-pham:xem",
   "src/app/(app)/tai-chinh/page.tsx#default": [
     "tai-chinh-loi-lo:xem",
