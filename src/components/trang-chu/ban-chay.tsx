@@ -1,14 +1,23 @@
 import { LinkNeuDuocVao } from "@/components/dashboard/link-neu-duoc-vao";
 import { LOP_VUNG_CUON_DANH_SACH, TheKhoi } from "@/components/trang-chu/the-khoi";
 import { formatSoDem } from "@/lib/format";
+import { hrefMotSanPham, type GiuKy } from "@/lib/san-pham/tham-so-san-pham";
 import type { DongBanChay } from "@/lib/trang-chu/kieu-du-lieu-trang-chu";
 
 /**
  * Khối "Bán chạy" trang chủ: top sản phẩm theo SỐ LƯỢNG bán trong kỳ (loader `taiDuLieuTrangChu` đã xếp theo `soLuong`, cột hiển thị cũng là số lượng).
- * Giữ hành vi link của `TopProductsCard`: dòng → tab Sản phẩm ở `/bao-cao` lọc đúng 1 SP, chỉ dựng link
- * khi người xem vào được `/bao-cao` (`hrefDuocPhep`), không thì chữ tĩnh.
+ * Dòng → ngăn kéo đúng sản phẩm đó ở `/san-pham`, KÈM KỲ của trang chủ (`giuKy`, vắng ⇒ trang đích đọc kỳ cookie); chỉ
+ * dựng link khi người xem vào được `/san-pham` (`hrefDuocPhep`), không thì chữ tĩnh.
  */
-export function BanChay({ rows, hrefDuocPhep }: { rows: DongBanChay[]; hrefDuocPhep: readonly string[] }) {
+export function BanChay({
+  rows,
+  hrefDuocPhep,
+  giuKy,
+}: {
+  rows: DongBanChay[];
+  hrefDuocPhep: readonly string[];
+  giuKy?: GiuKy;
+}) {
   return (
     <TheKhoi tieuDe="Bán chạy" phu="theo số lượng bán" data-testid="khoi-ban-chay">
       {rows.length === 0 ? (
@@ -18,7 +27,7 @@ export function BanChay({ rows, hrefDuocPhep }: { rows: DongBanChay[]; hrefDuocP
           {rows.map((r) => (
             <li key={r.productId}>
               <LinkNeuDuocVao
-                href={`/bao-cao?tab=san-pham&sp=${r.productId}`}
+                href={hrefMotSanPham(r.productId, giuKy)}
                 hrefDuocPhep={hrefDuocPhep}
                 khoi
                 className="flex items-start justify-between gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-tq-nen"

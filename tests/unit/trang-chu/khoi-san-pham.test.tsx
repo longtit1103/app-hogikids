@@ -28,7 +28,7 @@ const top: DongLaiSanPham[] = [
 
 describe("LaiNhieuNenDay", () => {
   it("giữ đúng thứ tự props, đủ cột, chú thích bắt buộc", () => {
-    const html = renderToStaticMarkup(<LaiNhieuNenDay du={{ top, soThieuGiaVon: 0 }} hrefDuocPhep={["/bao-cao"]} />);
+    const html = renderToStaticMarkup(<LaiNhieuNenDay du={{ top, soThieuGiaVon: 0 }} hrefDuocPhep={["/san-pham"]} />);
     expect(html).toContain("Lãi nhiều – nên đẩy");
     expect(html).toContain("xếp theo tổng lãi trong kỳ");
     for (const cot of ["Sản phẩm", "Lãi/cái", "Biên", "Tồn"]) expect(html).toContain(cot);
@@ -106,20 +106,25 @@ describe("LaiNhieuNenDay", () => {
       <LaiNhieuNenDay
         du={{ top, soThieuGiaVon: 3 }}
         hrefDuocPhep={["/san-pham"]}
-        hrefThieuGiaVon="/san-pham?loc=viec-daBanThieuGiaVon&tu=2026-11-01&den=2026-11-30"
+        giuKy={{ tu: "2026-11-01", den: "2026-11-30" }}
       />
     );
     expect(coKy).toContain('href="/san-pham?loc=viec-daBanThieuGiaVon&amp;tu=2026-11-01&amp;den=2026-11-30"');
-    const khong = renderToStaticMarkup(<LaiNhieuNenDay du={{ top, soThieuGiaVon: 3 }} hrefDuocPhep={["/bao-cao"]} />);
+    const khong = renderToStaticMarkup(<LaiNhieuNenDay du={{ top, soThieuGiaVon: 3 }} hrefDuocPhep={["/don-hang"]} />);
     expect(khong).toContain("3 sản phẩm thiếu giá vốn chưa xếp hạng");
     expect(khong).not.toContain('href="/san-pham');
   });
 
-  it("link 'Xem tất cả' và dòng chỉ khi có quyền /bao-cao", () => {
-    const co = renderToStaticMarkup(<LaiNhieuNenDay du={{ top, soThieuGiaVon: 0 }} hrefDuocPhep={["/bao-cao"]} />);
+  it("link 'Xem tất cả' và dòng chỉ khi vào được /san-pham; mang kỳ trang chủ", () => {
+    const co = renderToStaticMarkup(<LaiNhieuNenDay du={{ top, soThieuGiaVon: 0 }} hrefDuocPhep={["/san-pham"]} />);
     expect(co).toContain("Xem tất cả");
-    expect(co).toContain('href="/bao-cao?tab=san-pham"');
-    expect(co).toContain('href="/bao-cao?tab=san-pham&amp;sp=p1"');
+    expect(co).toContain('href="/san-pham?xep=lai.giam"');
+    expect(co).toContain('href="/san-pham?sp=p1"');
+    const coKy = renderToStaticMarkup(
+      <LaiNhieuNenDay du={{ top, soThieuGiaVon: 0 }} hrefDuocPhep={["/san-pham"]} giuKy={{ range: "last_month" }} />
+    );
+    expect(coKy).toContain('href="/san-pham?xep=lai.giam&amp;range=last_month"');
+    expect(coKy).toContain('href="/san-pham?sp=p1&amp;range=last_month"');
     const khong = renderToStaticMarkup(<LaiNhieuNenDay du={{ top, soThieuGiaVon: 0 }} hrefDuocPhep={[]} />);
     expect(khong).not.toContain("href=");
     expect(khong).not.toContain("Xem tất cả");
@@ -139,11 +144,11 @@ const rowsBan: DongBanChay[] = [
 ];
 
 describe("BanChay", () => {
-  it("giữ link /bao-cao?tab=san-pham&sp=<id> như TopProductsCard, chỉ khi có quyền", () => {
-    const co = renderToStaticMarkup(<BanChay rows={rowsBan} hrefDuocPhep={["/bao-cao"]} />);
+  it("dòng mở đúng sản phẩm ở /san-pham kèm kỳ, chỉ khi có quyền", () => {
+    const co = renderToStaticMarkup(<BanChay rows={rowsBan} hrefDuocPhep={["/san-pham"]} giuKy={{ tu: "2026-11-01", den: "2026-11-30" }} />);
     expect(co).toContain("Bán chạy");
     expect(co).toContain("theo số lượng bán");
-    expect(co).toContain('href="/bao-cao?tab=san-pham&amp;sp=a"');
+    expect(co).toContain('href="/san-pham?sp=a&amp;tu=2026-11-01&amp;den=2026-11-30"');
     expect(co).toContain("1.234");
     expect(co.indexOf("Áo A")).toBeLessThan(co.indexOf("Quần B"));
     const khong = renderToStaticMarkup(<BanChay rows={rowsBan} hrefDuocPhep={[]} />);

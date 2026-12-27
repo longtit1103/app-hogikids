@@ -58,7 +58,7 @@ export function duLieuSoKenhMau(): DuLieuSoKenh {
     coQuyenGiaVon: true,
     ky: kyMau(),
     thamSo: { xep: "loi-nhuan", ky: kyMau().thamSo },
-    quyenThaoTac: { suaChiPhi: true, xemCaiDat: true },
+    quyenThaoTac: { suaChiPhi: true, xemCaiDat: true, xemSanPham: true },
     coKenhDangBat: true,
     kenhNay,
     kenhTruoc,

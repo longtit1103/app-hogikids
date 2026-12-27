@@ -62,7 +62,7 @@ test.beforeAll(async () => {
     await taoTaiKhoanStaff(db, {
       email: EMAIL_CHE,
       matKhau: MAT_KHAU,
-      quyen: ["tong-quan:xem", "don-hang:xem", "kenh:xem", "marketing:xem", "marketing:sua", "bao-cao:xem"],
+      quyen: ["tong-quan:xem", "don-hang:xem", "san-pham:xem", "kenh:xem", "marketing:xem", "marketing:sua"],
     });
   } finally {
     await db.$disconnect();

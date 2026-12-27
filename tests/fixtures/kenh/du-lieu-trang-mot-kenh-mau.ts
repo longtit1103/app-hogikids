@@ -75,7 +75,7 @@ function bangSanPhamMau(kenhId: string, ky: ThongTinKy): BangSanPhamKenh {
     dong: hopTopCacChip(tatCa),
     demChip: demChipSanPham(tatCa),
     kenhKhac,
-    hrefXemTatCa: `/bao-cao?kenh=${kenhId}&tu=${ky.kyTinh.tu}&den=${ky.kyTinh.den}`,
+    hrefXemTatCa: `/san-pham?kenh=${kenhId}&tu=${ky.kyTinh.tu}&den=${ky.kyTinh.den}`,
   };
 }
 
@@ -111,7 +111,7 @@ export function duLieuMotKenhMau(kenhId: KenhMau): DuLieuMotKenh {
     coQuyenGiaVon: true,
     ky,
     thamSo: { tab: "don-hang", q: "", trang: 1, trangThai: [], ky: ky.thamSo },
-    quyenThaoTac: { suaChiPhi: true, xemCaiDat: true },
+    quyenThaoTac: { suaChiPhi: true, xemCaiDat: true, xemSanPham: true },
     kenh,
     boChuyenKenh: thongTin.filter((x) => x.dangBat || x.id === kenhId),
     hoanHuy,

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { HuyHieuThayDoi } from "@/components/trang-chu/huy-hieu-thay-doi";
-import { formatSoDem, formatVnd } from "@/lib/format";
+import { formatPercent, formatSoDem, formatVnd } from "@/lib/format";
 import type { TongDonHangChe, TrangDonHang } from "@/lib/orders/don-hang-kieu-du-lieu";
 import { chuThichKhopBangLaiLo, type KhopBangLaiLo } from "@/lib/orders/khop-bang-lai-lo";
 import { phanTramCoDau } from "@/lib/orders/o-dong-don-hang";
@@ -47,6 +47,15 @@ function The(props: {
 const NHAN_CAO_CUNG_HANG_DUOI = "max-xl:min-h-9"; // thẻ thứ ba + thẻ Lãi (cùng hàng dưới 1024px)
 const NHAN_CAO_CUNG_HANG_BON_COT = "lg:max-xl:min-h-9"; // hai thẻ đầu: chỉ cùng hàng khi đủ bốn cột
 
+/**
+ * Dòng phụ thẻ Đơn: "289 hợp lệ · 21 hoàn/hủy (6,8%)", mẫu số = mọi đơn của tập đang lọc. Không có đơn, hoặc đang lọc
+ * theo trạng thái (tỉ lệ khi đó chỉ phản ánh chính bộ lọc) ⇒ không hiện %.
+ */
+function dongPhuTheDon(tong: TongDonHangChe, dangLocTrangThai: boolean): string {
+  const tiLeHoanHuy = tong.soDon > 0 && !dangLocTrangThai ? ` (${formatPercent((tong.soHoanHuy / tong.soDon) * 100)})` : "";
+  return `${formatSoDem(tong.soHopLe)} hợp lệ · ${formatSoDem(tong.soHoanHuy)} hoàn/hủy${tiLeHoanHuy}`;
+}
+
 /** Tỉ lệ trên Tiền hàng, "—" khi Tiền hàng 0 (không chia 0); số âm mang dấu trừ U+2212 như dòng đơn. */
 const tiLe = phanTramCoDau;
 
@@ -63,10 +72,11 @@ const tiLe = phanTramCoDau;
 export function TheSoDonHang(props: {
   trang: TrangDonHang;
   dangTim: boolean;
+  dangLocTrangThai: boolean;
   khop: KhopBangLaiLo;
   hrefThieuGiaVon: string | null;
 }) {
-  const { trang, dangTim, khop, hrefThieuGiaVon } = props;
+  const { trang, dangTim, dangLocTrangThai, khop, hrefThieuGiaVon } = props;
   const tong: TongDonHangChe = trang.tong;
   const truoc: TongDonHangChe | null = trang.kyTruoc?.tong ?? null;
 
@@ -98,7 +108,7 @@ export function TheSoDonHang(props: {
               {dangTim ? <span>không so kỳ khi đang tìm</span> : null}
             </>
           }
-          dongPhu={`${formatSoDem(tong.soHopLe)} hợp lệ · ${formatSoDem(tong.soHoanHuy)} hoàn/hủy`}
+          dongPhu={dongPhuTheDon(tong, dangLocTrangThai)}
         />
         <The
           testId="the-so-tien-hang"

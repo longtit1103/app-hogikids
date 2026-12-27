@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 
 /**
  * Lib truy vấn chi phí — nguồn tổng hợp DUY NHẤT cho `/chi-phi` và (phase 5)
- * Dashboard/Báo cáo/Kênh. Phase 5 IMPORT LẠI các hàm này, KHÔNG viết lại
+ * Dashboard/Tài chính/Kênh. Phase 5 IMPORT LẠI các hàm này, KHÔNG viết lại
  * aggregate → chữ ký là hợp đồng đóng, giữ nguyên.
  *
  * Biên phải của range luôn `endOfDay(range.to)` (nhất quán calcPnl phase 5).

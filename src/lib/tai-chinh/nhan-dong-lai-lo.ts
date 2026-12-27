@@ -1,7 +1,7 @@
 /**
  * Nhãn hiển thị + khoá "?" + chiều tốt/xấu của từng dòng bảng Lãi/Lỗ trên `/tai-chinh` (spec §6).
  *
- * Cây dòng là cây THẬT của `buildPnlLineItems` (Báo cáo/Excel dùng chung nên nhãn gốc ở đó giữ "LN"/"COGS"):
+ * Cây dòng là cây THẬT của `buildPnlLineItems` (Excel dùng chung nên nhãn gốc ở đó giữ "LN"/"COGS"):
  * file này chỉ đổi nhãn lúc HIỂN THỊ và gắn câu giải thích. Thuần — không Prisma/Next, dùng được ở client.
  *
  * Bảng "vị trí → khoá" của các dấu "?" (đối chiếu `hoiTD(` trong bản mẫu; số tối thiểu 32 khi bung, 16 khi

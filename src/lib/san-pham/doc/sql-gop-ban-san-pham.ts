@@ -17,7 +17,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { DateRange } from "@/lib/date-range";
 import { formatNgayVn } from "@/lib/dinh-dang-ngay-gio-vn";
 import { prisma } from "@/lib/prisma";
-import type { DiemNgaySanPham, DongKhongKhopSku, DongMaGop, SoBan } from "@/lib/san-pham/kieu-du-lieu-san-pham";
+import { TAT_CA_KENH, type DiemNgaySanPham, type DongKhongKhopSku, type DongMaGop, type SoBan } from "@/lib/san-pham/kieu-du-lieu-san-pham";
 
 const NGAY_MS = 86_400_000;
 
@@ -48,7 +48,8 @@ function thoiDiemUtc(d: Date): Prisma.Sql {
 const NGAY_VN = Prisma.sql`to_char((o."orderedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')`;
 /** Điều kiện đơn hợp lệ — MỘT nguồn cho mọi câu trong `doc/` (kể cả `docMaDaBanThieuGiaVon`). */
 export const DON_HOP_LE = Prisma.sql`o.status NOT IN ('RETURNED', 'CANCELLED')`;
-const DOANH_THU_DONG = Prisma.sql`oi."unitPrice"::bigint * oi.quantity - oi."lineDiscount"`;
+/** Doanh thu một dòng hàng — cùng công thức `computeProductReport`. */
+export const DOANH_THU_DONG = Prisma.sql`oi."unitPrice"::bigint * oi.quantity - oi."lineDiscount"`;
 
 /** `tu ≤ orderedAt ≤ den` trên cột naive UTC — biên đầu/cuối mọi câu đọc đi qua đây. */
 export const trongKhoang = (k: KhoangThoiGian): Prisma.Sql =>
@@ -84,8 +85,8 @@ export type KetQuaGopBan = {
   dongGop: DongMaGop[];
   /** Mọi kênh có ≥ 1 dòng hàng đơn hợp lệ trong cửa sổ đọc (kể cả dòng không khớp SKU). */
   kenhCoDon: Set<string>;
-  /** Dòng hàng không khớp biến thể trong KỲ TÍNH; `null` khi không có. */
-  khongKhopSku: DongKhongKhopSku | null;
+  /** Dòng hàng không khớp biến thể trong KỲ TÍNH, theo từng kênh; chỉ có khoá cho kênh có dòng như vậy. */
+  khongKhopTheoKenh: Map<string, DongKhongKhopSku>;
 };
 
 const soBan = (sl: bigint, dt: bigint): SoBan => ({ soLuong: so(sl), doanhThu: so(dt) });
@@ -126,15 +127,13 @@ export async function docGopBanSanPham(cuaSo: CuaSoDoc, productId?: string): Pro
 
   const dongGop: DongMaGop[] = [];
   const kenhCoDon = new Set<string>();
-  let soDong = 0;
-  let soCai = 0;
-  let doanhThu = 0;
+  const khongKhopTheoKenh = new Map<string, DongKhongKhopSku>();
   for (const h of hang) {
     kenhCoDon.add(h.channel_id);
     if (h.variant_id === null) {
-      soDong += so(h.dong_nay);
-      soCai += so(h.sl_nay);
-      doanhThu += so(h.dt_nay);
+      if (so(h.dong_nay) > 0) {
+        khongKhopTheoKenh.set(h.channel_id, { soDong: so(h.dong_nay), soCai: so(h.sl_nay), doanhThu: so(h.dt_nay) });
+      }
       continue;
     }
     dongGop.push({
@@ -147,7 +146,19 @@ export async function docGopBanSanPham(cuaSo: CuaSoDoc, productId?: string): Pro
       ngayBanDau: h.ngay_dau,
     });
   }
-  return { dongGop, kenhCoDon, khongKhopSku: soDong > 0 ? { soDong, soCai, doanhThu } : null };
+  return { dongGop, kenhCoDon, khongKhopTheoKenh };
+}
+
+/** Ghi chú "hàng bán chưa có mã" của kênh đang chọn (hoặc cộng mọi kênh); `null` khi không có dòng nào. */
+export function tongKhongKhop(theoKenh: ReadonlyMap<string, DongKhongKhopSku>, kenh: string): DongKhongKhopSku | null {
+  const tong: DongKhongKhopSku = { soDong: 0, soCai: 0, doanhThu: 0 };
+  for (const [k, d] of theoKenh) {
+    if (kenh !== TAT_CA_KENH && k !== kenh) continue;
+    tong.soDong += d.soDong;
+    tong.soCai += d.soCai;
+    tong.doanhThu += d.doanhThu;
+  }
+  return tong.soDong > 0 ? tong : null;
 }
 
 /** `homNay` lùi dần: danh sách `soNgay` chuỗi `yyyy-MM-dd` giờ VN, cũ nhất trước. */

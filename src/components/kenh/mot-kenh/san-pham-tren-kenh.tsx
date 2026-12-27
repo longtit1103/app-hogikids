@@ -4,7 +4,7 @@
  * B5 — "Sản phẩm trên kênh này": chip lọc/sắp THẬT ở client (Lãi nhiều nhất · Lỗ hoặc lãi mỏng · Bán chạy) trên
  * tập top-N loader đã gửi xuống, câu đầu khối khi có sản phẩm lỗ/lãi mỏng ở đây mà lãi tốt ở kênh khác. Bản che chỉ
  * nhận `BangSanPhamKenhChe` (không có lãi/giá vốn/"Ở kênh khác") nên chỉ có chip "Bán chạy" và 3 cột.
- * Bảng khi khung đủ rộng (`@container`), dưới đó thẻ 3 tầng. Tên sản phẩm link sang Báo cáo; tối đa 50 dòng.
+ * Bảng khi khung đủ rộng (`@container`), dưới đó thẻ 3 tầng. Tên sản phẩm link sang trang Sản phẩm (chỉ khi người xem vào được); tối đa 50 dòng.
  */
 import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
@@ -16,6 +16,7 @@ import { NhanMoi } from "@/components/tai-chinh/nhan-moi";
 import type { BangSanPhamKenh, BangSanPhamKenhChe, ChipSanPham, DongSanPhamKenh, DongSanPhamKenhChe } from "@/lib/kenh/kieu-du-lieu-kenh";
 import { cauSanPhamLaiTotKenhKhac, chipKenhKhacCoBan, loaiChipKenhKhac, sanPhamTheoChip, tiLeLaiSanPham } from "@/lib/kenh/san-pham-kenh";
 import { formatVnd } from "@/lib/format";
+import { UNMATCHED_PRODUCT_ID } from "@/lib/reports/san-pham-khong-khop-sku";
 import { cn } from "@/lib/utils";
 
 const CHIP_NEN = {
@@ -74,13 +75,15 @@ function TrongKenh() {
   );
 }
 
-function ChanBang({ href }: { href: string }) {
+function ChanBang({ href }: { href: string | null }) {
   return (
     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px] text-tq-chu-phu">
       <span>Hiện tối đa 50 sản phẩm mỗi mục.</span>
-      <Link href={href} className="inline-flex min-h-11 items-center text-[#1d4f91] underline underline-offset-2 md:min-h-8">
-        Xem tất cả ở Báo cáo ›
-      </Link>
+      {href ? (
+        <Link href={href} className="inline-flex min-h-11 items-center text-[#1d4f91] underline underline-offset-2 md:min-h-8">
+          Xem tất cả ở Sản phẩm ›
+        </Link>
+      ) : null}
     </div>
   );
 }
@@ -89,14 +92,22 @@ function ChanBang({ href }: { href: string }) {
 const LINK_TEN =
   "inline-flex min-h-11 items-center font-semibold text-tq-chu-dam hover:underline hover:underline-offset-2 -mb-2.5 @[60rem]:min-h-0 @[60rem]:mb-0";
 
-const hrefSanPham = (goc: string, productId: string): string => `${goc}&sp=${encodeURIComponent(productId)}`;
+/** Tên sản phẩm: link mở ngăn kéo ở trang Sản phẩm (cùng kênh + kỳ), chữ thường khi người xem không vào được trang đó
+ * hoặc dòng là nhóm "SKU không khớp" (không có sản phẩm nào để mở). */
+function TenCoLink({ ten, goc, productId }: { ten: string; goc: string | null; productId: string }) {
+  return goc && productId !== UNMATCHED_PRODUCT_ID ? (
+    <Link href={`${goc}&sp=${encodeURIComponent(productId)}`} className={LINK_TEN}>
+      {ten}
+    </Link>
+  ) : (
+    <span className="font-semibold text-tq-chu-dam">{ten}</span>
+  );
+}
 
-function TenSanPham({ ten, sku, href }: { ten: string; sku: string | null; href: string }) {
+function TenSanPham({ ten, sku, goc, productId }: { ten: string; sku: string | null; goc: string | null; productId: string }) {
   return (
     <div className="min-w-0 @[60rem]:col-start-1 @[60rem]:row-start-1">
-      <Link href={href} className={LINK_TEN}>
-        {ten}
-      </Link>
+      <TenCoLink ten={ten} goc={goc} productId={productId} />
       {sku ? <div className="text-xs text-tq-chu-phu">{sku}</div> : null}
     </div>
   );
@@ -104,13 +115,13 @@ function TenSanPham({ ten, sku, href }: { ten: string; sku: string | null; href:
 
 // ─── Bản chủ shop ────────────────────────────────────────────────────────────────────────────────────────
 
-function DongChu({ r, kenhKhac, goc }: { r: DongSanPhamKenh; kenhKhac: BangSanPhamKenh["kenhKhac"]; goc: string }) {
+function DongChu({ r, kenhKhac, goc }: { r: DongSanPhamKenh; kenhKhac: BangSanPhamKenh["kenhKhac"]; goc: string | null }) {
   const lo = !r.chuaCoGiaVon && r.lai < 0;
   const tiLe = tiLeLaiSanPham(r);
   const coBan = chipKenhKhacCoBan(kenhKhac, r.oKenhKhac);
   return (
     <div data-san-pham={r.productId} className={cn(HANG, "@[60rem]:items-center @[60rem]:py-2.5", LUOI_DAY_DU)}>
-      <TenSanPham ten={r.ten} sku={r.sku} href={hrefSanPham(goc, r.productId)} />
+      <TenSanPham ten={r.ten} sku={r.sku} goc={goc} productId={r.productId} />
       <div className="hidden text-right tabular-nums @[60rem]:col-start-2 @[60rem]:row-start-1 @[60rem]:block">{soDem(r.soLuong)}</div>
       <div className="hidden text-right whitespace-nowrap tabular-nums @[60rem]:col-start-3 @[60rem]:row-start-1 @[60rem]:block">{formatVnd(r.doanhThu)}</div>
       <div className="col-start-2 row-start-1 text-right whitespace-nowrap tabular-nums @[60rem]:col-start-4">
@@ -208,13 +219,11 @@ function KhoiChu({ tenKenh, homNay, bang }: { tenKenh: string; homNay: Date; ban
 
 // ─── Bản che ─────────────────────────────────────────────────────────────────────────────────────────────
 
-function DongChe({ r, goc }: { r: DongSanPhamKenhChe; goc: string }) {
+function DongChe({ r, goc }: { r: DongSanPhamKenhChe; goc: string | null }) {
   return (
     <div data-san-pham={r.productId} className={cn(HANG, "@[36rem]:items-center @[36rem]:py-2.5", LUOI_CHE)}>
       <div className="min-w-0 @[36rem]:col-start-1 @[36rem]:row-start-1">
-        <Link href={hrefSanPham(goc, r.productId)} className={LINK_TEN}>
-          {r.ten}
-        </Link>
+        <TenCoLink ten={r.ten} goc={goc} productId={r.productId} />
         {r.sku ? <div className="text-xs text-tq-chu-phu">{r.sku}</div> : null}
       </div>
       <div className="hidden text-right tabular-nums @[36rem]:col-start-2 @[36rem]:row-start-1 @[36rem]:block">{soDem(r.soLuong)}</div>

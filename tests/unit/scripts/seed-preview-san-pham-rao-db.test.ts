@@ -160,7 +160,7 @@ describe("bộ số xem thử đọc lại bằng câu SQL của trang", () => {
     const cuaSo = dungCuaSoDoc({ from: new Date("2026-12-01T00:00:00+07:00"), to: new Date("2026-12-18T00:00:00+07:00") }, { from: new Date("2026-11-01T00:00:00+07:00"), to: new Date("2026-11-18T00:00:00+07:00") }, HOM_NAY);
     const gop = await docGopBanSanPham(cuaSo);
     expect([...gop.kenhCoDon].sort()).toEqual(["direct", "shopee", "tiktok"]);
-    expect(gop.khongKhopSku).toBeNull();
+    expect(gop.khongKhopTheoKenh.size).toBe(0);
     expect(await prisma.channel.count({ where: { id: { in: ["facebook", "website"] }, isActive: true } })).toBe(2);
   });
 

@@ -124,7 +124,7 @@ const pickKy = (t: ThamSoMotKenh["ky"]): ThamSoMotKenh["ky"] => {
 const chepKenh = (k: ThongTinKenh): ThongTinKenh => ({
   id: k.id, ten: k.ten, mau: k.mau, dangBat: k.dangBat, thuTu: k.thuTu, phiUocTinhPct: k.phiUocTinhPct,
 });
-const chepQuyen = (q: QuyenThaoTacKenh): QuyenThaoTacKenh => ({ suaChiPhi: q.suaChiPhi, xemCaiDat: q.xemCaiDat });
+const chepQuyen = (q: QuyenThaoTacKenh): QuyenThaoTacKenh => ({ suaChiPhi: q.suaChiPhi, xemCaiDat: q.xemCaiDat, xemSanPham: q.xemSanPham });
 const chepHoanHuy = (h: HoanHuyKenh): HoanHuyKenh => ({
   hoan: { soDon: h.hoan.soDon, tien: h.hoan.tien },
   huy: { soDon: h.huy.soDon, tien: h.huy.tien },
@@ -185,7 +185,7 @@ export type NguonCheMotKenh = {
   nay: DongKenhCheTruong;
   truoc: DongKenhCheTruong;
   chuoiNgay: Promise<KetQuaKhoi<readonly DiemNgayKenhCheTruong[]>>;
-  sanPham: Promise<KetQuaKhoi<{ dong: readonly DongSanPhamKenhCheTruong[]; demChip: { chay: number }; hrefXemTatCa: string }>>;
+  sanPham: Promise<KetQuaKhoi<{ dong: readonly DongSanPhamKenhCheTruong[]; demChip: { chay: number }; hrefXemTatCa: string | null }>>;
   donHang: { dong: readonly OrderListRow[]; tong: number; trang: number; demTrangThai: DemTrangThaiDon };
 };
 

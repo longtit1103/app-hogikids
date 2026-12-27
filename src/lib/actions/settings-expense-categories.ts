@@ -168,7 +168,7 @@ export async function toggleExpenseCategoryHidden(id: string, isHidden: boolean)
  * chiếu. `RecurringExpense.categoryId` KHÔNG có FK trong schema (app-owned,
  * không sửa được) nên phải tự đếm ở đây: nếu xóa category còn đang được 1 quy
  * tắc định kỳ dùng, lần chạy `ensureRecurringExpenses()` kế tiếp (mỗi lần vào
- * `/chi-phi`, `/`, `/bao-cao`) sẽ tạo `Expense` với `categoryId` treo → vỡ FK
+ * `/tai-chinh`, `/`, `/kenh`) sẽ tạo `Expense` với `categoryId` treo → vỡ FK
  * `Expense.categoryId`. Ưu tiên báo lỗi theo `Expense` thật trước (số hiển thị
  * cho user quan trọng hơn), rồi mới tới quy tắc định kỳ.
  */

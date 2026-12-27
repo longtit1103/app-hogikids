@@ -77,20 +77,15 @@ const FILE_CAM = [
   "src/lib/reports/pnl-line-items.ts",
   "src/lib/reports/pnl-line-tree.ts",
   "src/lib/reports/pnl-percent-base.ts",
-  // Thêm 09/2026 (Phase 06): dựng CHỮ cho dòng/chú thích P&L nên cùng nhóm bị canh — nó chỉ được
-  // biết một con số `financialIncome`, không được biết số đó đến từ sổ tiết kiệm nào.
-  "src/lib/reports/chu-thich-thu-nhap-tai-chinh.ts",
   "src/lib/reports/platform-fee-breakdown.ts",
   "src/lib/reports/monthly-trend.ts",
   "src/lib/reports/daily-series.ts",
   "src/lib/reports/product-report.ts",
   "src/app/(app)/page.tsx",
-  // Thêm 17/09 sau review đối kháng: ba file này HIỂN THỊ số P&L (thẻ KPI, bảng Xu hướng, sheet
-  // Excel) mà vẫn nằm ngoài vòng canh suốt Phase 06 — đúng lỗ hổng mà ca dẫn xuất dưới đây sinh ra
+  // Thêm 17/09 sau review đối kháng: file này đưa số P&L ra nút xuất
+  // Excel mà vẫn nằm ngoài vòng canh suốt Phase 06 — đúng lỗ hổng mà ca dẫn xuất dưới đây sinh ra
   // để không bao giờ lặp lại.
   "src/components/bao-cao/report-export-buttons.tsx",
-  "src/components/bao-cao/trend-chart.tsx",
-  "src/components/bao-cao/trend-tab.tsx",
   // Trang chủ mới (11/2026) thay hàng KPI + biểu đồ cũ: gộp field `PnlBreakdown` thành "tiền đi đâu", thẻ số
   // và biểu đồ theo ngày — cùng nhóm bị canh.
   "src/lib/trang-chu/chia-chi-phi.ts",

@@ -6,7 +6,7 @@ import { giaTriDongOpex } from "@/lib/reports/pnl-line-items";
 import { pnlPercentBase } from "@/lib/reports/pnl-percent-base";
 
 /**
- * Xu hướng P&L theo THÁNG cho biểu đồ Báo cáo (6 hoặc 12 tháng gần nhất, kết
+ * Xu hướng P&L theo THÁNG cho biểu đồ tab Lãi/Lỗ (6 hoặc 12 tháng gần nhất, kết
  * thúc bằng THÁNG HIỆN TẠI). Gọi `calcPnl` 1 lần/tháng — chấp nhận với Postgres
  * 1 user. Mỗi tháng = 1 range [đầu tháng → cuối tháng] neo giờ VN.
  */

@@ -2,10 +2,15 @@ import { LinkNeuDuocVao } from "@/components/dashboard/link-neu-duoc-vao";
 import { coTheVaoHref } from "@/components/shell/nav-config";
 import { LOP_VUNG_CUON_DANH_SACH, TheKhoi } from "@/components/trang-chu/the-khoi";
 import { formatPercent, formatSoDem, formatVnd } from "@/lib/format";
-import { hrefDaBanThieuGiaVon } from "@/lib/san-pham/tham-so-san-pham";
+import {
+  hrefDaBanThieuGiaVon,
+  hrefMotSanPham,
+  hrefSanPham,
+  TRANG_THAI_MAC_DINH,
+  type GiuKy,
+} from "@/lib/san-pham/tham-so-san-pham";
 import type { DongLaiSanPham } from "@/lib/trang-chu/xep-hang-lai-san-pham";
 
-const DICH_BAO_CAO_SAN_PHAM = "/bao-cao?tab=san-pham";
 /**
  * Bố cục theo BỀ RỘNG CỦA KHỐI (container query), không theo khổ màn hình: ở 1024–1440px khối chỉ rộng ~195–333px
  * (3 khối chia một hàng, còn trừ thanh bên) nên ba cột số cố định (~160px + khe) ăn hết chỗ, cột tên co về 0 và tên
@@ -22,24 +27,25 @@ const NHAN_CHONG = "text-[12px] text-tq-chu-phu @[24rem]:hidden";
 /**
  * Khối "Lãi nhiều – nên đẩy" (spec trang chủ §4.6): top sản phẩm CHA theo tổng lãi gộp kỳ, đã xếp và đã loại
  * sản phẩm thiếu giá vốn bởi `xepHangLaiSanPham`. Component chỉ trình bày; caller phải ẩn hẳn khối khi thiếu
- * quyền giá vốn (`laiNenDay === null`). Link dòng/“Xem tất cả” → tab Sản phẩm `/bao-cao` (cần quyền
- * `/bao-cao`); dòng đếm thiếu giá vốn → bộ lọc ở `/san-pham` (cần quyền `/san-pham`), không thì chữ tĩnh.
- * `hrefThieuGiaVon` do page dựng KÈM KỲ của trang chủ: số đếm tính theo kỳ đang xem, link trần sẽ mở `/san-pham`
- * theo kỳ cookie — khác kỳ khi trang chủ mở bằng `?tu=&den=`/`?range=` ⇒ số bên đó lệch số vừa bấm.
+ * quyền giá vốn (`laiNenDay === null`). Link dòng → ngăn kéo sản phẩm, “Xem tất cả” → danh sách, dòng đếm thiếu giá
+ * vốn → bộ lọc: đều ở `/san-pham` (cần quyền vào trang đó), không thì chữ tĩnh.
+ * `giuKy` = KỲ của trang chủ: số trong khối tính theo kỳ đang xem, link trần sẽ mở `/san-pham` theo kỳ cookie — khác kỳ khi trang chủ mở bằng `?tu=&den=`/`?range=` ⇒ số bên đó lệch số vừa bấm.
  */
 export function LaiNhieuNenDay({
   du,
   hrefDuocPhep,
-  hrefThieuGiaVon = hrefDaBanThieuGiaVon(),
+  giuKy,
 }: {
   du: { top: DongLaiSanPham[]; soThieuGiaVon: number };
   hrefDuocPhep: readonly string[];
-  hrefThieuGiaVon?: string;
+  giuKy?: GiuKy;
 }) {
   const { top, soThieuGiaVon } = du;
-  const xemTatCa = coTheVaoHref(hrefDuocPhep, DICH_BAO_CAO_SAN_PHAM) ? (
+  // Danh sách xếp theo lãi giảm dần — đúng thứ tự khối này đang xếp.
+  const hrefTatCa = hrefSanPham({ ...TRANG_THAI_MAC_DINH, xep: "lai", chieu: "giam" }, giuKy);
+  const xemTatCa = coTheVaoHref(hrefDuocPhep, hrefTatCa) ? (
     <LinkNeuDuocVao
-      href={DICH_BAO_CAO_SAN_PHAM}
+      href={hrefTatCa}
       hrefDuocPhep={hrefDuocPhep}
       className="text-primary hover:underline"
     >
@@ -70,7 +76,7 @@ export function LaiNhieuNenDay({
             {top.map((r) => (
               <li key={r.productId}>
                 <LinkNeuDuocVao
-                  href={`${DICH_BAO_CAO_SAN_PHAM}&sp=${r.productId}`}
+                  href={hrefMotSanPham(r.productId, giuKy)}
                   hrefDuocPhep={hrefDuocPhep}
                   khoi
                   className={`${LUOI_DONG} rounded-lg px-2 py-2 transition-colors hover:bg-tq-nen`}
@@ -126,7 +132,7 @@ export function LaiNhieuNenDay({
         {soThieuGiaVon > 0 && (
           <p className="mt-3 text-[12px] text-tq-chu-phu">
             <LinkNeuDuocVao
-              href={hrefThieuGiaVon}
+              href={hrefDaBanThieuGiaVon(giuKy)}
               hrefDuocPhep={hrefDuocPhep}
               className="text-primary hover:underline"
             >

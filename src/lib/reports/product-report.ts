@@ -3,10 +3,11 @@ import { endOfDay } from "date-fns";
 import { type DateRange } from "@/lib/date-range";
 import { prisma } from "@/lib/prisma";
 import type { KetQuaChe, QuyenGiaVon } from "@/lib/queries/che-gia-von-types";
+import { UNMATCHED_PRODUCT_ID } from "@/lib/reports/san-pham-khong-khop-sku";
 
 /**
- * Báo cáo theo SẢN PHẨM/SKU trong kỳ (bảng /bao-cao "Top sản phẩm", cột "Chậm
- * bán"). Chỉ đơn HỢP LỆ (status ∉ {RETURNED, CANCELLED}) — cùng bất biến pnl.ts.
+ * Báo cáo theo SẢN PHẨM/SKU trong kỳ (khối "Bán chạy" + "Lãi nhiều – nên
+ * đẩy" ở trang chủ). Chỉ đơn HỢP LỆ (status ∉ {RETURNED, CANCELLED}) — cùng bất biến pnl.ts.
  *
  * Doanh thu dòng = unitPrice × quantity − lineDiscount → Σ khớp Order.itemsTotal
  * (unitPrice = retail_price GỘP, lineDiscount = giảm giá dòng SHOP chịu — đã × quantity và
@@ -18,7 +19,7 @@ import type { KetQuaChe, QuyenGiaVon } from "@/lib/queries/che-gia-von-types";
  * không khớp", cogs 0 + stock 0, keyed theo productName.
  */
 
-export const UNMATCHED_PRODUCT_ID = "sku-khong-khop";
+export { UNMATCHED_PRODUCT_ID };
 const UNMATCHED_PRODUCT_NAME = "SKU không khớp";
 
 /** Dòng SKU không giá vốn/lãi — danh sách trường được phép (pick). */

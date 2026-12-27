@@ -299,7 +299,7 @@ export type TrangThaiUrlSanPham = {
 /** Nút của thanh lọc kênh: chỉ kênh có đơn hợp lệ trong cửa sổ đang đọc. */
 export type KenhLoc = { id: string; ten: string; mau: string; thuTu: number };
 
-/** Dòng hàng chưa khớp SKU của kỳ (hiện MỘT dòng ghi chú dưới bảng); `null` khi không có. */
+/** Dòng hàng chưa khớp SKU của kỳ + kênh đang chọn (khối "Hàng bán chưa có mã" dưới bảng); `null` khi không có. */
 export type DongKhongKhopSku = { soDong: number; soCai: number; doanhThu: number };
 
 export type ThongTinKySanPham = {

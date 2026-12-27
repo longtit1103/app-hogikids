@@ -164,6 +164,11 @@ export function giuKyThangVn(d: Date): GiuKy {
   return { tu: `${nam}-${mm}-01`, den: `${nam}-${mm}-${String(ngayCuoi).padStart(2, "0")}` };
 }
 
+/** Link mở ngăn kéo một sản phẩm ở `/san-pham` — mang kỳ của trang nguồn (số trong ngăn kéo tính theo kỳ). */
+export function hrefMotSanPham(productId: string, giuKy?: GiuKy): string {
+  return hrefSanPham({ ...TRANG_THAI_MAC_DINH, sp: productId }, giuKy);
+}
+
 /** Link nhóm "Đã bán mà thiếu giá vốn" (tính THEO KỲ) — mang kỳ của trang nguồn để số hai bên cùng một kỳ. */
 export function hrefDaBanThieuGiaVon(giuKy?: GiuKy): string {
   return hrefSanPham({ ...TRANG_THAI_MAC_DINH, viec: "daBanThieuGiaVon" }, giuKy);

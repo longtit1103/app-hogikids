@@ -14,12 +14,12 @@ import { khoangThangChua, kyLaiLo } from "@/lib/tai-chinh/tham-so-tai-chinh";
  * này KHÔNG BAO GIỜ được import sổ quỹ / dòng tiền / nợ phải trả.
  *
  * Số giữ y hôm nay: kỳ = TRỌN tháng chứa `range.to` (gồm khoản đã ghi trước), so `kySoSanh`; chuỗi = đúng
- * `computeMonthlyTrend` của Báo cáo › Xu hướng (không hàm chuỗi thứ hai). Người gọi chịu cổng quyền `xemLaiLo`.
+ * `computeMonthlyTrend` (không hàm chuỗi thứ hai). Người gọi chịu cổng quyền `xemLaiLo`.
  */
 
 /**
  * Chuỗi `soThang` tháng gần nhất (kết thúc ở THÁNG HIỆN TẠI), nhánh có quyền giá vốn. Sinh chi phí định kỳ cho
- * đủ các tháng TRƯỚC khi tính — y `bao-cao/page.tsx` (thiếu là lợi nhuận tháng cũ cao ảo).
+ * đủ các tháng TRƯỚC khi tính (thiếu là lợi nhuận tháng cũ cao ảo).
  */
 export async function docChuoiLaiLo(soThang: 6 | 12): Promise<DiemChuoiLaiLo[]> {
   const now = new Date();

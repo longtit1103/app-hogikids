@@ -155,7 +155,7 @@ export function cauDuNoThe(the: TheKemTrangThai, coHoaDonTiktok: boolean): strin
 
 /**
  * Chữ cấm trên `/tai-chinh` (spec §6): "LN", "COGS", "GMV", "biên" — đổi lúc HIỂN THỊ cho chữ lấy từ nguồn
- * dùng chung (hint/note của `pnl-line-items.ts`, vốn còn phục vụ Báo cáo/Excel nên giữ nguyên nhãn cũ).
+ * dùng chung (hint/note của `pnl-line-items.ts`, vốn còn phục vụ Excel nên giữ nguyên nhãn cũ).
  * Thứ tự thay là hợp đồng: cụm dài trước ("LN gộp", "biên ròng") rồi mới tới từ đơn ("LN", "biên").
  */
 const THAY_CHU_CAM: readonly [RegExp, string][] = [

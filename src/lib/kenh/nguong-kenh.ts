@@ -47,5 +47,5 @@ export const NGUONG_LAI_MONG = 10;
 /** Sản phẩm "lãi tốt ở kênh khác" khi lãi ≥ mức này (% doanh thu) trên kênh đó. B `rB5`: `c.pct >= 20`. */
 export const NGUONG_LAI_TOT_KENH_KHAC = 20;
 
-/** Sản phẩm tối đa mỗi chip ở B5 (spec §8) — kèm link "Xem tất cả ở Báo cáo ›". */
+/** Sản phẩm tối đa mỗi chip ở B5 (spec §8) — kèm link "Xem tất cả ở Sản phẩm ›". */
 export const GIOI_HAN_SAN_PHAM_KENH = 50;

@@ -101,7 +101,7 @@ describe("suy ra lựa chọn khi render — URL → đã lưu → 'Tháng này'
   });
 
   it("URL tu/den thắng lựa chọn đã lưu", () => {
-    datUrl("/bao-cao?tab=san-pham&tu=2026-06-01&den=2026-06-30");
+    datUrl("/san-pham?kenh=shopee&tu=2026-06-01&den=2026-06-30");
     render(cay({ preset: "7d" }));
     expect(luaChon()).toBe("custom|2026-06-01|2026-06-30");
   });
@@ -135,7 +135,7 @@ describe("URL/drill không bao giờ ghi", () => {
   });
 
   it("drill rồi về URL sạch (bấm menu) ⇒ về lựa chọn đã lưu, không ghi gì", () => {
-    datUrl("/bao-cao?tab=san-pham&tu=2026-06-01&den=2026-06-30");
+    datUrl("/san-pham?kenh=shopee&tu=2026-06-01&den=2026-06-30");
     const app = render(cay({ preset: "7d" }));
     datUrl("/kenh");
     app.rerender(cay({ preset: "7d" }));
@@ -157,11 +157,11 @@ describe("chọn có chủ ý ⇒ ghi cookie qua action", () => {
   });
 
   it("chọn khi đang ở link drill ⇒ sau khi lưu, bỏ tham số ngày khỏi URL (giữ tham số khác)", async () => {
-    datUrl("/bao-cao?tab=san-pham&tu=2026-06-01&den=2026-06-30");
+    datUrl("/san-pham?kenh=shopee&tu=2026-06-01&den=2026-06-30");
     render(cay(null));
     await act(async () => screen.getByText("chon-thang-truoc").click());
     expect(action.luu).toHaveBeenCalledWith("last_month");
-    expect(nav.replace).toHaveBeenCalledWith("/bao-cao?tab=san-pham", { scroll: false });
+    expect(nav.replace).toHaveBeenCalledWith("/san-pham?kenh=shopee", { scroll: false });
   });
 
   it("chọn 'Tùy chọn' ⇒ gọi action với khoảng chuẩn yyyy-MM-dd..yyyy-MM-dd", async () => {
@@ -173,7 +173,7 @@ describe("chọn có chủ ý ⇒ ghi cookie qua action", () => {
 
   it("action báo lỗi ⇒ báo lỗi, KHÔNG điều hướng", async () => {
     action.luu.mockImplementationOnce(async () => ({ ok: false, error: "Khoảng ngày không hợp lệ — chọn lại." }));
-    datUrl("/bao-cao?tu=2026-06-01&den=2026-06-30");
+    datUrl("/san-pham?tu=2026-06-01&den=2026-06-30");
     render(cay(null));
     await act(async () => screen.getByText("chon-thang-truoc").click());
     expect(toastLoi).toHaveBeenCalled();
@@ -186,7 +186,7 @@ describe("action lỗi / mất mạng — thoát trạng thái bận an toàn", 
     action.luu.mockImplementationOnce(async () => {
       throw new TypeError("Failed to fetch");
     });
-    datUrl("/bao-cao?tab=san-pham&tu=2026-06-01&den=2026-06-30");
+    datUrl("/san-pham?kenh=shopee&tu=2026-06-01&den=2026-06-30");
     render(cay({ preset: "7d" }));
     await act(async () => screen.getByText("chon-thang-truoc").click());
     expect(toastLoi).toHaveBeenCalled();
@@ -234,7 +234,7 @@ describe("trạng thái bận, hết phiên, điều hướng giữa chừng, nh
       window.history.replaceState(null, "", "/tai-chinh?tab=loi-lo&tu=2026-05-01&den=2026-05-31");
       return { ok: true, data: null };
     });
-    datUrl("/bao-cao?tab=san-pham&tu=2026-06-01&den=2026-06-30");
+    datUrl("/san-pham?kenh=shopee&tu=2026-06-01&den=2026-06-30");
     render(cay(null));
     await act(async () => screen.getByText("chon-thang-truoc").click());
     expect(nav.replace).not.toHaveBeenCalled();

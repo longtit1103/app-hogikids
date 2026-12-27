@@ -471,7 +471,7 @@ export function buildPnlLineItems(
       value: b.cogs,
       isDeduction: true,
       kind: "line",
-      href: "/bao-cao?tab=san-pham",
+      href: "/san-pham",
       warn: b.skuMissingCount > 0 || b.skuUnknownLineCount > 0,
       warnCoDich: b.skuMissingCount > 0,
       hint: "Giá vốn của hàng đã bán trong kỳ = số lượng × giá vốn đang khai ở mục Sản phẩm. Sửa giá vốn thì con số này đổi theo, kể cả kỳ cũ.",

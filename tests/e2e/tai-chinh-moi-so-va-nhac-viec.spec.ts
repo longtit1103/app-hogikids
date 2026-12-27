@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixture-cho-trang-stream-xong";
-import { addDays, format, startOfMonth, subDays, subMonths } from "date-fns";
+import { addDays, startOfMonth, subDays, subMonths } from "date-fns";
 
 import { KEY_QUY_TOI_THIEU } from "@/lib/so-quy/du-bao-quy-queries";
 
@@ -11,7 +11,7 @@ import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 /**
  * Trang Tài chính 5 tab — SỐ không đổi giữa các nơi hiển thị, và LỜI NHẮC không lặp.
  *
- * Số: Lợi nhuận ròng tháng này đọc ở ba nơi (thẻ Tổng quan, dòng bảng Lãi/Lỗ, cột tháng của `/bao-cao?tab=xu-huong`)
+ * Số: Lợi nhuận ròng tháng này đọc ở ba nơi (thẻ Tổng quan, dòng bảng Lãi/Lỗ, cột tháng này của biểu đồ 12 tháng)
  * phải bằng nhau; thêm một khoản chi X thì CẢ BA giảm đúng X. Quỹ hôm nay (Tổng quan = khối Quỹ tab Tiền & quỹ) và
  * "Sau khi trả hết nợ" tăng đúng Y − X khi góp vốn Y + chi X. Kỳ vọng là DELTA tính từ số seed — DB e2e tích luỹ
  * dữ liệu spec khác nên không giả định số tuyệt đối; góp vốn KHÔNG chạm Lãi/Lỗ (bất biến dòng tiền) nên LN chỉ
@@ -48,7 +48,7 @@ test.afterAll(donDuLieu);
 
 test.describe("Số không đổi giữa các nơi hiển thị", () => {
   test.beforeAll(async () => {
-    // Bảng xu hướng chỉ hiện khi ≥ 2 tháng có đơn ⇒ một đơn tháng trước + một đơn tháng này.
+    // Biểu đồ 12 tháng có số ở cả tháng trước lẫn tháng này ⇒ một đơn tháng trước + một đơn tháng này.
     const db = testPrisma();
     const ngay = [addDays(startOfMonth(subMonths(new Date(), 1)), 5), new Date()];
     for (const [i, pancakeId] of DON.entries()) {
@@ -74,13 +74,16 @@ test.describe("Số không đổi giữa các nơi hiển thị", () => {
     const tongQuan = docTienVnd(await page.getByTestId("tong-quan-ln-rong").innerText());
     await page.goto("/tai-chinh?tab=loi-lo");
     const bang = await docSoDongLaiLo(page, "Lợi nhuận ròng");
-    await page.goto("/bao-cao?tab=xu-huong");
-    const thang = format(new Date(), "MM/yyyy");
-    const dong = page.getByRole("row").filter({ has: page.getByRole("cell", { name: thang, exact: true }) });
-    const cotLnRong = await page.getByRole("columnheader").evaluateAll((ds) => ds.findIndex((d) => d.textContent?.trim() === "LN ròng"));
-    expect(cotLnRong, "bảng xu hướng phải có cột LN ròng").toBeGreaterThan(0);
-    const xuHuong = docTienVnd(await dong.getByRole("cell").nth(cotLnRong).innerText());
-    return [tongQuan, bang, xuHuong];
+    // Cột cuối của biểu đồ (tháng này): số chỉ có trong ô hiện khi rê chuột, chỉ số mặc định là Lợi nhuận ròng.
+    const khung = page.getByTestId("bieu-do-12-thang");
+    await khung.scrollIntoViewIfNeeded();
+    const o = (await khung.boundingBox())!;
+    await page.mouse.move(o.x + o.width - 24, o.y + o.height / 2);
+    const chu = await page.getByTestId("tooltip-bieu-do-12-thang").innerText();
+    const khop = /· Lợi nhuận ròng ([−-]?[\d.]+ ₫)/.exec(chu);
+    expect(khop, chu).not.toBeNull();
+    const cotBieuDo = docTienVnd(khop![1]);
+    return [tongQuan, bang, cotBieuDo];
   }
 
   /**
@@ -111,7 +114,7 @@ test.describe("Số không đổi giữa các nơi hiển thị", () => {
 
     const [a1, a2, a3] = await docLnRongBaNoi(page);
     expect(a2, "bảng Lãi/Lỗ = thẻ Tổng quan").toBe(a1);
-    expect(a3, "cột tháng xu hướng = thẻ Tổng quan").toBe(a1);
+    expect(a3, "cột tháng này của biểu đồ = thẻ Tổng quan").toBe(a1);
     const quyTruoc = await docQuy(page);
     expect(quyTruoc.khoiQuy, "Quỹ hôm nay: khối Quỹ = thẻ Tổng quan").toBe(quyTruoc.tongQuan);
 

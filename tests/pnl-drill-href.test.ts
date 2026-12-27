@@ -70,12 +70,12 @@ describe("resolvePnlDrillHref — link sổ chi phí /tai-chinh", () => {
   });
 });
 
-describe("resolvePnlDrillHref — link COGS sang /bao-cao cũng neo tháng", () => {
-  const COGS_HREF = "/bao-cao?tab=san-pham";
+describe("resolvePnlDrillHref — link COGS sang /san-pham cũng neo tháng", () => {
+  const COGS_HREF = "/san-pham";
 
-  it("gắn tu/den = trọn tháng đang hiển thị, giữ nguyên tab đích", () => {
+  it("gắn tu/den = trọn tháng đang hiển thị", () => {
     const out = resolvePnlDrillHref(COGS_HREF, MONTH);
-    expect(queryOf(out)).toEqual({ tab: "san-pham", tu: "2026-06-01", den: "2026-06-30" });
+    expect(queryOf(out)).toEqual({ tu: "2026-06-01", den: "2026-06-30" });
   });
 
   it("neo cùng tháng với link sổ chi phí — 2 đích không được lệch kỳ nhau", () => {

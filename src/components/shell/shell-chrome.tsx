@@ -115,7 +115,7 @@ export function ShellChrome({
           {/*
             Lưới an toàn TOÀN APP: khi Bronze còn backlog hoặc đồng bộ gần đây có lỗi,
             số liệu có thể sai/thiếu. Trước đây cảnh báo chỉ nằm ở trang Cài đặt nên chủ
-            shop dễ đọc nhầm số ở Dashboard/Báo cáo. Banner sticky đỏ, dính mọi màn, dẫn
+            shop dễ đọc nhầm số ở Dashboard/Tài chính. Banner sticky đỏ, dính mọi màn, dẫn
             thẳng về Cài đặt để xử lý. Chi tiết đầy đủ vẫn ở /cai-dat.
 
             Cờ backlog bật được từ NHIỀU nguồn, không chỉ đơn hàng: cổng đối soát của

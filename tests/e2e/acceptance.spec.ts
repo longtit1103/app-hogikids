@@ -105,7 +105,7 @@ test.describe("Acceptance", () => {
     await expect(page.locator("tbody tr").filter({ hasText: orderId })).toHaveCount(1);
   });
 
-  test("AC2 — giá vốn HIỆN HÀNH: sửa giá vốn ở /san-pham → COGS + LN gộp /bao-cao đổi ngay", async ({ page }) => {
+  test("AC2 — giá vốn HIỆN HÀNH: sửa giá vốn ở /san-pham → COGS + LN gộp ở Lãi/Lỗ đổi ngay", async ({ page }) => {
     const stamp = Date.now();
     const sku = `AC2-SKU-${stamp}`;
     const qty = 2;

@@ -185,6 +185,85 @@ test.describe("chủ shop", () => {
   });
 });
 
+/** Ba số trên chú thích biểu đồ và ba số suy từ tab trạng thái (bỏ dấu chấm ngăn nghìn). */
+async function soBieuDoVaTab(page: Page): Promise<{ bieuDo: number[]; tab: number[] }> {
+  const so = (chu: string) => Number(chu.replace(/\./g, "").match(/\d+/)?.[0] ?? "NaN");
+  const bieuDo: number[] = [];
+  for (const nhom of ["hopLe", "hoan", "huy"]) {
+    bieuDo.push(so(await page.getByTestId("chu-thich-bieu-do-don").locator(`[data-nhom="${nhom}"]`).innerText()));
+  }
+  const tab: Record<string, number> = {};
+  for (const slug of ["hoan_thanh", "dang_giao", "cho_xu_ly", "hoan_hang", "huy_bom"]) {
+    tab[slug] = so(await page.getByTestId(`tab-${slug}`).innerText());
+  }
+  return { bieuDo, tab: [tab.hoan_thanh + tab.dang_giao + tab.cho_xu_ly, tab.hoan_hang, tab.huy_bom] };
+}
+
+test.describe("biểu đồ đơn", () => {
+  test("số trên chú thích = số trên tab, kể cả khi đang lọc trạng thái; nút Hoàn không ghi URL, không đổi danh sách", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await dangNhapChuShop(page);
+    await page.goto(`/don-hang?q=${MA}`);
+    const khoi = page.getByTestId("bieu-do-don-hang");
+    await expect(khoi.getByRole("heading", { name: "Đơn theo ngày" })).toBeVisible();
+    const goc = await soBieuDoVaTab(page);
+    expect(goc.bieuDo).toEqual(goc.tab);
+
+    const urlTruoc = page.url();
+    const soDong = await dongBang(page).count();
+    await khoi.getByRole("button", { name: "Hoàn" }).click();
+    await expect(khoi.getByRole("button", { name: "Hoàn" })).toHaveAttribute("aria-pressed", "true");
+    expect(page.url()).toBe(urlTruoc);
+    await expect(dongBang(page)).toHaveCount(soDong);
+
+    // Số tuyệt đối đo ở "tất cả thời gian": rạng sáng mùng 1 đơn fixture rơi sang tháng trước.
+    await page.goto(`/don-hang?q=${MA}&ky=tat_ca`);
+    await expect(page.getByTestId("bieu-do-don-hang").getByRole("heading", { name: "Đơn theo tháng" })).toBeVisible();
+    await expect(page.getByTestId("the-so-don")).toContainText("23 hợp lệ · 2 hoàn/hủy (8%)");
+    await page.goto(`/don-hang?q=${MA}&ky=tat_ca&trang_thai=hoan_hang`);
+    expect((await soBieuDoVaTab(page)).bieuDo).toEqual([23, 1, 1]);
+    await expect(page.getByTestId("the-so-don")).toContainText("0 hợp lệ · 1 hoàn/hủy");
+    await expect(page.getByTestId("the-so-don")).not.toContainText("%)");
+  });
+
+  test("kỳ không có đơn ⇒ một dòng chữ, không khung vẽ", async ({ page }) => {
+    await dangNhapChuShop(page);
+    await page.goto("/don-hang?ngay_tu=2020-01-01&ngay_den=2020-01-31");
+    await expect(page.getByTestId("bieu-do-don-hang")).toHaveText("Chưa có đơn nào trong kỳ này");
+    await expect(page.getByTestId("vung-ve-bieu-do-don")).toHaveCount(0);
+  });
+
+  test("không cuộn ngang ở mọi khổ màn; nút chọn cao ≥ 44px trên điện thoại", async ({ page }) => {
+    await dangNhapChuShop(page);
+    for (const rong of [375, 390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width: rong, height: 844 });
+      await page.goto(`/don-hang?q=${MA}`);
+      await expect(page.getByTestId("vung-ve-bieu-do-don").locator("svg").first()).toBeVisible();
+      const tran = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(tran, `${rong}px`).toBeLessThanOrEqual(0);
+      if (rong >= 768) continue;
+      for (const nut of await page.getByTestId("bieu-do-don-hang").getByRole("button").all()) {
+        expect((await nut.boundingBox())!.height, `${rong}px`).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+});
+
+test.describe("biểu đồ đơn trên màn cảm ứng", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test("chạm một cột ⇒ hiện đủ ba số và tổng", async ({ page }) => {
+    await dangNhapChuShop(page);
+    await page.goto(`/don-hang?q=${MA}`);
+    const cot = page.getByTestId("vung-ve-bieu-do-don").locator(".recharts-bar-rectangle path").last();
+    await cot.scrollIntoViewIfNeeded();
+    const o = (await cot.boundingBox())!;
+    await page.touchscreen.tap(o.x + o.width / 2, o.y + o.height / 2);
+    const chiTiet = page.getByTestId("o-chi-tiet-bieu-do-don");
+    await expect(chiTiet).toBeVisible();
+    await expect(chiTiet).toContainText(/Hợp lệ[\s\S]*Hoàn[\s\S]*Hủy[\s\S]*Tổng\s*\d+ đơn/);
+  });
+});
+
 test("người không quyền giá vốn: 1440 còn 7 cột, không cột Lãi đơn", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await dangNhapVoi(page, EMAIL_XEM, MAT_KHAU);

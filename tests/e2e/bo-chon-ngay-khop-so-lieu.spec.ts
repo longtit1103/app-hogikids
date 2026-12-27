@@ -89,12 +89,12 @@ test.describe("Bộ chọn ngày — nhãn và số liệu cùng một khoảng 
   }) => {
     await dangNhap(page);
     const dungKenh7d = await dapAn(page, "/kenh?range=7d");
-    const drill = await dapAn(page, "/bao-cao?tab=san-pham&tu=2026-06-01&den=2026-06-30");
+    const drill = await dapAn(page, "/marketing?tu=2026-06-01&den=2026-06-30");
     expect(drill).toBe("2026-06-01..2026-06-30"); // URL thắng mọi lựa chọn đã lưu
 
     await page.goto("/kenh");
     await chonPreset(page, "7 ngày");
-    await page.goto("/bao-cao?tab=san-pham&tu=2026-06-01&den=2026-06-30"); // vào bằng link drill
+    await page.goto("/marketing?tu=2026-06-01&den=2026-06-30"); // vào bằng link drill
     expect(await khoangServer(page)).toBe("2026-06-01..2026-06-30");
     await page.locator("aside").getByRole("link", { name: "Kênh" }).click();
     await expect(page).toHaveURL(/\/kenh$/);
@@ -219,8 +219,8 @@ test.describe("Chọn tháng trong tab Lãi/Lỗ, nhiều tab, nút Back", () =>
   });
 });
 
-test.describe("Server đọc lựa chọn đã lưu (cookie) khi URL sạch — cả 6 trang", () => {
-  const TRANG = ["/", "/tai-chinh", "/kenh", "/kenh/shopee", "/marketing", "/bao-cao"];
+test.describe("Server đọc lựa chọn đã lưu (cookie) khi URL sạch — mọi trang có bộ chọn", () => {
+  const TRANG = ["/", "/tai-chinh", "/kenh", "/kenh/shopee", "/marketing"];
 
   async function datCookie(page: Page, giaTri: string): Promise<void> {
     await page.context().addCookies([{ name: "hogikids_khoang_ngay", value: giaTri, url: "http://localhost:3000" }]);
@@ -236,7 +236,7 @@ test.describe("Server đọc lựa chọn đã lưu (cookie) khi URL sạch — 
       await page.goto(duongDan);
       await expect(page.locator("[data-khoang-server]"), duongDan).toHaveAttribute("data-khoang-server", dung);
     }
-    const drill = await dapAn(page, "/bao-cao?tab=san-pham&tu=2026-06-01&den=2026-06-30");
+    const drill = await dapAn(page, "/marketing?tu=2026-06-01&den=2026-06-30");
     expect(drill).toBe("2026-06-01..2026-06-30");
   });
 

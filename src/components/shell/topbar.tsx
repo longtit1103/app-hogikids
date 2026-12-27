@@ -30,7 +30,7 @@ export function Topbar({ choPhepDongBo = false }: { choPhepDongBo?: boolean }) {
       </div>
 
       {/* Cùng ô: chỉ 1 trong 2 hiện theo route (picker toàn cục tự ẩn ngoài
-          Dashboard/Tài chính/Kênh/Báo cáo; bộ lọc Đơn hàng chỉ hiện ở /don-hang). */}
+          Dashboard/Sản phẩm/Tài chính/Kênh; bộ lọc Đơn hàng chỉ hiện ở /don-hang). */}
       <div className="order-3 w-full xl:order-none xl:w-auto">
         <DateRangePicker />
         <OrdersTopbarDateFilter />

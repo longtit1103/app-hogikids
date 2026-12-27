@@ -45,7 +45,15 @@ describe("VAI_TRO_MAU", () => {
 
   it("mẫu Marketing có marketing:sua + các quyền xem theo spec", () => {
     expect([...VAI_TRO_MAU.marketing.quyen].sort()).toEqual(
-      ["bao-cao:xem", "don-hang:xem", "kenh:xem", "marketing:sua", "marketing:xem", "tong-quan:xem"].sort(),
+      ["don-hang:xem", "kenh:xem", "marketing:sua", "marketing:xem", "san-pham:xem", "tong-quan:xem"].sort(),
     );
+    expect(VAI_TRO_MAU.marketing.quyen).not.toContain("gia-von-loi-nhuan:xem");
+  });
+
+  it("Kế toán và Marketing xem được Sản phẩm nhưng không sửa", () => {
+    for (const ma of ["ke-toan", "marketing"] as const) {
+      expect(VAI_TRO_MAU[ma].quyen).toContain("san-pham:xem");
+      expect(VAI_TRO_MAU[ma].quyen).not.toContain("san-pham:sua");
+    }
   });
 });

@@ -55,7 +55,7 @@ describe("thanh chọn kỳ toàn cục theo route", () => {
   });
 
   it("các route đã có từ trước giữ nguyên", () => {
-    for (const p of ["/", "/tai-chinh", "/kenh", "/kenh/abc", "/bao-cao", "/marketing"]) expect(apDung(p), p).toBe(true);
+    for (const p of ["/", "/tai-chinh", "/kenh", "/kenh/abc", "/marketing"]) expect(apDung(p), p).toBe(true);
     for (const p of ["/don-hang", "/quan-tri", "/cai-dat"]) expect(apDung(p), p).toBe(false);
   });
 });

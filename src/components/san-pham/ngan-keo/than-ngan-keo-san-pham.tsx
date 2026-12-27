@@ -20,6 +20,7 @@ import { KenhNaoBan } from "@/components/san-pham/ngan-keo/kenh-nao-ban-ngan-keo
 import { TheSoNganKeo } from "@/components/san-pham/ngan-keo/the-so-ngan-keo";
 import type { TrangThaiChiTiet } from "@/components/san-pham/ngan-keo/use-chi-tiet-ngan-keo";
 import { formatSoDem } from "@/lib/format";
+import { hrefNhapXuatKho } from "@/lib/nhap-xuat-kho/tham-so-nhap-xuat-kho";
 import { TAT_CA_KENH, type DuLieuTrangSanPhamTheoQuyen } from "@/lib/san-pham/kieu-du-lieu-san-pham";
 
 type Props = {
@@ -121,6 +122,9 @@ export function ThanNganKeo({ dong, tt, duLieu, kenh, nhap, giaPancake, datChu, 
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
               <Link {...lienKet(`/don-hang?q=${encodeURIComponent(sku0)}`)} className="text-[#2c6ecb] underline max-md:min-h-11 max-md:content-center">
                 Xem các đơn có sản phẩm này →
+              </Link>
+              <Link {...lienKet(hrefNhapXuatKho({ sp: dong.id }))} className="text-[#2c6ecb] underline max-md:min-h-11 max-md:content-center">
+                Xem nhập – xuất kho →
               </Link>
             </div>
           ) : null}

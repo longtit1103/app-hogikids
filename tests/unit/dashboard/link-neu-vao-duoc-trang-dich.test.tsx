@@ -89,17 +89,17 @@ describe("SapHetHang / BanChay / LaiNhieuNenDay — link sang trang cần quyề
     );
   });
 
-  it("bán chạy: thiếu bao-cao:xem ⇒ không link; có ⇒ link dòng sản phẩm", () => {
+  it("bán chạy: thiếu san-pham:xem ⇒ không link; có ⇒ link dòng sản phẩm", () => {
     const an = renderToStaticMarkup(<BanChay rows={ban} hrefDuocPhep={["/"]} />);
     expect(an).not.toContain("href=");
-    expect(renderToStaticMarkup(<BanChay rows={ban} hrefDuocPhep={["/bao-cao"]} />)).toContain("sp=p1");
+    expect(renderToStaticMarkup(<BanChay rows={ban} hrefDuocPhep={["/san-pham"]} />)).toContain("sp=p1");
   });
 
-  it("lãi nhiều – nên đẩy: thiếu bao-cao:xem ⇒ không link, không 'Xem tất cả'; có ⇒ cả hai", () => {
+  it("lãi nhiều – nên đẩy: thiếu san-pham:xem ⇒ không link, không 'Xem tất cả'; có ⇒ cả hai", () => {
     const an = renderToStaticMarkup(<LaiNhieuNenDay du={lai} hrefDuocPhep={["/"]} />);
     expect(an).not.toContain("href=");
     expect(an).not.toContain("Xem tất cả");
-    const hien = renderToStaticMarkup(<LaiNhieuNenDay du={lai} hrefDuocPhep={["/bao-cao"]} />);
+    const hien = renderToStaticMarkup(<LaiNhieuNenDay du={lai} hrefDuocPhep={["/san-pham"]} />);
     expect(hien).toContain("sp=p1");
     expect(hien).toContain("Xem tất cả");
   });

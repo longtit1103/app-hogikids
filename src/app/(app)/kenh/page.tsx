@@ -27,7 +27,11 @@ export default async function KenhPage({ searchParams }: { searchParams: Promise
     rangeGoc,
     now,
     quyen,
-    quyenThaoTac: { suaChiPhi: coQuyen(nd, "chi-phi:sua"), xemCaiDat: coQuyen(nd, "cai-dat:xem") },
+    quyenThaoTac: {
+      suaChiPhi: coQuyen(nd, "chi-phi:sua"),
+      xemCaiDat: coQuyen(nd, "cai-dat:xem"),
+      xemSanPham: coQuyen(nd, "san-pham:xem"),
+    },
     thamSo: docThamSoSoKenh(sp, quyen.coQuyenGiaVon),
     nhanKy,
   });

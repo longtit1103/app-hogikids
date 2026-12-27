@@ -433,10 +433,10 @@ test.describe("Thanh tab dưới", () => {
       await them.click();
       const ngan = page.getByRole("dialog");
       await expect(ngan).toBeVisible();
-      for (const ten of ["Kênh", "Marketing", "Báo cáo", "Cài đặt"]) {
+      for (const ten of ["Kênh", "Marketing", "Cài đặt"]) {
         await expect(ngan.getByRole("link", { name: tenMucMenu(ten) })).toBeVisible();
       }
-      for (const ten of ["Dashboard", "Tài chính", "Đơn hàng", "Sản phẩm", "Tồn kho"]) {
+      for (const ten of ["Dashboard", "Tài chính", "Đơn hàng", "Sản phẩm", "Tồn kho", "Báo cáo"]) {
         await expect(ngan.getByRole("link", { name: tenMucMenu(ten) })).toHaveCount(0);
       }
       await ngan.getByRole("link", { name: tenMucMenu("Kênh") }).click();
@@ -473,15 +473,17 @@ test.describe("Thanh tab dưới", () => {
     });
   });
 
-  test("máy tính 1280: không tab bar, sidebar đủ 7 mục + Cài đặt, không còn Tồn kho", async ({ page }) => {
+  test("máy tính 1280: không tab bar, sidebar đủ 6 mục + Cài đặt, không còn Tồn kho và Báo cáo", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await dangNhap(page);
     await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toBeHidden();
     const aside = page.locator("aside");
-    for (const ten of ["Dashboard", "Đơn hàng", "Sản phẩm", "Tài chính", "Kênh", "Marketing", "Báo cáo", "Cài đặt"]) {
+    for (const ten of ["Dashboard", "Đơn hàng", "Sản phẩm", "Tài chính", "Kênh", "Marketing", "Cài đặt"]) {
       await expect(aside.getByRole("link", { name: tenMucMenu(ten) })).toBeVisible();
     }
-    await expect(aside.getByRole("link", { name: tenMucMenu("Tồn kho") })).toHaveCount(0);
+    for (const ten of ["Tồn kho", "Báo cáo"]) {
+      await expect(aside.getByRole("link", { name: tenMucMenu(ten) })).toHaveCount(0);
+    }
   });
 });
 

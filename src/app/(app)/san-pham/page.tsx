@@ -9,6 +9,7 @@ import { chuanHoaSearchParams, type SearchParamsTho } from "@/lib/chuan-hoa-sear
 import { docLuaChonDaLuu } from "@/lib/date-range-cookie-server";
 import { giaiKyTrangKenh } from "@/lib/kenh/ky-va-khoi-trang-kenh";
 import { giaiKyGocKenh } from "@/lib/kenh/tham-so-kenh";
+import { hrefNhapXuatKho } from "@/lib/nhap-xuat-kho/tham-so-nhap-xuat-kho";
 import { quyenGiaVonCua } from "@/lib/queries/che-gia-von-types";
 import { yeuCauQuyenTrang } from "@/lib/quyen/cong-trang";
 import { coQuyen } from "@/lib/quyen/nguoi-dung-phien";
@@ -90,6 +91,12 @@ export default async function SanPhamPage({ searchParams }: { searchParams: Prom
           </p>
         </PageTitle>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={hrefNhapXuatKho({}, giuKy)}
+            className="rounded-lg border border-hairline px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-surface-soft hover:text-ink"
+          >
+            Nhập – xuất kho
+          </Link>
           {du.quyenThaoTac.coQuyenXuat && <NutXuatSanPham />}
           {suaGiaVon && (
             <>

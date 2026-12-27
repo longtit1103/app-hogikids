@@ -1,3 +1,4 @@
+import { BieuDoDonHang } from "@/components/don-hang/bieu-do-don-hang";
 import { DauTrangDonHang } from "@/components/don-hang/dau-trang-don-hang";
 import { KhungDanhSachDonHang } from "@/components/don-hang/khung-danh-sach-don-hang";
 import { locSauKhiBatTat } from "@/components/don-hang/lua-chon-loc-don-hang";
@@ -5,6 +6,7 @@ import { TheSoDonHang } from "@/components/don-hang/the-so-don-hang";
 import type { DieuHuongDon } from "@/components/orders/drawer-dau-don";
 import { OrderDetailDrawer } from "@/components/orders/order-detail-drawer";
 import { chuanHoaSearchParams, type SearchParamsTho } from "@/lib/chuan-hoa-search-params";
+import type { BieuDoDonHang as DuBieuDoDonHang } from "@/lib/orders/cot-bieu-do-don-hang";
 import { docThamSoDonHang, hrefDonHang, nhanKyDonHang, queryXuatDonHang } from "@/lib/orders/doc-tham-so-don-hang";
 import type { DonKeBen } from "@/lib/orders/don-hang-kieu-du-lieu";
 import { khopBangLaiLo } from "@/lib/orders/khop-bang-lai-lo";
@@ -12,10 +14,12 @@ import { veTrangCuoiNeuVuot } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { quyenGiaVonCua } from "@/lib/queries/che-gia-von-types";
 import { getLastPancakeSyncAt, getOrderDetail, ORDER_PAGE_SIZE } from "@/lib/queries/orders";
+import { getBieuDoDonHang } from "@/lib/queries/orders-bieu-do-don-hang";
 import { getDonKeBen } from "@/lib/queries/orders-don-ke-ben";
 import { getTrangDonHang } from "@/lib/queries/orders-trang-don-hang";
 import { yeuCauQuyenTrang } from "@/lib/quyen/cong-trang";
 import { coQuyen } from "@/lib/quyen/nguoi-dung-phien";
+import { boLoiChoSuspense } from "@/lib/tai-chinh/bo-loi-cho-suspense";
 
 /**
  * Trang Đơn hàng (spec `docs/design-spec/don-hang-redesign-261127/spec-don-hang-moi.md`): chỉ xem.
@@ -41,12 +45,14 @@ export default async function DonHangPage({
   const now = new Date();
   const boLoc = docThamSoDonHang(sp, quyen, now);
 
-  const [trang, lastSyncAt, orderDetail, keBen, kenh] = await Promise.all([
+  const [trang, lastSyncAt, orderDetail, keBen, kenh, bieuDo] = await Promise.all([
     getTrangDonHang(boLoc, quyen, now),
     getLastPancakeSyncAt(),
     boLoc.don ? getOrderDetail(boLoc.don, quyen) : Promise.resolve(null),
     boLoc.don ? getDonKeBen(boLoc, boLoc.don, quyen, now) : Promise.resolve(null),
     prisma.channel.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, color: true } }),
+    // Khối phụ: đọc lỗi ⇒ `null`, trang và danh sách đơn vẫn hiện.
+    boLoiChoSuspense<DuBieuDoDonHang | null>(getBieuDoDonHang(boLoc, quyen, now), null, "biểu đồ đơn", "don-hang"),
   ]);
 
   // `redirect()` ném lỗi điều khiển — gọi SAU khi có tổng và ngoài mọi try/catch.
@@ -69,7 +75,14 @@ export default async function DonHangPage({
         hrefVeThangNay={boLoc.ky.loai === "tat_ca" ? hrefDonHang(sp, { ky: null }) : null}
         hrefXuatExcel={coQuyen(nd, "xuat-du-lieu") ? `/api/export/don-hang${qXuat ? `?${qXuat}` : ""}` : null}
       />
-      <TheSoDonHang trang={trang} dangTim={boLoc.q !== ""} khop={khopBangLaiLo(boLoc)} hrefThieuGiaVon={hrefThieuGiaVon} />
+      <TheSoDonHang
+        trang={trang}
+        dangTim={boLoc.q !== ""}
+        dangLocTrangThai={boLoc.statuses.length > 0}
+        khop={khopBangLaiLo(boLoc)}
+        hrefThieuGiaVon={hrefThieuGiaVon}
+      />
+      <BieuDoDonHang du={bieuDo} />
       <KhungDanhSachDonHang trang={trang} boLoc={boLoc} sp={sp} kenh={kenh} coLoc={coLoc} now={now} />
       <OrderDetailDrawer order={orderDetail} dieuHuong={keBen ? dieuHuongTu(keBen, sp) : null} now={now} />
     </div>

@@ -255,10 +255,10 @@
 }
 
 /*
- * In báo cáo (/bao-cao, window.print()) — chỉ in card của tab đang mở, ẩn
+ * In trang (window.print(), vd tab Lãi/Lỗ) — chỉ in nội dung đang mở, ẩn
  * toàn bộ chrome (sidebar/topbar/nút điều khiển). Từng nút/hàng điều khiển cụ
  * thể tự đánh dấu `print:hidden` (Tailwind) ngay tại component; phần dưới xử
- * lý CHROME CHUNG của app (sidebar/topbar) mà /bao-cao/page.tsx không sở hữu
+ * lý CHROME CHUNG của app (sidebar/topbar) mà trang đang in không sở hữu
  * DOM nên không thể gắn class trực tiếp — chọn theo thẻ ngữ nghĩa `aside`/
  * `header` do ShellChrome (src/components/shell/shell-chrome.tsx) render.
  */

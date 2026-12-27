@@ -61,9 +61,9 @@ export type DuLieuTrangChu = {
   /** null khi thiếu quyền giá vốn. */
   tienDiDau: ChiaChiPhi | null;
   theoKenh: TheoKenh;
-  /** null khi thiếu `bao-cao:xem`. */
+  /** null khi thiếu `san-pham:xem`. */
   banChay: DongBanChay[] | null;
-  /** null khi thiếu `bao-cao:xem` HOẶC quyền giá vốn. */
+  /** null khi thiếu `san-pham:xem` HOẶC quyền giá vốn. */
   laiNenDay: { top: DongLaiSanPham[]; soThieuGiaVon: number } | null;
   /** null khi thiếu `san-pham:xem`. */
   sapHet: { rows: LowStockPreviewRow[]; total: number } | null;

@@ -31,7 +31,7 @@ import {
   type ThongTinKySanPham,
   type TrangThaiUrlSanPham,
 } from "@/lib/san-pham/kieu-du-lieu-san-pham";
-import { docGopBanSanPham, docNet30NgaySanPham, dungCuaSoDoc } from "@/lib/san-pham/doc/sql-gop-ban-san-pham";
+import { docGopBanSanPham, docNet30NgaySanPham, dungCuaSoDoc, tongKhongKhop } from "@/lib/san-pham/doc/sql-gop-ban-san-pham";
 
 export type ThamSoDocDuLieuSanPham = {
   /** Kỳ tính đã kẹp về hôm nay. */
@@ -93,7 +93,7 @@ export async function docDuLieuSanPham(p: ThamSoDocDuLieuSanPham): Promise<DuLie
     nhanKySoSanh: p.nhanKySoSanh,
     nhanKy: p.nhanKy,
   };
-  const chung = { ky, thamSo, kenhLoc, quyenThaoTac: p.quyenThaoTac, nguongMacDinh, dongKhongKhopSku: gop.khongKhopSku };
+  const chung = { ky, thamSo, kenhLoc, quyenThaoTac: p.quyenThaoTac, nguongMacDinh, dongKhongKhopSku: tongKhongKhop(gop.khongKhopTheoKenh, kenh) };
 
   if (sanPhamDayDu) {
     const khoi = dungKhoiDayDu(sanPhamDayDu, dauVao, maThieuGiaVon);

@@ -33,7 +33,11 @@ export default async function KenhChiTietPage({
     now,
     quyen: quyenGiaVonCua(nd),
     // Thêm/sửa/xoá chi phí quảng cáo là ghi Sổ chi phí — `chi-phi:sua` (action cũng tự kiểm).
-    quyenThaoTac: { suaChiPhi: coQuyen(nd, "chi-phi:sua"), xemCaiDat: coQuyen(nd, "cai-dat:xem") },
+    quyenThaoTac: {
+      suaChiPhi: coQuyen(nd, "chi-phi:sua"),
+      xemCaiDat: coQuyen(nd, "cai-dat:xem"),
+      xemSanPham: coQuyen(nd, "san-pham:xem"),
+    },
     kenhId: id,
     thamSo: docThamSoMotKenh(sp),
     nhanKy,

@@ -16,6 +16,7 @@ import { nutChipMa, nutChipSanPham } from "@/components/san-pham/danh-sach/chip-
 import { ChonCachXem } from "@/components/san-pham/danh-sach/chon-cach-xem";
 import { laViecDay, type DongHienThi, type DongMaHienThi, type MaDich } from "@/components/san-pham/danh-sach/kieu-xem-san-pham";
 import { nhomViecDangLoc } from "@/components/san-pham/danh-sach/loc-theo-viec-san-pham";
+import { HangBanChuaCoMa } from "@/components/san-pham/danh-sach/hang-ban-chua-co-ma";
 import { NhanXetSanPham } from "@/components/san-pham/danh-sach/nhan-xet-san-pham";
 import { dungChipTinhTrang, ThanhCongCuSanPham } from "@/components/san-pham/danh-sach/thanh-cong-cu-san-pham";
 import { TheSoSanPham } from "@/components/san-pham/danh-sach/the-so-san-pham";
@@ -131,6 +132,8 @@ export function TrangDanhSachSanPham({ duLieu, onDienNhanh, children }: Props) {
     });
   };
   const chonViec = (k: KhoaViec) => dat({ viec: tt.viec === k ? null : k });
+  const chuaCoMa = duLieu.dongKhongKhopSku;
+  const { kyTinh } = duLieu.ky;
   const api: ApiTrangSanPham = { tt, dat, dongSanPham, baoDangSua, dongLoc: xemMa ? ma.sanPham : dongLoc, maDich, xongMaDich };
 
   return (
@@ -166,7 +169,6 @@ export function TrangDanhSachSanPham({ duLieu, onDienNhanh, children }: Props) {
           danhMuc={danhMuc}
           cauTrong={cauTrong}
           onXoaLoc={choXoaLoc}
-          dongKhongKhopSku={duLieu.dongKhongKhopSku}
           chuaBanKyNay={duLieu.theSo.soSanPhamCoBan === 0}
           dangChoServer={dangDoiKenh}
           onMo={moTuDongMa}
@@ -183,12 +185,20 @@ export function TrangDanhSachSanPham({ duLieu, onDienNhanh, children }: Props) {
           danhMuc={danhMuc}
           cauTrong={cauTrong}
           onXoaLoc={choXoaLoc}
-          dongKhongKhopSku={duLieu.dongKhongKhopSku}
           chuaBanKyNay={duLieu.theSo.soSanPhamCoBan === 0}
           dangChoServer={dangDoiKenh}
           onMo={moTuDongSanPham}
         />
       )}
+      {chuaCoMa ? (
+        <HangBanChuaCoMa
+          key={[kyTinh.tu, kyTinh.den, duLieu.thamSo.kenh, chuaCoMa.soDong, chuaCoMa.soCai, chuaCoMa.doanhThu].join("|")}
+          tong={chuaCoMa}
+          ky={kyTinh}
+          kenh={duLieu.thamSo.kenh}
+          coQuyenGiaVon={day}
+        />
+      ) : null}
       {children?.(api)}
     </div>
   );

@@ -15,7 +15,7 @@ export type PresetOption = { value: RangePreset; label: string };
 
 /**
  * Bộ preset ngày CHUẨN dùng chung mọi nơi có dải tab (picker toàn cục
- * Dashboard/Tài chính/Kênh/Báo cáo + bộ lọc /don-hang). Một nguồn duy nhất để
+ * Dashboard/Sản phẩm/Tài chính/Kênh + bộ lọc /don-hang). Một nguồn duy nhất để
  * các màn đồng bộ — thêm/bớt preset chỉ sửa ở đây.
  */
 export const DATE_RANGE_PRESETS: ReadonlyArray<PresetOption> = (

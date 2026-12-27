@@ -28,16 +28,17 @@ describe("taiKhoiChiTietDashboard", () => {
     expect(syncFind).not.toHaveBeenCalled();
   });
 
-  it("có san-pham:xem ⇒ chỉ tồn thấp được gọi", async () => {
+  it("có san-pham:xem ⇒ tải cả top sản phẩm lẫn tồn thấp, giữ nguyên mức che giá vốn", async () => {
     const r = await taiKhoiChiTietDashboard(nguoi("STAFF", "tong-quan:xem", "san-pham:xem"), range, { coQuyenGiaVon: false });
     expect(lowStock).toHaveBeenCalledTimes(1);
     expect(r.lowStock).not.toBeNull();
-    expect(r.productReport).toBeNull();
+    expect(productReport).toHaveBeenCalledExactlyOnceWith(range, undefined, { coQuyenGiaVon: false });
+    expect(r.productReport).not.toBeNull();
   });
 
-  it("có bao-cao:xem ⇒ top sản phẩm được tải; cai-dat:xem KHÔNG còn kéo trạng thái đồng bộ", async () => {
-    const r = await taiKhoiChiTietDashboard(nguoi("STAFF", "bao-cao:xem", "cai-dat:xem"), range, { coQuyenGiaVon: false });
-    expect(productReport).toHaveBeenCalledTimes(1);
+  it("cai-dat:xem KHÔNG còn kéo trạng thái đồng bộ, cũng không mở khối nào", async () => {
+    const r = await taiKhoiChiTietDashboard(nguoi("STAFF", "cai-dat:xem"), range, { coQuyenGiaVon: false });
+    expect(productReport).not.toHaveBeenCalled();
     expect(syncFind).not.toHaveBeenCalled();
     expect(Object.keys(r).sort()).toEqual(["lowStock", "productReport"]);
     expect(lowStock).not.toHaveBeenCalled();

@@ -5,7 +5,7 @@ import { ingestPancake, resetRawPancake, testPrisma } from "./ingest-raw";
 import { TEST_USER_EMAIL, TEST_USER_PASSWORD } from "./test-constants";
 
 /**
- * Phase 5 smoke — Dashboard / Báo cáo (P&L) / Kênh + drill-down `/kenh/:id`.
+ * Smoke — Dashboard / Lãi/Lỗ / Kênh + drill-down `/kenh/:id`.
  * Seed 1 đơn Shopee COMPLETED "hôm nay" (đơn gốc, không phải mirror kho) qua
  * chính luồng `/api/ingest/raw` (Bronze → Silver; không ghi Prisma tay để dựng dữ liệu
  * nghiệp vụ) — neo ngày "hôm nay" (không dùng fixture ngày cố định) để LUÔN rơi vào
@@ -87,7 +87,7 @@ async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL("/");
 }
 
-test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
+test.describe("Smoke — Dashboard / Lãi/Lỗ / Kênh", () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
   });
@@ -150,6 +150,13 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
     ).toBeVisible();
   });
 
+  test("/bao-cao (URL cũ) mở trang Sản phẩm, giữ kỳ; tab xu hướng mở Lãi/Lỗ, giữ kỳ", async ({ page }) => {
+    await page.goto("/bao-cao?tab=san-pham&kenh=shopee&tu=2026-06-01&den=2026-06-30");
+    await expect(page).toHaveURL(/\/san-pham\?kenh=shopee&tu=2026-06-01&den=2026-06-30$/);
+    await page.goto("/bao-cao?tab=xu-huong&range=last_month");
+    await expect(page).toHaveURL(/\/tai-chinh\?tab=loi-lo&range=last_month$/);
+  });
+
   test("/kenh hiện kênh Shopee trong bảng xếp hạng", async ({ page }) => {
     await page.goto("/kenh");
     await expect(page.getByText("Shopee", { exact: true }).filter({ visible: true }).first()).toBeVisible();
@@ -193,7 +200,7 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
   test("picker toàn cục theo kịp URL khi drill client-side đổi tu/den (không kẹt nhãn cũ)", async ({ page }) => {
     // Bug: DateRangeProvider chỉ đọc URL lúc mount → điều hướng soft đổi
     // ?tu=&den= không cập nhật nhãn picker. Kịch bản thật: drill dòng P&L (Giá vốn hàng bán)
-    // sang /bao-cao?tab=san-pham&tu=&den= — cùng là route áp picker toàn cục.
+    // sang /san-pham?tu=&den= — cùng là route áp picker toàn cục.
     await page.goto("/tai-chinh?tab=loi-lo");
     const picker = page.getByRole("group", { name: "Chọn khoảng thời gian" });
     await expect(picker).toBeVisible();
@@ -202,12 +209,12 @@ test.describe("Phase 5 smoke — Dashboard / Báo cáo / Kênh", () => {
     await expect(customLabel).toHaveCount(0);
 
     // Dòng "Giá vốn hàng bán" luôn hiện khi tháng có doanh thu (đơn seed hôm nay) → là Next
-    // <Link> (soft-nav, KHÔNG remount provider) sang /bao-cao?tab=san-pham gắn
+    // <Link> (soft-nav, KHÔNG remount provider) sang /san-pham gắn
     // tu/den = trọn tháng đang xem. Soft-nav là điều kiện ĐANG được kiểm: chỉ
     // effect sync (không phải mount effect) mới cập nhật nhãn — nếu dòng giá vốn đổi
     // thành full-reload, mount effect sẽ che mất effect sync hỏng.
     await page.getByRole("link", { name: "Giá vốn hàng bán" }).click();
-    await expect(page).toHaveURL(/\/bao-cao\?.*tab=san-pham/);
+    await expect(page).toHaveURL(/\/san-pham\?/);
     await expect(page).toHaveURL(/tu=\d{4}-\d{2}-\d{2}/);
 
     // Sau fix: picker nhận tu/den từ URL → nhãn "Tùy chọn" đổi thành khoảng ngày.

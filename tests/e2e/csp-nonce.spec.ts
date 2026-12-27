@@ -32,6 +32,8 @@ const CAC_TRANG = [
   "/san-pham?xem=ma",
   // Địa chỉ cũ, chỉ còn chuyển hướng.
   "/ton-kho",
+  "/bao-cao",
+  "/bao-cao?tab=xu-huong",
   "/tai-chinh",
   "/tai-chinh?tab=loi-lo",
   "/tai-chinh?tab=tien",
@@ -45,8 +47,6 @@ const CAC_TRANG = [
   "/tai-chinh/no-phai-tra",
   "/tai-chinh/no-phai-tra?tab=xac-nhan",
   "/tai-chinh/thung-rac",
-  "/bao-cao",
-  "/bao-cao?tab=xu-huong",
   "/chi-phi",
   "/cai-dat",
   "/kenh",
@@ -64,6 +64,8 @@ const CAC_TRANG = [
 const CHUYEN_HUONG: Record<string, RegExp> = {
   "/chi-phi": /\/tai-chinh\?tab=so-chi-phi$/,
   "/ton-kho": /\/san-pham\?xem=ma$/,
+  "/bao-cao": /\/san-pham$/,
+  "/bao-cao?tab=xu-huong": /\/tai-chinh\?tab=loi-lo$/,
 };
 
 async function login(page: Page): Promise<void> {

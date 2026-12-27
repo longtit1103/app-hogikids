@@ -51,7 +51,7 @@ const khong = () => {};
 describe("Ô chọn hiện nhãn, không hiện giá trị thô", () => {
   it("mọi <Select> trong src đều truyền items", () => {
     const the = moiTheSelect();
-    expect(the.length).toBeGreaterThanOrEqual(10); // lưới không được rỗng vì đổi đường import
+    expect(the.length).toBeGreaterThanOrEqual(8); // lưới không được rỗng vì đổi đường import
     expect(the.filter((t) => !t.coItems).map((t) => t.viTri)).toEqual([]);
   });
 

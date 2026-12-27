@@ -353,8 +353,8 @@ const dungKenhChiTiet = () =>
   KenhChiTietPage({ params: Promise.resolve({ id: "shopee" }), searchParams: Promise.resolve({}) });
 
 describe.each([
-  // Dashboard: thêm bao-cao + san-pham để các khối sản phẩm / tồn thấp cũng nằm trong cây bị quét.
-  { ten: "Dashboard /", quyen: ["tong-quan:xem", "bao-cao:xem", "san-pham:xem"] as Quyen[], dung: dungDashboard },
+  // Dashboard: thêm san-pham để các khối sản phẩm / tồn thấp cũng nằm trong cây bị quét.
+  { ten: "Dashboard /", quyen: ["tong-quan:xem", "san-pham:xem"] as Quyen[], dung: dungDashboard },
   { ten: "/kenh", quyen: ["kenh:xem"] as Quyen[], dung: dungKenh },
   { ten: "/kenh/[id]", quyen: ["kenh:xem"] as Quyen[], dung: dungKenhChiTiet },
 ])("$ten — che giá vốn ở tầng page", ({ quyen, dung }) => {

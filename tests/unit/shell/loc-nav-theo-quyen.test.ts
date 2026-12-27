@@ -15,10 +15,11 @@ describe("hrefDuocPhep", () => {
   it("mẫu Kho ⇒ đúng đơn hàng, sản phẩm", () => {
     expect(hrefDuocPhep(staff("don-hang:xem", "san-pham:xem"))).toEqual(["/don-hang", "/san-pham"]);
   });
-  it("chủ shop ⇒ đủ 7 mục + cài đặt + quản trị, không còn Tồn kho", () => {
+  it("chủ shop ⇒ đủ 6 mục + cài đặt + quản trị, không còn Tồn kho và Báo cáo", () => {
     const h = hrefDuocPhep({ role: "OWNER", quyen: new Set() });
-    expect(h).toHaveLength(9);
+    expect(h).toHaveLength(8);
     expect(h).not.toContain("/ton-kho");
+    expect(h).not.toContain("/bao-cao");
     expect(h).toContain("/cai-dat");
     expect(h.at(-1)).toBe("/quan-tri");
   });

@@ -48,7 +48,7 @@ type DateRangeContextValue = {
   preset: RangePreset | "custom";
   /** Resolved concrete [from, to] for the current selection. */
   range: DateRange;
-  /** Whether the current route is one that shows the global picker (Dashboard, Tài chính, Kênh*, Báo cáo, Marketing). */
+  /** Whether the current route is one that shows the global picker (Dashboard, Tài chính, Kênh*, Marketing, Sản phẩm). */
   isApplicableRoute: boolean;
   /** Người dùng CHỌN preset (today/7d/this_month/last_month…) — lưu làm lựa chọn đã lưu. */
   selectPreset: (preset: RangePreset) => void;
@@ -64,8 +64,8 @@ type DateRangeContextValue = {
 const DateRangeContext = createContext<DateRangeContextValue | null>(null);
 
 // Routes that show the global date-range picker: "/", "/tai-chinh",
-// "/kenh" (+ nested "/kenh/*"), "/bao-cao", "/marketing", "/san-pham". "/" is checked exactly elsewhere.
-const APPLICABLE_ROUTE_PREFIXES = ["/tai-chinh", "/kenh", "/bao-cao", "/marketing", "/san-pham"];
+// "/kenh" (+ nested "/kenh/*"), "/marketing", "/san-pham". "/" is checked exactly elsewhere.
+const APPLICABLE_ROUTE_PREFIXES = ["/tai-chinh", "/kenh", "/marketing", "/san-pham"];
 
 // Route con của tiền tố trên KHÔNG dùng kỳ: màn đồng bộ giá vốn làm việc trên giá vốn hiện hành (không theo kỳ), nên
 // không hiện thanh chọn kỳ. Kiểm TRƯỚC danh sách tiền tố vì `/san-pham/dong-bo-gia-von` khớp `startsWith("/san-pham/")`.

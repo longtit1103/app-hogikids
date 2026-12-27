@@ -104,58 +104,69 @@ const HAI_DONG = [dong({ id: "a", code: "HK-A" }), dong({ id: "b", code: "HK-B",
 const CAM_O_NHANH_CHE = ["Lãi đơn", "Đơn lỗ", "Thiếu giá vốn", "Lãi thấp nhất", "Lãi cao nhất", "the-so-lai"];
 
 describe("TheSoDonHang", () => {
+  it("thẻ Đơn có % hoàn/hủy trên mọi đơn đang lọc; đang lọc trạng thái hoặc không có đơn ⇒ không hiện %", () => {
+    const ve = (dangLocTrangThai: boolean, tong: Partial<TongDonHang> = {}) =>
+      renderToStaticMarkup(
+        <TheSoDonHang trang={trangDay(HAI_DONG, tong)} dangTim={false} dangLocTrangThai={dangLocTrangThai} khop={KHOP_TRON} hrefThieuGiaVon={null} />,
+      );
+    const nhieu = { soDon: 310, soHopLe: 289, soHoanHuy: 21 };
+    expect(ve(false, nhieu)).toContain("289 hợp lệ · 21 hoàn/hủy (6,8%)");
+    expect(ve(true, nhieu)).toContain("289 hợp lệ · 21 hoàn/hủy<");
+    expect(ve(false, { soDon: 0, soHopLe: 0, soHoanHuy: 0 })).toContain("0 hợp lệ · 0 hoàn/hủy<");
+  });
+
   it("không quyền giá vốn ⇒ không thẻ Lãi", () => {
-    const html = renderToStaticMarkup(<TheSoDonHang trang={trangChe(HAI_DONG)} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
+    const html = renderToStaticMarkup(<TheSoDonHang trang={trangChe(HAI_DONG)} dangTim={false} dangLocTrangThai={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
     expect(html).not.toContain("Lãi đơn");
     expect(html).not.toContain("the-so-lai");
     for (const id of ["the-so-don", "the-so-tien-hang", "the-so-thuc-nhan"]) expect(html).toContain(id);
   });
 
   it("có quyền ⇒ thẻ Lãi, số âm có dấu −", () => {
-    const duong = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
+    const duong = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} dangLocTrangThai={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
     expect(duong).toContain("the-so-lai");
     expect(duong).toContain("28.000 ₫");
 
-    const am = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG, { lai: -5_000 })} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
+    const am = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG, { lai: -5_000 })} dangTim={false} dangLocTrangThai={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
     expect(am).toContain("−5.000 ₫");
     expect(am).toContain("text-tq-xau-chu");
   });
 
   it("phí sàn / voucher mang số tiền ở title", () => {
-    const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
+    const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} dangLocTrangThai={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
     expect(html).toMatch(/data-testid="phi-san-tong" title="Phí sàn −80\.000 ₫"/);
     expect(html).toMatch(/data-testid="voucher-tong" title="Voucher −20\.000 ₫"/);
   });
 
   it("chú thích khớp / lệch bảng Lãi/Lỗ", () => {
-    const lech = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHONG_KHOP} hrefThieuGiaVon={null} />);
+    const lech = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} dangLocTrangThai={false} khop={KHONG_KHOP} hrefThieuGiaVon={null} />);
     expect(lech).toContain("<b>không</b> khớp bảng Lãi/Lỗ");
     expect(lech).toContain("3 đơn");
-    const khop = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
+    const khop = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} dangLocTrangThai={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />);
     expect(khop).toContain("khớp bảng Lãi/Lỗ");
     expect(khop).toContain("Lãi đơn = “Lợi nhuận gộp”.");
     expect(khop).not.toContain("<b>không</b>");
   });
 
   it("màn mặc định mọi trạng thái: chú thích nêu Lãi đơn = LN gộp − phí sàn đơn hoàn/hủy bằng số", () => {
-    const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHOP_MAC_DINH} hrefThieuGiaVon={null} />);
+    const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} dangLocTrangThai={false} khop={KHOP_MAC_DINH} hrefThieuGiaVon={null} />);
     expect(html).toContain("Lãi đơn = “Lợi nhuận gộp” − “Phí sàn đơn hoàn/hủy” (12.000 ₫).");
     expect(html).not.toContain("Đang lọc");
   });
 
   it("thẻ số thứ ba mang nhãn mới, không còn nhãn 'Thực nhận từ sàn' (số tính từ đơn, chưa phải tiền đã về)", () => {
-    const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHOP_MAC_DINH} hrefThieuGiaVon={null} />);
+    const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} dangLocTrangThai={false} khop={KHOP_MAC_DINH} hrefThieuGiaVon={null} />);
     expect(html).toMatch(/data-testid="the-so-thuc-nhan"[\s\S]*?Tiền sau voucher và phí sàn/);
     expect(html).not.toMatch(/>Thực nhận từ sàn</);
   });
 
   it("phí sàn đơn hoàn/hủy > 0 ⇒ số nhìn thấy trên thẻ Tiền sau voucher và phí sàn cho CẢ người không quyền giá vốn", () => {
     for (const trang of [trangDay(HAI_DONG), trangChe(HAI_DONG)]) {
-      const html = renderToStaticMarkup(<TheSoDonHang trang={trang} dangTim={false} khop={KHOP_MAC_DINH} hrefThieuGiaVon={null} />);
+      const html = renderToStaticMarkup(<TheSoDonHang trang={trang} dangTim={false} dangLocTrangThai={false} khop={KHOP_MAC_DINH} hrefThieuGiaVon={null} />);
       expect(html).toMatch(/data-testid="phi-san-hoan-huy-tong"[^>]*>phí sàn đơn hoàn\/hủy −12\.000 ₫</);
     }
     const khongCo = renderToStaticMarkup(
-      <TheSoDonHang trang={trangChe(HAI_DONG, { phiSanGiuHoanHuy: 0 })} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />,
+      <TheSoDonHang trang={trangChe(HAI_DONG, { phiSanGiuHoanHuy: 0 })} dangTim={false} dangLocTrangThai={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />,
     );
     expect(khongCo).not.toContain("phi-san-hoan-huy-tong");
   });
@@ -163,7 +174,7 @@ describe("TheSoDonHang", () => {
   it("tập chỉ gồm đơn hoàn/hủy: thấy ngay số phí sàn đơn hoàn/hủy thay vì chỉ '—'", () => {
     const chiHoanHuy = { soDon: 2, soHopLe: 0, soHoanHuy: 2, tienHang: 0, voucher: 0, phiSan: 0, thucNhan: 0, phiSanGiuHoanHuy: 26_000 };
     const html = renderToStaticMarkup(
-      <TheSoDonHang trang={trangChe([], chiHoanHuy)} dangTim={false} khop={KHOP_HOAN_HUY} hrefThieuGiaVon={null} />,
+      <TheSoDonHang trang={trangChe([], chiHoanHuy)} dangTim={false} dangLocTrangThai={false} khop={KHOP_HOAN_HUY} hrefThieuGiaVon={null} />,
     );
     expect(html).toContain("phí sàn đơn hoàn/hủy −26.000 ₫");
     expect(html).toContain("(26.000 ₫) khớp dòng “Phí sàn đơn hoàn/hủy”");
@@ -171,7 +182,7 @@ describe("TheSoDonHang", () => {
 
   it("biên âm trên thẻ dùng dấu trừ U+2212, không gạch nối ASCII", () => {
     const html = renderToStaticMarkup(
-      <TheSoDonHang trang={trangDay(HAI_DONG, { lai: -50_000 })} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />,
+      <TheSoDonHang trang={trangDay(HAI_DONG, { lai: -50_000 })} dangTim={false} dangLocTrangThai={false} khop={KHOP_TRON} hrefThieuGiaVon={null} />,
     );
     expect(html).toContain("biên −12,5%");
     expect(html).not.toMatch(/biên -/);
@@ -181,7 +192,7 @@ describe("TheSoDonHang", () => {
     const co = renderToStaticMarkup(
       <TheSoDonHang
         trang={trangDay(HAI_DONG, { soDonThieuGiaVon: 3 })}
-        dangTim={false}
+        dangTim={false} dangLocTrangThai={false}
         khop={KHOP_TRON}
         hrefThieuGiaVon="/don-hang?loc=thieu_gv"
       />,
@@ -189,13 +200,13 @@ describe("TheSoDonHang", () => {
     expect(co).toContain("⚠ 3 đơn thiếu giá vốn — lãi đang cao hơn thực tế");
     expect(co).toMatch(/href="\/don-hang\?loc=thieu_gv"[^>]*data-testid="canh-bao-thieu-gia-von"|data-testid="canh-bao-thieu-gia-von"[^>]*href="\/don-hang\?loc=thieu_gv"/);
     const khong = renderToStaticMarkup(
-      <TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} khop={KHOP_TRON} hrefThieuGiaVon="/don-hang?loc=thieu_gv" />,
+      <TheSoDonHang trang={trangDay(HAI_DONG)} dangTim={false} dangLocTrangThai={false} khop={KHOP_TRON} hrefThieuGiaVon="/don-hang?loc=thieu_gv" />,
     );
     expect(khong).not.toContain("thiếu giá vốn");
   });
 
   it("đang tìm ⇒ ghi 'không so kỳ khi đang tìm', không huy hiệu", () => {
-    const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim khop={KHONG_KHOP} hrefThieuGiaVon={null} />);
+    const html = renderToStaticMarkup(<TheSoDonHang trang={trangDay(HAI_DONG)} dangTim dangLocTrangThai={false} khop={KHONG_KHOP} hrefThieuGiaVon={null} />);
     expect(html).toContain("không so kỳ khi đang tìm");
   });
 
@@ -204,7 +215,7 @@ describe("TheSoDonHang", () => {
     const co = renderToStaticMarkup(
       <TheSoDonHang
         trang={{ ...trang, kyTruoc: { nhan: "tháng trước", tong: { ...TONG_DAY, soDon: 2 } } } as TrangDonHang}
-        dangTim={false}
+        dangTim={false} dangLocTrangThai={false}
         khop={KHOP_TRON}
         hrefThieuGiaVon={null}
       />,

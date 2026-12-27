@@ -187,7 +187,7 @@ function sheetThongTin(du: ThongTinXuat, so: SoDongFile, ghiChuRieng: readonly s
   for (const c of ghiChuRieng) muc.push(["Chú thích", c]);
   if (du.dongKhongKhopSku) {
     const k = du.dongKhongKhopSku;
-    muc.push(["Chú thích", `${k.soDong} dòng hàng (${k.soCai} cái) trong kỳ chưa khớp SKU nên không nằm trong bảng.`]);
+    muc.push(["Chú thích", `${k.soDong} dòng hàng (${k.soCai} cái) bán trong kỳ chưa có mã nên không nằm trong bảng.`]);
   }
   return {
     name: TEN_SHEET_THONG_TIN,

@@ -12,7 +12,6 @@ const NHAN_MODULE: Record<Module, string> = {
   "san-pham": "Sản phẩm",
   kenh: "Kênh bán",
   marketing: "Marketing",
-  "bao-cao": "Báo cáo",
   "tai-chinh-loi-lo": "Tài chính — Lãi/Lỗ",
   "tai-chinh-dong-tien": "Tài chính — Dòng tiền",
   "tai-chinh-so-quy": "Tài chính — Sổ quỹ",

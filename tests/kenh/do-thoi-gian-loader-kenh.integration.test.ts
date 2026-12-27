@@ -24,7 +24,7 @@ const DAU_VAO = {
   rangeGoc: { from: startOfDay(RANGE.from), to: endOfDay(RANGE.to) },
   now: NOW,
   quyen: { coQuyenGiaVon: true },
-  quyenThaoTac: { suaChiPhi: true, xemCaiDat: true },
+  quyenThaoTac: { suaChiPhi: true, xemCaiDat: true, xemSanPham: true },
 };
 const KY = { tu: "2026-06-01", den: "2026-06-30" };
 const NHAN = "đo loader kênh";

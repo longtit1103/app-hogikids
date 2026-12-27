@@ -20,7 +20,7 @@ export async function bangSanPhamKenh(
   range: DateRange,
   kenhId: string,
   kenhKhac: readonly ThongTinKenh[],
-  hrefXemTatCa: string,
+  hrefXemTatCa: string | null,
   quyen: QuyenGiaVon & { coQuyenGiaVon: true }
 ): Promise<BangSanPhamKenh> {
   const kq = await laiSanPhamTheoKenh(range, [kenhId, ...kenhKhac.map((k) => k.id)], quyen);
@@ -50,8 +50,8 @@ export async function bangSanPhamKenh(
 export async function bangSanPhamKenhChe(
   range: DateRange,
   kenhId: string,
-  hrefXemTatCa: string
-): Promise<{ dong: DongSanPhamKenhCheTruong[]; demChip: { chay: number }; hrefXemTatCa: string }> {
+  hrefXemTatCa: string | null
+): Promise<{ dong: DongSanPhamKenhCheTruong[]; demChip: { chay: number }; hrefXemTatCa: string | null }> {
   const kq = await laiSanPhamTheoKenh(range, [kenhId], { coQuyenGiaVon: false });
   const dong = (kq.theoKenh.get(kenhId) ?? []).map((d) => ({
     productId: d.productId,

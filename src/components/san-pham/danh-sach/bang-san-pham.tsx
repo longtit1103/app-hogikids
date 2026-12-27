@@ -4,14 +4,14 @@
  * Khi đang đổi kênh (chờ server) bảng mờ đi và `aria-busy` bật.
  */
 import type { DongHienThi } from "@/components/san-pham/danh-sach/kieu-xem-san-pham";
-import { CauChuaBan, GhiChuKhongKhopSku, KhungBangSanPham } from "@/components/san-pham/danh-sach/khung-bang-san-pham";
+import { CauChuaBan, KhungBangSanPham } from "@/components/san-pham/danh-sach/khung-bang-san-pham";
 import { HangSanPham, HangTongSanPham } from "@/components/san-pham/danh-sach/hang-san-pham";
 import { PhanTrangSanPham } from "@/components/san-pham/danh-sach/phan-trang-san-pham";
 import { TieuDeBangSanPham } from "@/components/san-pham/danh-sach/tieu-de-bang-san-pham";
 import type { TongLoc } from "@/components/san-pham/danh-sach/tong-loc-san-pham";
 import { TrangTrongSanPham } from "@/components/san-pham/danh-sach/trang-trong-san-pham";
 import type { DatTrangThaiSanPham } from "@/components/san-pham/danh-sach/use-trang-thai-san-pham-url";
-import type { DongKhongKhopSku, TrangThaiUrlSanPham } from "@/lib/san-pham/kieu-du-lieu-san-pham";
+import type { TrangThaiUrlSanPham } from "@/lib/san-pham/kieu-du-lieu-san-pham";
 
 type Props = {
   tt: Pick<TrangThaiUrlSanPham, "xep" | "chieu">;
@@ -27,14 +27,13 @@ type Props = {
   cauTrong?: string;
   /** Có nút "Xoá bộ lọc" (chỉ khi đang có bộ lọc). */
   onXoaLoc?: () => void;
-  dongKhongKhopSku: DongKhongKhopSku | null;
   /** Không sản phẩm nào có số bán trong kỳ (theo kênh đang chọn) — vẫn hiện bảng vì tồn kho còn dùng được. */
   chuaBanKyNay: boolean;
   dangChoServer: boolean;
   onMo: (id: string) => void;
 };
 
-export function BangSanPham({ tt, dat, day, dongTrang, tong, trang, tongTrang, danhMuc, cauTrong, onXoaLoc, dongKhongKhopSku, chuaBanKyNay, dangChoServer, onMo }: Props) {
+export function BangSanPham({ tt, dat, day, dongTrang, tong, trang, tongTrang, danhMuc, cauTrong, onXoaLoc, chuaBanKyNay, dangChoServer, onMo }: Props) {
   return (
     <KhungBangSanPham dangChoServer={dangChoServer}>
       {cauTrong !== undefined ? (
@@ -50,7 +49,6 @@ export function BangSanPham({ tt, dat, day, dongTrang, tong, trang, tongTrang, d
           {day ? (
             <p className="m-0 hidden px-4 pt-2.5 text-xs text-tq-chu-phu lg:@max-[999px]/bang:block">Giá vốn từng cỡ/màu: bấm vào sản phẩm để xem và sửa.</p>
           ) : null}
-          {dongKhongKhopSku ? <GhiChuKhongKhopSku dong={dongKhongKhopSku} /> : null}
           <PhanTrangSanPham trang={trang} tongTrang={tongTrang} tong={tong.soSanPham} soDongTrang={dongTrang.length} onDoi={(t) => dat({ trang: t })} />
         </>
       )}

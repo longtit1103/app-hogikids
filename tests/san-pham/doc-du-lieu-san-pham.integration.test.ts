@@ -187,6 +187,10 @@ describe("đơn không hợp lệ không lọt", () => {
     const lạ = nay.get(UNMATCHED_PRODUCT_ID);
     expect(d.dongKhongKhopSku).toEqual({ soDong: 2, soCai: lạ?.soldQty, doanhThu: lạ?.revenue });
     expect(d.dongKhongKhopSku).toEqual({ soDong: 2, soCai: 3, doanhThu: 38_000 + 36_000 });
+    // Ghi chú theo kênh đang chọn, như mọi số khác trên trang.
+    expect((await docDayDu("shopee")).dongKhongKhopSku).toEqual({ soDong: 1, soCai: 1, doanhThu: 38_000 });
+    expect((await docDayDu("direct")).dongKhongKhopSku).toEqual({ soDong: 1, soCai: 2, doanhThu: 36_000 });
+    expect((await docDayDu("tiktok")).dongKhongKhopSku).toBeNull();
   });
 });
 

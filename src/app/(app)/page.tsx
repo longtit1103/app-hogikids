@@ -14,7 +14,7 @@ import { docLuaChonDaLuu } from "@/lib/date-range-cookie-server";
 import { prisma } from "@/lib/prisma";
 import { yeuCauQuyenTrang } from "@/lib/quyen/cong-trang";
 import { coQuyen } from "@/lib/quyen/nguoi-dung-phien";
-import { giuKyTuThamSo, hrefDaBanThieuGiaVon } from "@/lib/san-pham/tham-so-san-pham";
+import { giuKyTuThamSo } from "@/lib/san-pham/tham-so-san-pham";
 import { taiDuLieuTrangChu } from "@/lib/trang-chu/tai-du-lieu-trang-chu";
 
 type SearchParams = { tu?: string; den?: string; range?: string };
@@ -42,14 +42,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const range = resolveRangeFromParams({ tu: sp.tu, den: sp.den, range: sp.range }, new Date(), await docLuaChonDaLuu());
   const du = await taiDuLieuTrangChu(nd, range, new Date());
   // Kỳ trên URL đi theo link sang `/san-pham` (cùng thứ tự giải kỳ: URL → cookie): vắng thì trang đích tự đọc cookie.
-  const hrefThieuGiaVon = hrefDaBanThieuGiaVon(giuKyTuThamSo(sp));
+  const giuKy = giuKyTuThamSo(sp);
 
   // Link sang Lãi/Lỗ trong "Tiền bán hàng đi đâu" chỉ khi có khối này (đã qua quyền giá vốn) ∧ vào được tab.
   const choPhepXemLoiLo = du.tienDiDau !== null && coQuyen(nd, "tai-chinh-loi-lo:xem");
 
   const khoiDuoi = [
-    du.banChay && <BanChay key="ban-chay" rows={du.banChay} hrefDuocPhep={hrefs} />,
-    du.laiNenDay && <LaiNhieuNenDay key="lai-nen-day" du={du.laiNenDay} hrefDuocPhep={hrefs} hrefThieuGiaVon={hrefThieuGiaVon} />,
+    du.banChay && <BanChay key="ban-chay" rows={du.banChay} hrefDuocPhep={hrefs} giuKy={giuKy} />,
+    du.laiNenDay && <LaiNhieuNenDay key="lai-nen-day" du={du.laiNenDay} hrefDuocPhep={hrefs} giuKy={giuKy} />,
     du.sapHet && <SapHetHang key="sap-het" rows={du.sapHet.rows} total={du.sapHet.total} hrefDuocPhep={hrefs} />,
   ].filter(Boolean);
   // Các khối còn lại chia đều hàng (3 khối → mỗi khối 4/12).

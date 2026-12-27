@@ -156,12 +156,13 @@ export const BANG_QUYEN_MONG_DOI: Readonly<Record<string, CongMongDoiCoKieu>> = 
   "src/app/api/backup/route.ts#POST": "CHU_SHOP",
   "src/app/api/restore/route.ts#POST": "CHU_SHOP",
   "src/app/api/restore/cat-phien/route.ts#POST": "CHU_SHOP",
-  "src/app/api/export/bao-cao/route.ts#GET": ["bao-cao:xem", "tai-chinh-loi-lo:xem"],
+  "src/app/api/export/bao-cao/route.ts#GET": "tai-chinh-loi-lo:xem",
   "src/app/api/export/don-hang/route.ts#GET": "don-hang:xem",
   "src/app/api/export/gia-von/route.ts#GET": "san-pham:xem",
   "src/app/api/export/so-quy/route.ts#GET": "tai-chinh-so-quy:xem",
   "src/app/api/export/san-pham/route.ts#GET": "san-pham:xem",
   "src/app/api/san-pham/chi-tiet/route.ts#GET": "san-pham:xem",
+  "src/app/api/san-pham/chua-co-ma/route.ts#GET": "san-pham:xem",
   "src/app/api/san-pham/dien-nhanh/route.ts#GET": "san-pham:sua",
 
   // ── Chỉ-test, CHỈ có trong bản build e2e cổng ghi (`E2E_CONG_GHI_BUILD=1`; build thường Next bỏ qua đuôi
@@ -181,7 +182,7 @@ export const BANG_QUYEN_MONG_DOI: Readonly<Record<string, CongMongDoiCoKieu>> = 
   "src/app/(app)/layout.tsx#default": "CHI_DANG_NHAP",
   "src/app/(app)/khong-co-quyen/page.tsx#default": "CHI_DANG_NHAP",
   "src/app/(app)/page.tsx#default": "tong-quan:xem",
-  "src/app/(app)/bao-cao/page.tsx#default": "bao-cao:xem",
+  "src/app/(app)/bao-cao/page.tsx#default": "CHI_DANG_NHAP",
   "src/app/(app)/cai-dat/page.tsx#default": "cai-dat:xem",
   "src/app/(app)/don-hang/page.tsx#default": "don-hang:xem",
   "src/app/(app)/kenh/page.tsx#default": "kenh:xem",
@@ -189,6 +190,7 @@ export const BANG_QUYEN_MONG_DOI: Readonly<Record<string, CongMongDoiCoKieu>> = 
   "src/app/(app)/marketing/page.tsx#default": "marketing:xem",
   "src/app/(app)/san-pham/page.tsx#default": "san-pham:xem",
   "src/app/(app)/san-pham/dong-bo-gia-von/page.tsx#default": "san-pham:sua",
+  "src/app/(app)/san-pham/nhap-xuat/page.tsx#default": "san-pham:xem",
   "src/app/(app)/ton-kho/page.tsx#default": "san-pham:xem",
   "src/app/(app)/tai-chinh/page.tsx#default": [
     "tai-chinh-loi-lo:xem",

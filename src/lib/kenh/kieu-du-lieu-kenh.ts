@@ -259,15 +259,15 @@ export type BangSanPhamKenh = {
   demChip: Record<ChipSanPham, number>;
   /** Kênh khác cho cột "Ở kênh khác" (kênh đang bật trừ kênh đang xem, `sortOrder`). */
   kenhKhac: Pick<ThongTinKenh, "id" | "ten" | "mau">[];
-  /** `/bao-cao?kenh=…&tu=…&den=…` ("Xem tất cả ở Báo cáo ›"). */
-  hrefXemTatCa: string;
+  /** `/san-pham?kenh=…&tu=…&den=…` ("Xem tất cả ở Sản phẩm ›"); `null` khi người xem không vào được trang đó. */
+  hrefXemTatCa: string | null;
 };
 
 export type BangSanPhamKenhChe = {
   /** Top `GIOI_HAN_SAN_PHAM_KENH` theo số lượng (chỉ chip "Bán chạy"). */
   dong: DongSanPhamKenhChe[];
   demChip: { chay: number };
-  hrefXemTatCa: string;
+  hrefXemTatCa: string | null;
 };
 
 // ─── Tab Đơn hàng / Chi phí quảng cáo (B7) ───────────────────────────────────────────────────────────────
@@ -306,6 +306,8 @@ export type QuyenThaoTacKenh = {
   suaChiPhi: boolean;
   /** `cai-dat:xem` — link "Sửa kênh trong Cài đặt" / "Chưa có kênh nào đang bật". */
   xemCaiDat: boolean;
+  /** `san-pham:xem` — link từ khối "Sản phẩm trên kênh này" sang trang Sản phẩm. */
+  xemSanPham: boolean;
 };
 
 export type DuLieuSoKenh = {

@@ -21,7 +21,7 @@ export const VAI_TRO_MAU: Record<MaVaiTroMau, { ten: string; quyen: readonly Quy
     quyen: [
       "tong-quan:xem",
       "don-hang:xem",
-      "bao-cao:xem",
+      "san-pham:xem",
       "tai-chinh-loi-lo:xem",
       "tai-chinh-dong-tien:xem",
       "tai-chinh-dong-tien:sua",
@@ -35,7 +35,7 @@ export const VAI_TRO_MAU: Record<MaVaiTroMau, { ten: string; quyen: readonly Quy
   },
   marketing: {
     ten: "Marketing",
-    quyen: ["tong-quan:xem", "don-hang:xem", "kenh:xem", "marketing:xem", "marketing:sua", "bao-cao:xem"],
+    quyen: ["tong-quan:xem", "don-hang:xem", "san-pham:xem", "kenh:xem", "marketing:xem", "marketing:sua"],
   },
   // Chỉ đọc toàn bộ; muốn sửa module nào thì tick thêm `:sua` trên form.
   "dong-so-huu": {

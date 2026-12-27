@@ -100,7 +100,7 @@ export function mauDinhKySinhChoThang(activeFrom: Date | null, month: Date): boo
  * Sinh Expense định kỳ cho một tháng (mặc định tháng hiện tại) — LAZY +
  * IDEMPOTENT: mỗi RecurringExpense.active sinh TỐI ĐA 1 Expense/tháng.
  *
- * Gọi ở đầu mỗi màn cần dữ liệu chi phí (`/chi-phi`, `/bao-cao`, `/`, cả lượt
+ * Gọi ở đầu mỗi màn cần dữ liệu chi phí (`/tai-chinh`, `/kenh`, `/`, cả lượt
  * tải sẵn tab). Trả về SỐ Expense THẬT SỰ vừa chèn trong lần gọi này (0 nếu đã đủ
  * hoặc lượt song song đã chèn trước).
  *

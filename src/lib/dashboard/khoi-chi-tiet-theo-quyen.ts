@@ -3,8 +3,7 @@
  * module đó; thiếu quyền ⇒ KHÔNG query, trả `null` (trang không dựng thẻ). Khối tổng (thẻ số, biểu đồ,
  * tiền đi đâu, theo kênh) thuộc `tong-quan:xem` nên không đi qua đây.
  *
- * - top sản phẩm (doanh thu + số bán từng mã) ⇒ `bao-cao:xem` (cùng nguồn tab Sản phẩm ở /bao-cao)
- * - tồn thấp ⇒ `san-pham:xem` (người xem được trang Sản phẩm vốn đã thấy tồn)
+ * Cả hai cần `san-pham:xem`: người xem được trang Sản phẩm vốn đã thấy doanh thu + số bán từng mã và tồn.
  *
  * Trạng thái đồng bộ KHÔNG còn ở trang chủ (spec trang chủ §2 — chỉ ở `/cai-dat`).
  */
@@ -20,9 +19,10 @@ export async function taiKhoiChiTietDashboard(
   range: DateRange,
   quyenGiaVon: QuyenGiaVon,
 ) {
+  if (!coQuyen(nd, "san-pham:xem")) return { productReport: null, lowStock: null };
   const [productReport, lowStock] = await Promise.all([
-    coQuyen(nd, "bao-cao:xem") ? computeProductReport(range, undefined, quyenGiaVon) : null,
-    coQuyen(nd, "san-pham:xem") ? getLowStockPreview(SO_DONG_KHOI_DUOI) : null,
+    computeProductReport(range, undefined, quyenGiaVon),
+    getLowStockPreview(SO_DONG_KHOI_DUOI),
   ]);
   return { productReport, lowStock };
 }

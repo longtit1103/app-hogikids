@@ -90,7 +90,7 @@ export async function taiDuLieuTrangChu(nd: NguoiDung, range: DateRange, now: Da
     taiKhoiChiTietDashboard(nd, kyTinh, quyen),
   ]);
   const { productReport, lowStock } = khoi;
-  // Tô đỏ cột Tồn của "Lãi nhiều – nên đẩy" — chỉ cần khi khối đó có mặt (đủ bao-cao + giá vốn).
+  // Tô đỏ cột Tồn của "Lãi nhiều – nên đẩy" — chỉ cần khi khối đó có mặt (đủ quyền Sản phẩm + giá vốn).
   const tonThap = productReport?.coQuyenGiaVon ? await docSanPhamCoBienTheTonThap() : null;
 
   const ngayDangXem = bd.motNgay ? format(range.from, "yyyy-MM-dd") : null;

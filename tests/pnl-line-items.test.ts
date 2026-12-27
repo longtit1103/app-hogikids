@@ -52,7 +52,7 @@ describe("buildPnlLineItems — nhãn + href", () => {
   });
 
   it("COGS vẫn trỏ báo cáo sản phẩm; doanh thu gộp trỏ đơn hàng", () => {
-    expect(byId.get("cogs")?.href).toBe("/bao-cao?tab=san-pham");
+    expect(byId.get("cogs")?.href).toBe("/san-pham");
     expect(byId.get("revenue")?.href).toBe("/don-hang");
   });
 

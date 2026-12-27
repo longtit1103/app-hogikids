@@ -1,6 +1,5 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  BarChart3,
   LayoutDashboard,
   Megaphone,
   Package,
@@ -21,7 +20,7 @@ export type NavItem = {
 };
 
 /**
- * The 7 primary sidebar destinations (SETTINGS_NAV_ITEM below is pinned apart).
+ * The 6 primary sidebar destinations (SETTINGS_NAV_ITEM below is pinned apart).
  * Intentionally has NO badge/count fields — counts come from the server as props.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -31,7 +30,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/tai-chinh", label: "Tài chính", icon: Wallet },
   { href: "/kenh", label: "Kênh", icon: Megaphone },
   { href: "/marketing", label: "Marketing", icon: TrendingUp },
-  { href: "/bao-cao", label: "Báo cáo", icon: BarChart3 },
 ];
 
 /** Pinned separately at the sidebar bottom, above the user block. */
@@ -41,7 +39,7 @@ export const SETTINGS_NAV_ITEM: NavItem = {
   icon: Settings,
 };
 
-/** Mục Quản trị tài khoản — chỉ chủ shop, ghim cạnh Cài đặt (không nằm trong 7 mục chính). */
+/** Mục Quản trị tài khoản — chỉ chủ shop, ghim cạnh Cài đặt (không nằm trong 6 mục chính). */
 export const QUAN_TRI_NAV_ITEM: NavItem = {
   href: "/quan-tri",
   label: "Quản trị",
@@ -97,7 +95,6 @@ export const QUYEN_THEO_HREF: Record<string, { quyen?: readonly Quyen[]; chuShop
   },
   "/kenh": { quyen: ["kenh:xem"] },
   "/marketing": { quyen: ["marketing:xem"] },
-  "/bao-cao": { quyen: ["bao-cao:xem"] },
   "/cai-dat": { quyen: ["cai-dat:xem"] },
   "/quan-tri": { chuShop: true },
 };

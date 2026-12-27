@@ -15,7 +15,7 @@ import { ORDER_STATUS_META } from "@/lib/orders/order-status-meta";
  * cộng lại ra số trên dòng P&L (mất trung thực số liệu).
  *
  * Mỗi đích có schema query RIÊNG nên tên param ngày không giống nhau:
- * `/tai-chinh` + `/bao-cao` đọc range toàn cục (`tu`/`den`), còn `/don-hang`
+ * `/tai-chinh` + `/san-pham` đọc range toàn cục (`tu`/`den`), còn `/don-hang`
  * dùng bộ lọc riêng của nó (`ngay_tu`/`ngay_den`). Đích không nằm trong bảng
  * `DRILL_TARGETS` trả href nguyên vẹn.
  *
@@ -75,8 +75,7 @@ type DrillTarget = {
  */
 const DRILL_TARGETS: readonly DrillTarget[] = [
   { base: "/tai-chinh", fromParam: "tu", toParam: "den" },
-  { base: "/bao-cao", fromParam: "tu", toParam: "den" },
-  // Dòng COGS của Lãi/Lỗ trỏ `?loc=da_ban_thieu_gia_von` — nhóm đó tính THEO KỲ, nên phải mang kỳ của dòng vừa bấm
+  // Dòng COGS của Lãi/Lỗ trỏ `/san-pham` và `?loc=da_ban_thieu_gia_von` — số bên đó tính THEO KỲ, nên phải mang kỳ của dòng vừa bấm
   // (không thì trang mở theo kỳ đã lưu và số mã lệch cảnh báo COGS ngay trên dòng). Màn đồng bộ giá vốn không theo kỳ.
   { base: "/san-pham", fromParam: "tu", toParam: "den", loaiTru: ["/san-pham/dong-bo-gia-von"] },
   {

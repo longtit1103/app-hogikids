@@ -14,8 +14,8 @@ describe("4 tab chính của thanh tab dưới", () => {
     expect(laTrangTabChinh("/san-pham")).toBe(true);
     expect(laTrangTabChinh("/san-pham/dong-bo-gia-von")).toBe(true);
   });
-  it("laTrangTabChinh: Kênh/Marketing/Báo cáo/Cài đặt ⇒ thuộc 'Thêm'", () => {
-    for (const p of ["/kenh/abc", "/marketing", "/bao-cao", "/cai-dat"]) {
+  it("laTrangTabChinh: Kênh/Marketing/Cài đặt ⇒ thuộc 'Thêm'", () => {
+    for (const p of ["/kenh/abc", "/marketing", "/cai-dat"]) {
       expect(laTrangTabChinh(p), p).toBe(false);
     }
   });

@@ -155,7 +155,7 @@ beforeEach(() => {
 
 describe("taiDuLieuTrangChu — che giá vốn", () => {
   it("(a) thiếu quyền giá vốn ⇒ DTO không chứa số canh, tienDiDau/laiNenDay null, không đọc tồn thấp theo SP", async () => {
-    const nd = nguoi("STAFF", "tong-quan:xem", "bao-cao:xem", "san-pham:xem");
+    const nd = nguoi("STAFF", "tong-quan:xem", "san-pham:xem");
     const du = await taiDuLieuTrangChu(nd, resolveRangePreset("this_month", NOW), NOW);
     const json = JSON.stringify(du);
     expect(soCanhTrong(json)).toEqual([]);

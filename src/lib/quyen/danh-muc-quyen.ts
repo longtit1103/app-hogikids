@@ -14,7 +14,6 @@ export const MODULES = [
   "san-pham",
   "kenh",
   "marketing",
-  "bao-cao",
   "tai-chinh-loi-lo",
   "tai-chinh-dong-tien",
   "tai-chinh-so-quy",
@@ -23,7 +22,7 @@ export const MODULES = [
 ] as const;
 export type Module = (typeof MODULES)[number];
 
-/** Module có thao tác ghi. Module còn lại (đơn hàng, báo cáo…) là view read-only ⇒ chỉ `xem`. */
+/** Module có thao tác ghi. Module còn lại (đơn hàng, kênh…) là view read-only ⇒ chỉ `xem`. */
 export const MODULE_CO_SUA = [
   "san-pham",
   "marketing",
@@ -56,7 +55,6 @@ const NHAN_MODULE: Record<Module, string> = {
   "san-pham": "Sản phẩm",
   kenh: "Kênh bán",
   marketing: "Marketing",
-  "bao-cao": "Báo cáo",
   "tai-chinh-loi-lo": "Tài chính — Lãi/Lỗ",
   "tai-chinh-dong-tien": "Tài chính — Dòng tiền",
   "tai-chinh-so-quy": "Tài chính — Sổ quỹ",

@@ -43,6 +43,7 @@ npx prisma generate > /dev/null
 npx prisma migrate deploy > /dev/null
 npx prisma db seed > /dev/null 2>&1 || true   # kênh + danh mục + tài khoản chủ shop (idempotent)
 npx tsx scripts/seed-preview-san-pham.ts
+npx tsx scripts/seed-preview-nhap-xuat-kho.ts   # lịch sử kho cho /san-pham/nhap-xuat, dựa trên các mã vừa sinh
 
 echo "▶️  Mở http://${HOST}:${PORT}/san-pham  (Ctrl+C để dừng)."
 exec npx next dev -p "$PORT" -H "$HOST"

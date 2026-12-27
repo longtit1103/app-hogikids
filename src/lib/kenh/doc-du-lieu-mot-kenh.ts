@@ -26,6 +26,7 @@ import { veTrangCuoiNeuVuot } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { getOrderListPage, ORDER_PAGE_SIZE } from "@/lib/queries/orders";
 import { hoanHuyTach } from "@/lib/reports/hoan-huy-tach";
+import { hrefSanPham, TRANG_THAI_MAC_DINH } from "@/lib/san-pham/tham-so-san-pham";
 
 const diemCuaKenh = (soLieu: SoLieuKenh, kenhId: string): DiemNgayKenh[] =>
   soLieu.chuoiNgay.theoKenh.get(kenhId) ?? chuoiNgayRong(soLieu.chuoiNgay.ngay);
@@ -79,8 +80,8 @@ export const docDuLieuMotKenh: DocDuLieuMotKenh = async ({ rangeGoc, now, quyen,
     dongKenhTrongKy(soNay, kenh, ky.kyTinh),
     dongKenhTrongKy(soTruoc, kenh, ky.kySoSanh),
   ]);
-  const kyBaoCao = serializeDateRange(ky.kyTinh);
-  const hrefXemTatCa = `/bao-cao?${new URLSearchParams({ kenh: kenhId, tu: kyBaoCao.tu, den: kyBaoCao.den })}`;
+  const kyXem = serializeDateRange(ky.kyTinh);
+  const hrefXemTatCa = quyenThaoTac.xemSanPham ? hrefSanPham({ ...TRANG_THAI_MAC_DINH, kenh: kenhId }, kyXem) : null;
 
   const chung = {
     ky: ky.thongTin,

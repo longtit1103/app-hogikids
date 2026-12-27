@@ -16,7 +16,7 @@ import { chiaChiPhi } from "@/lib/trang-chu/chia-chi-phi";
 import type { OrderStatus } from "@/generated/prisma/client";
 
 /**
- * Chuỗi thời gian theo NGÀY cho các biểu đồ Dashboard/Kênh/Báo cáo. Mọi hàm ở
+ * Chuỗi thời gian theo NGÀY cho các biểu đồ Dashboard/Kênh. Mọi hàm ở
  * đây dùng LẠI `calcPnlCore` / predicate đơn hợp lệ của pnl.ts — KHÔNG viết lại
  * công thức tiền.
  *

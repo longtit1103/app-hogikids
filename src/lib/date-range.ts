@@ -16,7 +16,7 @@ import {
 
 /**
  * A closed date interval [from, to] used by every report/list screen that
- * has the global date-range picker (Dashboard, Chi phí, Kênh, Báo cáo).
+ * has the global date-range picker (Dashboard, Sản phẩm, Tài chính, Kênh, Marketing).
  *
  * The whole app anchors to Asia/Ho_Chi_Minh. In prod the container runs with
  * `TZ=Asia/Ho_Chi_Minh`, and dev is already UTC+7, so date-fns' local-time

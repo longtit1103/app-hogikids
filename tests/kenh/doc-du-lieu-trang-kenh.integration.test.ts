@@ -33,7 +33,7 @@ const dauVao = (nd: NguoiDung) => ({
   rangeGoc: RANGE_GOC,
   now: NOW,
   quyen: quyenGiaVonCua(nd),
-  quyenThaoTac: { suaChiPhi: coQuyen(nd, "chi-phi:sua"), xemCaiDat: coQuyen(nd, "cai-dat:xem") },
+  quyenThaoTac: { suaChiPhi: coQuyen(nd, "chi-phi:sua"), xemCaiDat: coQuyen(nd, "cai-dat:xem"), xemSanPham: coQuyen(nd, "san-pham:xem") },
 });
 
 /** Chờ mọi Promise lồng (khối stream) — đúng thứ sẽ được tuần tự hoá xuống client. */
@@ -181,7 +181,7 @@ describe("docDuLieuMotKenh — chủ shop", () => {
     const quan = sp.duLieu.dong.find((d) => d.ten === "Quần short")!;
     expect(quan.oKenhKhac.find((c) => c.kenhId === "shopee")?.soLuong).toBe(5);
     expect(quan.oKenhKhac.find((c) => c.kenhId === "facebook")).toEqual({ kenhId: "facebook", soLuong: 0, tiLeLai: null });
-    expect(sp.duLieu.hrefXemTatCa).toBe("/bao-cao?kenh=tiktok&tu=2026-06-01&den=2026-06-30");
+    expect(sp.duLieu.hrefXemTatCa).toBe("/san-pham?kenh=tiktok&tu=2026-06-01&den=2026-06-30");
 
     expect(du.donHang.tong).toBe(5);
     expect(du.donHang.demTrangThai.tatCa).toBe(5);
@@ -189,6 +189,18 @@ describe("docDuLieuMotKenh — chủ shop", () => {
     expect(du.donHang.dong.every((d) => d.customerName === null)).toBe(true);
     expect(du.chiPhiQuangCao.dong.map((d) => d.amount).sort()).toEqual([200_000, 50_000].sort());
     expect(du.boChuyenKenh.map((k) => k.id)).toEqual(["shopee", "tiktok", "facebook", "direct"]);
+  });
+
+  it("người không vào được trang Sản phẩm ⇒ không có link sang đó; vào được ⇒ có, kể cả bản che", async () => {
+    const href = async (nd: NguoiDung) => {
+      const sp = await (await docDuLieuMotKenh({ ...dauVao(nd), kenhId: "tiktok", thamSo: thamSoB() })).sanPham;
+      if (!sp.ok) throw new Error(sp.loi);
+      return sp.duLieu.hrefXemTatCa;
+    };
+    expect(await href(VAI["nhân viên thiếu giá vốn"])).toBeNull();
+    expect(await href(VAI["nhân viên đủ quyền"])).toBeNull();
+    const xemSanPham = nguoiDungGia({ role: "STAFF", quyen: new Set(["kenh:xem", "san-pham:xem"]) });
+    expect(await href(xemSanPham)).toBe("/san-pham?kenh=tiktok&tu=2026-06-01&den=2026-06-30");
   });
 
   it("kênh đã tắt: có trong bộ chuyển kênh; kênh ước phí % có dòng phí ước tính", async () => {

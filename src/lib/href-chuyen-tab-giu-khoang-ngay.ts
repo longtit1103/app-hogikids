@@ -1,7 +1,7 @@
 /**
- * Href chuyển tab của các trang có thanh chọn khoảng ngày (`/tai-chinh`, `/bao-cao`, `/kenh/:id`).
+ * Href chuyển tab của các trang có thanh chọn khoảng ngày (`/tai-chinh`, `/kenh/:id`).
  *
- * Luật chung (trước đây chép tay ở ba trang, nay một chỗ):
+ * Luật chung (trước đây chép tay ở từng trang, nay một chỗ):
  *  - tab đích TRÙNG tab mặc định ⇒ bỏ hẳn `tab` khỏi URL (URL gọn, khớp đường vào mặc định);
  *  - giữ kỳ đang xem: có ĐỦ `tu` + `den` (Tùy chọn) thì giữ cặp đó, KHÔNG thì giữ `range` (preset) nếu có —
  *    không bao giờ giữ cả hai, vì `resolveRangeFromParams` ưu tiên `tu/den` và `range` thừa chỉ gây nhiễu;

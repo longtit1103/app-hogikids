@@ -35,6 +35,8 @@ const CHO_PHEP_LOP_DOC = new Set([
   "@/lib/kenh/ky-va-khoi-trang-kenh",
   "@/lib/queries/che-gia-von-types",
   "@/lib/queries/variants",
+  // Dựng link mở đơn ở trang Đơn hàng (hàm chuỗi, không đọc DB) — danh sách hàng bán chưa có mã.
+  "@/lib/orders/doc-tham-so-don-hang",
 ]);
 
 const THU_MUC_DOC = "src/lib/san-pham/doc/";

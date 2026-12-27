@@ -102,7 +102,7 @@ export function chuThichKyKhongTronThang(range: DateRange): string | null {
 }
 
 export type KyLaiLo = {
-  /** Trọn tháng đang xem — GỒM khoản đã ghi trước cho ngày chưa tới (y số Lãi/Lỗ, Excel, Báo cáo › Xu hướng). */
+  /** Trọn tháng đang xem — GỒM khoản đã ghi trước cho ngày chưa tới (y số Lãi/Lỗ, Excel). */
   tinh: DateRange;
   /** `kySoSanh(tinh, now)`: tháng đang chạy ⇒ cùng kỳ tháng trước; tháng đã qua ⇒ trọn tháng trước. */
   soSanh: DateRange;

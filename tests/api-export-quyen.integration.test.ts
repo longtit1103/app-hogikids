@@ -121,83 +121,48 @@ describe("/api/export/gia-von", () => {
 });
 
 describe("/api/export/bao-cao", () => {
-  const coBaoCao: Quyen[] = ["bao-cao:xem", "xuat-du-lieu"];
-
-  // Lãi/Lỗ thuộc module Lãi/Lỗ (tab `/tai-chinh`), KHÔNG thuộc Báo cáo: `tab=pnl` đòi loi-lo ∧ giá vốn ∧
-  // xuất, không đòi `bao-cao:xem`; `san-pham`/`xu-huong` vẫn đòi `bao-cao:xem` ∧ xuất.
   const coLoiLo: Quyen[] = ["tai-chinh-loi-lo:xem", "gia-von-loi-nhuan:xem", "xuat-du-lieu"];
 
-  it("(v) chỉ bao-cao:xem + giá vốn + xuất ⇒ pnl 403 (thiếu tai-chinh-loi-lo:xem), san-pham 200", async () => {
-    datNguoiDung({ quyen: [...coBaoCao, "gia-von-loi-nhuan:xem"] });
-    const res = await xuatBaoCao(req(`/api/export/bao-cao?tab=pnl&ky=${KY}`));
-    expect(res.status).toBe(403);
-    const loi = await nhatKy("TU_CHOI_QUYEN");
-    expect(loi).toHaveLength(1);
-    expect(loi[0].ghiChu).toEqual({ quyenThieu: "tai-chinh-loi-lo:xem" });
-    expect((await xuatBaoCao(req(`/api/export/bao-cao?tab=san-pham&tu=${NGAY}&den=${NGAY}`))).status).toBe(200);
-  });
-
-  it("chỉ tai-chinh-loi-lo:xem + giá vốn + xuất (không bao-cao:xem) ⇒ pnl 200; san-pham/xu-huong 403", async () => {
+  it("đủ tai-chinh-loi-lo:xem + giá vốn + xuất ⇒ pnl 200, có nhật ký xuất", async () => {
     datNguoiDung({ quyen: coLoiLo });
     const res = await xuatBaoCao(req(`/api/export/bao-cao?tab=pnl&ky=${KY}`));
     expect(res.status).toBe(200);
     expect(docXlsx(await res.arrayBuffer()).tenSheet).toEqual(["P&L"]);
     expect(await nhatKy("XUAT_FILE")).toHaveLength(1);
-    expect((await xuatBaoCao(req(`/api/export/bao-cao?tab=san-pham&tu=${NGAY}&den=${NGAY}`))).status).toBe(403);
-    expect((await xuatBaoCao(req("/api/export/bao-cao?tab=xu-huong"))).status).toBe(403);
-    const loi = await nhatKy("TU_CHOI_QUYEN");
-    expect(loi.map((d) => d.ghiChu)).toEqual([{ quyenThieu: "bao-cao:xem" }, { quyenThieu: "bao-cao:xem" }]);
+  });
+
+  it("thiếu tai-chinh-loi-lo:xem ⇒ 403 ở cổng, trước khi đọc tab (kể cả còn mã bao-cao:xem cũ)", async () => {
+    datNguoiDung({ quyen: ["bao-cao:xem" as Quyen, "san-pham:xem", "gia-von-loi-nhuan:xem", "xuat-du-lieu"] });
+    expect((await xuatBaoCao(req(`/api/export/bao-cao?tab=pnl&ky=${KY}`))).status).toBe(403);
+    expect((await xuatBaoCao(req("/api/export/bao-cao?tab=khac"))).status).toBe(403);
+    expect((await nhatKy("TU_CHOI_QUYEN")).map((d) => d.ghiChu)).toEqual([
+      { quyenThieu: "tai-chinh-loi-lo:xem" },
+      { quyenThieu: "tai-chinh-loi-lo:xem" },
+    ]);
   });
 
   it("tab=pnl thiếu giá vốn ⇒ 403; thiếu xuat-du-lieu ⇒ 403", async () => {
-    datNguoiDung({ quyen: [...coBaoCao, "tai-chinh-loi-lo:xem"] });
+    datNguoiDung({ quyen: ["tai-chinh-loi-lo:xem", "xuat-du-lieu"] });
     expect((await xuatBaoCao(req(`/api/export/bao-cao?tab=pnl&ky=${KY}`))).status).toBe(403);
     datNguoiDung({ quyen: ["tai-chinh-loi-lo:xem", "gia-von-loi-nhuan:xem"] });
     expect((await xuatBaoCao(req(`/api/export/bao-cao?tab=pnl&ky=${KY}`))).status).toBe(403);
   });
 
-  it("không bao-cao:xem lẫn tai-chinh-loi-lo:xem ⇒ 403 ngay ở cổng, trước khi đọc tab", async () => {
-    datNguoiDung({ quyen: ["gia-von-loi-nhuan:xem", "xuat-du-lieu"] });
-    expect((await xuatBaoCao(req("/api/export/bao-cao?tab=khac"))).status).toBe(403);
-  });
-
-  it("OWNER tab=pnl ⇒ 200 sheet P&L; ky sai khuôn ⇒ 400; tab lạ ⇒ 400", async () => {
+  it("OWNER tab=pnl ⇒ 200 sheet P&L, đúng tên file; ky sai khuôn ⇒ 400", async () => {
     datNguoiDung({ role: "OWNER" });
     const res = await xuatBaoCao(req(`/api/export/bao-cao?tab=pnl&ky=${KY}`));
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain(`hogikids-pnl-${KY}.xlsx`);
     expect(docXlsx(await res.arrayBuffer()).tenSheet).toEqual(["P&L"]);
     expect((await xuatBaoCao(req("/api/export/bao-cao?tab=pnl&ky=2026-13"))).status).toBe(400);
-    expect((await xuatBaoCao(req("/api/export/bao-cao?tab=khac"))).status).toBe(400);
   });
 
-  it("tab=san-pham thiếu giá vốn ⇒ 200, không cột COGS/LN gộp/Biên, không giá vốn độc", async () => {
-    datNguoiDung({ quyen: coBaoCao });
-    const res = await xuatBaoCao(req(`/api/export/bao-cao?tab=san-pham&tu=${NGAY}&den=${NGAY}`));
-    expect(res.status).toBe(200);
-    const { tenSheet, dong } = docXlsx(await res.arrayBuffer());
-    expect(tenSheet).toEqual(["Sản phẩm", "SKU"]);
-    const sp = dong("Sản phẩm");
-    expect(sp).toHaveLength(1);
-    expect(Object.keys(sp[0]).sort()).toEqual(["Doanh thu", "SL bán", "Sản phẩm", "Tồn"].sort());
-    expect(JSON.stringify([sp, dong("SKU")])).not.toMatch(/COGS|LN gộp|Biên/);
-  });
-
-  it("tab=san-pham OWNER ⇒ có cột COGS (đối chứng)", async () => {
+  it("hai tab đã bỏ (san-pham, xu-huong), tab lạ và thiếu tab ⇒ 400, không ghi nhật ký xuất", async () => {
     datNguoiDung({ role: "OWNER" });
-    const res = await xuatBaoCao(req(`/api/export/bao-cao?tab=san-pham&tu=${NGAY}&den=${NGAY}`));
-    const sp = docXlsx(await res.arrayBuffer()).dong("Sản phẩm");
-    expect(sp[0]).toMatchObject({ COGS: 2 * GIA_VON_DOC });
-  });
-
-  it("tab=xu-huong thiếu giá vốn ⇒ 200, không cột LN ròng/Biên/Thu nhập tài chính", async () => {
-    datNguoiDung({ quyen: coBaoCao });
-    const res = await xuatBaoCao(req("/api/export/bao-cao?tab=xu-huong"));
-    expect(res.status).toBe(200);
-    const dong = docXlsx(await res.arrayBuffer()).dong("Xu hướng");
-    expect(dong).toHaveLength(12);
-    expect(Object.keys(dong[dong.length - 1])).not.toEqual(expect.arrayContaining(["LN ròng"]));
-    expect(JSON.stringify(dong)).not.toMatch(/LN ròng|Biên|Thu nhập tài chính/);
+    for (const q of [`tab=san-pham&tu=${NGAY}&den=${NGAY}`, "tab=xu-huong", "tab=khac", ""]) {
+      expect((await xuatBaoCao(req(`/api/export/bao-cao?${q}`))).status, q).toBe(400);
+    }
+    expect(await nhatKy("XUAT_FILE")).toHaveLength(0);
   });
 });
 
