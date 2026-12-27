@@ -23,6 +23,8 @@ import { formatAmountInput, loiVuotTranAmount, parseAmountInput } from "@/lib/fo
 const NONE = "__none__"; // sentinel: Select không nhận value="" cho "Không gắn kênh"
 // Danh mục Lãi vay — server (`src/lib/actions/expenses.ts`) chặn MỌI dòng danh mục này mang kênh.
 const DANH_MUC_LAI_VAY = "interest";
+// Danh mục Nhập hàng — đã bật nợ phải trả thì server khoá mọi ngày (`chan-so-chi-phi-da-khoa.ts`).
+const DANH_MUC_NHAP_HANG = "purchase";
 const QUERY_DATE_FORMAT = "yyyy-MM-dd" as const;
 
 const ADS_SOURCE_OPTIONS = [
@@ -64,6 +66,11 @@ export type ExpenseFormModalProps = {
    * null = chưa bật theo dõi nợ phải trả ⇒ KHÔNG hiện ô, form y như cũ. Không truyền ⇒ cũng không hiện.
    */
   theTinDung?: { mocM: string | null; the: { id: string; ten: string }[] };
+  /**
+   * Mốc M (`yyyy-MM-dd`) khi đã bật theo dõi nợ phải trả, null = chưa bật. TÁCH khỏi `theTinDung` (chỉ có khi được
+   * quyền Sổ quỹ): người chỉ có quyền chi phí cũng phải thấy danh mục Nhập hàng đã khoá. Không truyền ⇒ như chưa bật.
+   */
+  mocKhoaSo?: string | null;
 };
 
 type FormState = {
@@ -135,6 +142,7 @@ export function ExpenseFormModal({
   preset,
   createSuccessMessage,
   theTinDung,
+  mocKhoaSo = null,
 }: ExpenseFormModalProps) {
   const router = useRouter();
   const isEdit = Boolean(expense);
@@ -336,10 +344,19 @@ export function ExpenseFormModal({
   const showRecurringToggle = !isEdit && categoryId !== "ads";
   const showStopRecurring = isEdit && Boolean(expense?.recurringId);
 
+  // Đã bật nợ phải trả: không mời chọn Nhập hàng ở chỗ server chắc chắn từ chối (cổng thật vẫn ở server). Tạo mới ⇒ luôn
+  // chặn. Sửa ⇒ chỉ dòng vốn là Nhập hàng (chip của chính nó), hoặc dòng trước mốc (đổi danh mục giữ nguyên tiền thì được).
+  const choNhapHang =
+    mocKhoaSo === null ||
+    (expense !== undefined &&
+      (expense.categoryId === DANH_MUC_NHAP_HANG || formatNgayVn(expense.date, QUERY_DATE_FORMAT) < mocKhoaSo));
+  const danhMucChon = choNhapHang ? categories : categories.filter((c) => c.id !== DANH_MUC_NHAP_HANG);
+  const nhacNhapHangSoNo = !isEdit && danhMucChon.length < categories.length && !preset?.lockCategory;
+
   // Chip danh mục. Dòng đang sửa mang danh mục không còn trong danh sách (đã ẩn) vẫn có chip của nó — không thì
   // mở form Sửa mà không chip nào sáng.
   const luaChonDanhMuc = [
-    ...categories.map((c) => ({ value: c.id, nhan: c.name })),
+    ...danhMucChon.map((c) => ({ value: c.id, nhan: c.name })),
     ...(expense && !categories.some((c) => c.id === expense.categoryId)
       ? [{ value: expense.categoryId, nhan: expense.categoryName || expense.categoryId }]
       : []),
@@ -379,6 +396,11 @@ export function ExpenseFormModal({
               tatCa={preset?.lockCategory || khoaTheoKyVay}
               thuocTinhGiaTri="danh-muc"
             />
+            {nhacNhapHangSoNo && (
+              <p className="text-xs text-muted-foreground" data-testid="expense-nhap-hang-di-so-no">
+                Tiền nhập hàng ghi ở tab Vay &amp; nợ, mục Nhà cung cấp.
+              </p>
+            )}
           </Field>
 
           {categoryId === "ads" && (

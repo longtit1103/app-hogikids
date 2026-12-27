@@ -67,6 +67,8 @@ describe("Dữ liệu nút + Ghi theo quyền", () => {
       phieu: null,
       vanTay: null,
       mocM: null,
+      // Quyền chi phí vẫn nhận mốc khoá: form không được mời chọn Nhập hàng đã khoá.
+      mocKhoaSoChiPhi: "2026-12-01",
       chotThangTruoc: null,
     });
     expect(listKhoanVay).not.toHaveBeenCalled();
@@ -76,7 +78,7 @@ describe("Dữ liệu nút + Ghi theo quyền", () => {
   it("dong-tien:sua thiếu Sổ quỹ ⇒ Tiền vào/ra; không trả thẻ, không danh sách vay/thẻ/phiếu", async () => {
     const d = await docDuLieuGhiNhanh(vai("tai-chinh-dong-tien:xem", "tai-chinh-dong-tien:sua"), NOW);
     expect(d.muc).toEqual(["tien-vao", "tien-ra"]);
-    expect(d).toMatchObject({ categories: null, loans: null, noPhaiTra: null, d0: null, chotThangTruoc: null });
+    expect(d).toMatchObject({ categories: null, loans: null, noPhaiTra: null, d0: null, mocKhoaSoChiPhi: null, chotThangTruoc: null });
     expect(listKhoanVay).not.toHaveBeenCalled();
     expect(docLuaChonDongTienNo).not.toHaveBeenCalled();
   });

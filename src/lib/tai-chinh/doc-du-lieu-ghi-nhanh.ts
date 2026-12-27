@@ -88,6 +88,7 @@ export async function docDuLieuGhiNhanh(q: QuyenTaiChinh, now: Date): Promise<Du
     noiNo,
     vanTay: duoc.vanTay && phieu !== null ? vanTayPhieuConNo(phieu) : null,
     mocM: duoc.mocM && moc !== null ? format(moc, "yyyy-MM-dd") : null,
+    mocKhoaSoChiPhi: duoc.mocKhoaSoChiPhi && moc !== null ? format(moc, "yyyy-MM-dd") : null,
     chotThangTruoc,
   };
 }

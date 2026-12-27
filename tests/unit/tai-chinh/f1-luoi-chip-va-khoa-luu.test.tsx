@@ -28,6 +28,7 @@ vi.mock("@/components/ui/select", () => {
   };
 });
 
+import type { ExpenseRow } from "@/lib/expenses/expense-queries";
 import { ExpenseFormModal, type ExpenseFormModalProps } from "@/components/expenses/expense-form-modal";
 
 const DANH_MUC = [
@@ -47,6 +48,52 @@ const nutLuu = () => screen.getByRole("button", { name: /^Lưu$/ }) as HTMLButto
 const oTien = () => screen.getByPlaceholderText("0") as HTMLInputElement;
 const chip = (ten: string) => screen.getByRole("button", { name: ten }) as HTMLButtonElement;
 const goTien = (v: string) => fireEvent.change(oTien(), { target: { value: v } });
+
+describe("F1 — danh mục Nhập hàng khi đã khoá sổ chi phí (đã bật Nợ phải trả)", () => {
+  const COT = [...DANH_MUC, { id: "purchase", name: "Nhập hàng" }];
+  const coChip = () => screen.queryByRole("button", { name: "Nhập hàng" }) !== null;
+  const dong = (over: Partial<ExpenseRow>): ExpenseRow =>
+    ({
+      id: "e1",
+      date: new Date("2026-11-20T00:00:00+07:00"),
+      categoryId: "packaging",
+      categoryName: "Đóng gói",
+      adsSource: null,
+      amount: 100_000,
+      channelId: null,
+      description: "mẫu",
+      source: "MANUAL",
+      recurringId: null,
+      refId: null,
+      cardId: null,
+      ...over,
+    }) as ExpenseRow;
+
+  it("tạo mới, chưa bật ⇒ vẫn chọn được Nhập hàng", () => {
+    mo({ categories: COT, mocKhoaSo: null });
+    expect(coChip()).toBe(true);
+  });
+
+  it("tạo mới, đã bật ⇒ không có Nhập hàng, có câu chỉ sang sổ nợ; danh mục khác giữ nguyên", () => {
+    mo({ categories: COT, mocKhoaSo: "2026-10-15" });
+    expect(coChip()).toBe(false);
+    expect(DANH_MUC.every((d) => screen.getByRole("button", { name: d.name }))).toBe(true);
+    expect(screen.getByTestId("expense-nhap-hang-di-so-no").textContent).toContain("Vay & nợ");
+  });
+
+  it.each<[string, Partial<ExpenseRow>, boolean]>([
+    ["dòng Nhập hàng từ mốc trở đi", { categoryId: "purchase", categoryName: "Nhập hàng" }, true],
+    ["dòng Nhập hàng trước mốc", { categoryId: "purchase", categoryName: "Nhập hàng", date: new Date("2026-10-01T00:00:00+07:00") }, true],
+    ["dòng khác trước mốc (được đổi danh mục)", { date: new Date("2026-10-14T10:30:00+07:00") }, true],
+    ["dòng khác đúng ngày mốc (server chặn đổi sang Nhập hàng)", { date: new Date("2026-10-15T00:00:00+07:00") }, false],
+  ])("sửa %s ⇒ chip Nhập hàng đúng theo luật khoá", (_ten, over, mong) => {
+    mo({ categories: COT, mocKhoaSo: "2026-10-15", expense: dong(over) });
+    expect(coChip()).toBe(mong);
+    expect(screen.queryByTestId("expense-nhap-hang-di-so-no")).toBeNull();
+    const dangChon = over.categoryId === "purchase" ? "Nhập hàng" : "Đóng gói";
+    expect(chip(dangChon).getAttribute("aria-pressed")).toBe("true");
+  });
+});
 
 beforeEach(() => {
   hanhDong.createExpense.mockReset().mockResolvedValue({ ok: true });

@@ -50,6 +50,27 @@ const DON = [
   ...Array.from({ length: 20 }, (_, i) => donFixture(10 + i, 3, 180_000 + i * 1_000, 18_000)),
 ];
 
+/** Đơn mang tên sản phẩm dài: tên này là nhãn dòng con "Giá vốn" trong bảng "Tiền của đơn". Mã riêng để không lẫn nhóm `DHMOI`. */
+const MA_TEN_DAI = "DHTENDAI";
+const TEN_DAI = [
+  "Bộ đồ mẫu thử tên thật dài cho bé trai và bé gái chất vải mềm thoáng mát co giãn bốn chiều phiên bản mùa hè",
+  "MAU_THU_KHONG_CO_DAU_CACH_".repeat(5),
+];
+const donTenDai = (seq: number, nguon: Record<string, unknown>) => ({
+  ...donFixture(seq, 3, 400_000, 0),
+  id: `${MA_TEN_DAI}-${seq}`,
+  ...nguon,
+  items: TEN_DAI.map((name, i) => ({
+    quantity: 1,
+    discount_each_product: 0,
+    variation_info: { display_id: `${MA_TEN_DAI}-SKU-${i}`, name, retail_price: 200_000 },
+  })),
+});
+const DON_TEN_DAI = [
+  donTenDai(1, { order_sources_name: "", marketplace_id: null, received_at_shop: true }),
+  donTenDai(2, {}),
+];
+
 async function dangNhapChuShop(page: Page) {
   await dangNhap(page);
 }
@@ -63,7 +84,7 @@ test.beforeAll(async () => {
         variations: [{ id: `${MA}-V`, display_id: SKU, retail_price: 200_000, remain_quantity: 99, average_imported_price: 50_000 }],
       },
     ],
-    orders: DON,
+    orders: [...DON, ...DON_TEN_DAI],
   });
   const prisma = testPrisma();
   try {
@@ -83,6 +104,16 @@ test.afterAll(async () => {
     await prisma.$disconnect();
   }
 });
+
+/** Id trong app của đơn theo mã Pancake — drawer mở bằng `?don=<id>`. */
+async function idDon(pancakeId: string): Promise<string> {
+  const prisma = testPrisma();
+  try {
+    return (await prisma.order.findFirstOrThrow({ where: { pancakeId }, select: { id: true } })).id;
+  } finally {
+    await prisma.$disconnect();
+  }
+}
 
 const nhomKy = (page: Page) => page.getByRole("group", { name: "Chọn khoảng thời gian" });
 const dongBang = (page: Page) => page.getByTestId("bang-don-hang").getByTestId("dong-don-hang");
@@ -155,6 +186,37 @@ test.describe("chủ shop", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get("don")).toBeNull();
   });
+
+  for (const [ten, seq] of [["bán trực tiếp", 1], ["sàn", 2]] as const) {
+    test(`chi tiết đơn ${ten}, tên sản phẩm dài ⇒ bảng Tiền của đơn hiện trọn cột Số tiền ở mọi khổ màn`, async ({ page }) => {
+      await page.goto(`/don-hang?q=${MA_TEN_DAI}-${seq}&don=${await idDon(`${MA_TEN_DAI}-${seq}`)}`);
+      const khoi = page
+        .getByRole("dialog")
+        .locator("section")
+        .filter({ has: page.getByRole("heading", { name: "Tiền của đơn" }) });
+      await expect(khoi.getByRole("cell", { name: new RegExp(TEN_DAI[0]) })).toBeVisible();
+      for (const width of [390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        // Chờ khung vẽ lại ở cỡ mới (điện thoại phủ kín màn, còn lại rộng 640px) rồi mới đo.
+        await expect
+          .poll(() => page.getByRole("dialog").evaluate((h) => Math.round(h.getBoundingClientRect().width)))
+          .toBe(Math.min(width, 640));
+        const do_ = await khoi.evaluate((k) => {
+          const mepPhai = k.getBoundingClientRect().right - parseFloat(getComputedStyle(k).paddingRight);
+          const oTien = [...k.querySelectorAll("tr > :last-child")];
+          return {
+            soDong: oTien.length,
+            tranMepPhai: Math.max(0, ...oTien.map((o) => Math.round(o.getBoundingClientRect().right - mepPhai))),
+            soKhungCuonNgang: [...k.querySelectorAll("*")].filter(
+              (e) => getComputedStyle(e).overflowX === "auto" && e.scrollWidth > e.clientWidth,
+            ).length,
+          };
+        });
+        expect(do_.soDong).toBeGreaterThan(5);
+        expect.soft(do_, `màn ${width}`).toMatchObject({ tranMepPhai: 0, soKhungCuonNgang: 0 });
+      }
+    });
+  }
 
   test("số cột: 1280 ⇒ 7, 1440 ⇒ 8", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -255,9 +317,13 @@ test.describe("biểu đồ đơn trên màn cảm ứng", () => {
     await dangNhapChuShop(page);
     await page.goto(`/don-hang?q=${MA}`);
     const cot = page.getByTestId("vung-ve-bieu-do-don").locator(".recharts-bar-rectangle path").last();
-    await cot.scrollIntoViewIfNeeded();
+    // Cuộn cột vào GIỮA màn: `scrollIntoViewIfNeeded` coi cột nằm dưới thanh tab cố định ở đáy là "đã thấy" nên không cuộn,
+    // cú chạm trúng nút của thanh tab. Biểu đồ cao thấp tuỳ các dải nhắc đầu trang (theo dữ liệu DB) nên lỗi lúc có lúc không.
+    await cot.evaluate((c) => c.scrollIntoView({ block: "center" }));
     const o = (await cot.boundingBox())!;
-    await page.touchscreen.tap(o.x + o.width / 2, o.y + o.height / 2);
+    const diem = { x: o.x + o.width / 2, y: o.y + o.height / 2 };
+    expect(await cot.evaluate((c, d) => document.elementFromPoint(d.x, d.y) === c, diem), "điểm chạm phải trúng cột").toBe(true);
+    await page.touchscreen.tap(diem.x, diem.y);
     const chiTiet = page.getByTestId("o-chi-tiet-bieu-do-don");
     await expect(chiTiet).toBeVisible();
     await expect(chiTiet).toContainText(/Hợp lệ[\s\S]*Hoàn[\s\S]*Hủy[\s\S]*Tổng\s*\d+ đơn/);

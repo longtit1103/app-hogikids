@@ -304,6 +304,17 @@ test.describe("Đã bật Nợ phải trả — trả thẻ, khoá ngày trướ
     expect(await docQuyVaSauTraNo(page)).toEqual({ quy: truoc.quy - PHAI_TRA, sauTraNo: truoc.sauTraNo });
   });
 
+  test("Form chi phí: tạo mới không có danh mục Nhập hàng (đã khoá), có câu chỉ sang tab Vay & nợ", async ({ page }) => {
+    await dangNhapChu(page);
+    await page.goto("/tai-chinh?tab=chi-phi");
+    await page.getByTestId("nut-ghi-nhanh").click();
+    await page.getByRole("menuitem", { name: /^Chi phí/ }).click();
+    const danhMuc = page.getByRole("dialog").getByRole("group", { name: "Danh mục", exact: true });
+    await expect(danhMuc.getByRole("button", { name: "Đóng gói", exact: true })).toBeVisible();
+    await expect(danhMuc.getByRole("button", { name: "Nhập hàng", exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("expense-nhap-hang-di-so-no")).toBeVisible();
+  });
+
   test("Ghi khoản tiền ngày trước mốc ⇒ câu khoá cũ nguyên văn dưới ô Ngày", async ({ page }) => {
     await dangNhapChu(page);
     const dialog = await moFormGhiKhoanTien(page);

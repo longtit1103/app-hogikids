@@ -21,6 +21,7 @@ import { SuaTienTruocMocModal } from "@/components/expenses/sua-tien-truoc-moc-m
 import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
 import type { ExpenseListParams, ExpenseRow } from "@/lib/expenses/expense-queries";
 import { laChuaToiNgay, nhanNgayChi } from "@/lib/expenses/so-chi-phi-dieu-huong";
+import { formatNgayVn } from "@/lib/dinh-dang-ngay-gio-vn";
 import { formatVnd } from "@/lib/format";
 import { lyDoKhongSuaTienTruocMoc } from "@/lib/no-phai-tra/sua-tien-truoc-moc";
 import { docSoTrang } from "@/lib/pagination";
@@ -319,6 +320,7 @@ export function ExpenseTable({
         channels={channels}
         expense={editingRow ?? undefined}
         theTinDung={theTinDung}
+        mocKhoaSo={mocM ? formatNgayVn(mocM, "yyyy-MM-dd") : null}
       />
       <SuaTienTruocMocModal
         open={Boolean(suaTienRow)}

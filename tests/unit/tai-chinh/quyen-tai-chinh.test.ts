@@ -87,14 +87,16 @@ describe("quyenTruongGhiNhanh", () => {
       .map(([k]) => k)
       .sort();
 
-  it("vai chi-phi:sua ⇒ chỉ categories, channels", () => {
-    expect(dung(quyenTruongGhiNhanh(nhanVien("chi-phi:xem", "chi-phi:sua"), true))).toEqual(["categories", "channels"]);
+  it("vai chi-phi:sua ⇒ chỉ categories, channels; đã bật ⇒ thêm mốc khoá sổ chi phí (không phải mocM của Sổ quỹ)", () => {
+    const q = nhanVien("chi-phi:xem", "chi-phi:sua");
+    expect(dung(quyenTruongGhiNhanh(q, false))).toEqual(["categories", "channels"]);
+    expect(dung(quyenTruongGhiNhanh(q, true))).toEqual(["categories", "channels", "mocKhoaSoChiPhi"]);
   });
 
   it("chi-phi:sua + so-quy:sua ⇒ thêm theTruThe; đã bật ⇒ thêm phiếu/vân tay/mốc M", () => {
     const q = nhanVien("chi-phi:xem", "chi-phi:sua", "tai-chinh-so-quy:xem", "tai-chinh-so-quy:sua");
     expect(dung(quyenTruongGhiNhanh(q, false))).toEqual(["categories", "channels", "theTruThe"]);
-    expect(dung(quyenTruongGhiNhanh(q, true))).toEqual(["categories", "channels", "mocM", "noiNo", "phieu", "theTruThe", "vanTay"]);
+    expect(dung(quyenTruongGhiNhanh(q, true))).toEqual(["categories", "channels", "mocKhoaSoChiPhi", "mocM", "noiNo", "phieu", "theTruThe", "vanTay"]);
   });
 
   it("dòng tiền sửa + sổ quỹ sửa ⇒ loans/soTietKiem/d0/noPhaiTra + chotThangTruoc", () => {

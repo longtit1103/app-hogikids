@@ -10,8 +10,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DuLieuGhiNhanh } from "@/lib/tai-chinh/kieu-du-lieu-tai-chinh";
 
 vi.mock("@/components/expenses/expense-form-modal", () => ({
-  ExpenseFormModal: (p: { open: boolean; theTinDung?: unknown }) =>
-    p.open ? <div data-testid="form-f1" data-the-tru-the={JSON.stringify(p.theTinDung ?? null)} /> : null,
+  ExpenseFormModal: (p: { open: boolean; theTinDung?: unknown; mocKhoaSo?: string | null }) =>
+    p.open ? (
+      <div data-testid="form-f1" data-the-tru-the={JSON.stringify(p.theTinDung ?? null)} data-moc-khoa-so={p.mocKhoaSo ?? ""} />
+    ) : null,
 }));
 vi.mock("@/components/finance/cash-movement-form-modal", () => ({
   CashMovementFormModal: (p: { open: boolean; macDinh?: unknown; onChuyenTraTienHang?: () => void }) =>
@@ -135,6 +137,8 @@ describe("NutGhiNhanh — mở đúng form với dữ liệu điền sẵn", () 
     await dung(duLieuGhiNhanhMau({ muc: ["chi-phi"], theTruThe: null }));
     fireEvent.click(screen.getByTestId("nut-ghi-nhanh"));
     expect(screen.getByTestId("form-f1").getAttribute("data-the-tru-the")).toBe("null");
+    // Không quyền Sổ quỹ vẫn phải nhận mốc khoá danh mục Nhập hàng.
+    expect(screen.getByTestId("form-f1").getAttribute("data-moc-khoa-so")).toBe("2026-10-15");
   });
 
   it("F2 → F3: chọn chip 'Trả tiền hàng' đóng F2 và mở F3 khi F3 mở được", async () => {

@@ -92,8 +92,9 @@ export function OrderProfitTree({
             const note = amountNotes?.[item.id];
             return (
               <TableRow key={item.id} className={rowBandClass(item)}>
-                {/* Màn hẹp: cho nhãn xuống dòng để cột số tiền luôn nằm trong khung, không phải vuốt ngang mới thấy. */}
-                <TableCell className={cn(rowTypeClass(item), "max-sm:whitespace-normal print:whitespace-normal")}>
+                {/* Nhãn LUÔN được xuống dòng (kể cả tên sản phẩm dài không dấu cách): khung chi tiết đơn chỉ rộng 640px dù màn
+                    hình rộng tới đâu, để nhãn trên một dòng là bảng rộng hơn khung và cột Số tiền bị cắt mép phải. */}
+                <TableCell className={cn(rowTypeClass(item), "whitespace-normal wrap-anywhere")}>
                   <div className="flex items-center gap-1.5">
                     <PnlLineLabel
                       item={item}

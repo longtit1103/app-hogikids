@@ -184,5 +184,7 @@ export type DuLieuGhiNhanh = {
   noiNo: NhaCungCapGon[] | null;
   vanTay: string | null;
   mocM: string | null;
+  /** Cùng ngày với `mocM` nhưng đi theo quyền ghi CHI PHÍ: F1 dùng để không mời chọn danh mục Nhập hàng đã khoá. */
+  mocKhoaSoChiPhi: string | null;
   chotThangTruoc: ChotThangTruoc | null;
 };
