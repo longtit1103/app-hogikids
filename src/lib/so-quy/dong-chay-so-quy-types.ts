@@ -32,7 +32,7 @@ export type NguonDongQuy =
 export type DongSoQuy = {
   /** Khoá ổn định, duy nhất trong kỳ (vd `GHI_TAY:<id>`, `CHI_PHI_ADS_GOP:2026-09-12:META`). */
   key: string;
-  /** Thời điểm dùng để xếp thứ tự — CHÍNH cột ngày mà nguồn đó bị lọc theo kỳ. */
+  /** Thời điểm của khoản tiền; bảng xếp theo NGÀY VN rồi chiều tiền (`soSanhSuKien`), không thuần theo giờ — CHÍNH cột ngày mà nguồn đó bị lọc theo kỳ. */
   ngay: Date;
   nguon: NguonDongQuy;
   /** Diễn giải cho người đọc (loại ghi tay + mô tả, tên danh mục + ghi chú, "Meta — 5 chiến dịch"…). */

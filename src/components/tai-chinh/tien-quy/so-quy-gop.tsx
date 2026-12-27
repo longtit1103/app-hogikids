@@ -169,6 +169,12 @@ export function SoQuyGop({ dong, ghiTay, homNay, dauKy, lechDoiChieu, thongBao, 
         </div>
       )}
 
+      {coSoDu && thongBao === null && (
+        <p className="px-4 pt-1.5 text-xs text-tq-chu-phu" data-testid="so-quy-ghi-chu-thu-tu">
+          Số dư sau dòng: mỗi ngày cộng hết tiền vào rồi mới trừ tiền ra.
+        </p>
+      )}
+
       {thongBao !== null ? (
         <p className="px-4 py-6 text-sm text-tq-chu">{thongBao}</p>
       ) : (

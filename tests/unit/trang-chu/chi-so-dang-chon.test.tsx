@@ -92,13 +92,15 @@ const dung = (du: DuLieuTheVaBieuDo, them?: React.ReactNode) =>
   );
 
 const tieuDe = () => screen.getByTestId("tieu-de-bieu-do").textContent;
+/** Nút chọn chỉ số (có `aria-pressed`), không kể dấu "?" cạnh nhãn. */
+const nutThe = () => screen.getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
 const theDangChon = () => screen.getAllByRole("button", { pressed: true });
 
 describe("bấm thẻ đổi biểu đồ (nhánh đủ quyền)", () => {
   it("mặc định Doanh số; bấm lần lượt từng thẻ đổi tiêu đề + thẻ đang chọn", () => {
     dung(duDayDu);
     expect(tieuDe()).toBe("Doanh số theo ngày");
-    expect(screen.getAllByRole("button")).toHaveLength(4);
+    expect(nutThe()).toHaveLength(4);
 
     for (const ten of ["Chi phí", "Lợi nhuận", "Đơn hợp lệ", "Doanh số"]) {
       fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${ten}`) }));
@@ -121,7 +123,7 @@ describe("bấm thẻ đổi biểu đồ (nhánh đủ quyền)", () => {
 describe("nhánh che giá vốn", () => {
   it("chỉ 2 thẻ; không có nút Chi phí/Lợi nhuận; bấm Đơn hợp lệ đổi tiêu đề", () => {
     dung(duChe);
-    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(nutThe()).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /Chi phí|Lợi nhuận/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^Đơn hợp lệ/ }));
     expect(tieuDe()).toBe("Đơn hợp lệ theo ngày");

@@ -1,3 +1,4 @@
+import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
 import { HuyHieuThayDoi } from "@/components/trang-chu/huy-hieu-thay-doi";
 import { MAU_KY_TRUOC } from "@/components/trang-chu/mau-trang-chu";
 import type { SoSanh } from "@/lib/trang-chu/kieu-du-lieu-trang-chu";
@@ -43,6 +44,8 @@ function DuongNho(props: { hienTai: number[]; kyTruoc: number[] | null; mau: str
  */
 export function TheSo(props: {
   nhan: string;
+  /** Câu giải thích của dấu "?" cạnh nhãn; vắng ⇒ không có dấu hỏi. */
+  hoi?: string;
   giaTri: string;
   giaTriAm?: boolean;
   /** Chữ xanh đậm cho số lớn (thẻ Lợi nhuận dương). */
@@ -55,35 +58,46 @@ export function TheSo(props: {
   dangChon: boolean;
   onChon: () => void;
 }) {
-  const { nhan, giaTri, giaTriAm, giaTriLoiNhuan, soSanh, tangLaTot, dongPhu, duongNho, mau, dangChon, onChon } = props;
+  const { nhan, hoi, giaTri, giaTriAm, giaTriLoiNhuan, soSanh, tangLaTot, dongPhu, duongNho, mau, dangChon, onChon } = props;
   return (
-    <button
-      type="button"
-      aria-pressed={dangChon}
-      onClick={onChon}
-      className={cn(
-        "flex min-w-0 flex-col gap-1.5 rounded-xl bg-tq-the p-3 text-left shadow-tq-the transition-shadow sm:p-4",
-        dangChon ? "ring-2 ring-tq-chu-dam" : "hover:ring-1 hover:ring-tq-ky-truoc",
-      )}
-    >
-      <span className="text-[12px] font-medium text-tq-chu-phu">{nhan}</span>
-      <span
+    <div className="relative flex min-w-0">
+      <button
+        type="button"
+        aria-pressed={dangChon}
+        onClick={onChon}
         className={cn(
-          "truncate text-lg font-semibold tabular-nums sm:text-xl xl:text-2xl",
-          giaTriAm ? "text-tq-xau-chu" : giaTriLoiNhuan ? "text-tq-loi-nhuan-chu" : "text-tq-chu-dam",
+          "flex w-full min-w-0 flex-col gap-1.5 rounded-xl bg-tq-the p-3 text-left shadow-tq-the transition-shadow sm:p-4",
+          dangChon ? "ring-2 ring-tq-chu-dam" : "hover:ring-1 hover:ring-tq-ky-truoc",
         )}
       >
-        {giaTri}
-      </span>
-      <span className="flex items-end justify-between gap-2">
-        <span className="flex min-w-0 flex-col gap-1.5">
-          <span>
-            <HuyHieuThayDoi phanTram={soSanh.phanTram} tangLaTot={tangLaTot} />
-          </span>
-          <span className="hidden truncate text-[12px] text-tq-chu-phu sm:block">{dongPhu}</span>
+        <span className="text-[12px] font-medium text-tq-chu-phu">{nhan}</span>
+        <span
+          className={cn(
+            "truncate text-lg font-semibold tabular-nums sm:text-xl xl:text-2xl",
+            giaTriAm ? "text-tq-xau-chu" : giaTriLoiNhuan ? "text-tq-loi-nhuan-chu" : "text-tq-chu-dam",
+          )}
+        >
+          {giaTri}
         </span>
-        <DuongNho hienTai={duongNho.hienTai} kyTruoc={duongNho.kyTruoc} mau={mau} />
-      </span>
-    </button>
+        <span className="flex items-end justify-between gap-2">
+          <span className="flex w-full min-w-0 flex-col gap-1.5">
+            <span>
+              <HuyHieuThayDoi phanTram={soSanh.phanTram} tangLaTot={tangLaTot} />
+            </span>
+            <span className="hidden truncate text-[12px] text-tq-chu-phu sm:block">{dongPhu}</span>
+          </span>
+          <DuongNho hienTai={duongNho.hienTai} kyTruoc={duongNho.kyTruoc} mau={mau} />
+        </span>
+      </button>
+      {hoi ? (
+        // Ngoài nút (không lồng nút trong nút), nằm đè đúng cuối nhãn: bản sao nhãn ẩn (`before`) đẩy "?" ra sau chữ.
+        <span
+          data-nhan={nhan}
+          className="pointer-events-none absolute top-3 left-3 flex items-center text-[12px] font-medium before:invisible before:content-[attr(data-nhan)] sm:top-4 sm:left-4"
+        >
+          <DauHoiThuatNgu noiDung={hoi} nhan={nhan} className="pointer-events-auto" />
+        </span>
+      ) : null}
+    </div>
   );
 }

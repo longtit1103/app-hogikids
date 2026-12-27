@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import type { DongSoQuy, NguonDongQuy, SoQuyDongChay } from "@/lib/so-quy/dong-chay-so-quy-types";
+import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
 import { docSoQuyDongChay } from "@/lib/so-quy/dong-chay-so-quy-queries";
 import { docTongNguon, tinhSoQuyThang } from "@/lib/so-quy/so-quy-queries";
 
@@ -210,10 +211,12 @@ describe("docSoQuyDongChay — khớp thẻ Quỹ trên DB thật", () => {
     // Hiệu thu − chi bằng của thẻ dù từng vế có thể khác (thẻ bù trừ rút/đảo rút Shopee trước).
     expect(r.tongThu - r.tongChi).toBe(the.thu - the.chi);
 
-    // Không dòng nào mang cả hai vế; xếp cũ → mới.
+    // Không dòng nào mang cả hai vế; ngày VN cũ → mới, trong một ngày tiền vào hết rồi mới tới tiền ra.
     for (const d of r.dong) expect(d.thu === 0 || d.chi === 0).toBe(true);
     for (let i = 1; i < r.dong.length; i++) {
-      expect(r.dong[i].ngay.getTime()).toBeGreaterThanOrEqual(r.dong[i - 1].ngay.getTime());
+      const [truoc, nay] = [r.dong[i - 1], r.dong[i]];
+      expect(khoaNgayVn(nay.ngay) >= khoaNgayVn(truoc.ngay)).toBe(true);
+      if (khoaNgayVn(nay.ngay) === khoaNgayVn(truoc.ngay)) expect(truoc.chi > 0 && nay.chi === 0, `${truoc.key} → ${nay.key}`).toBe(false);
     }
   });
 

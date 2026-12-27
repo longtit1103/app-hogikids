@@ -107,6 +107,14 @@ function dung(over: Partial<SoQuyGopProps> = {}, moForm = vi.fn()) {
 }
 
 describe("SoQuyGop", () => {
+  it("có cột số dư ⇒ nói rõ mỗi ngày cộng tiền vào rồi mới trừ tiền ra; không cột số dư ⇒ không câu này", () => {
+    dung();
+    expect(screen.getByTestId("so-quy-ghi-chu-thu-tu").textContent).toBe("Số dư sau dòng: mỗi ngày cộng hết tiền vào rồi mới trừ tiền ra.");
+    cleanup();
+    dung({ dong: null, dauKy: null, kyXuat: null });
+    expect(screen.queryByTestId("so-quy-ghi-chu-thu-tu")).toBeNull();
+  });
+
   it("hơn 20 dòng thì phân trang, trang 2 còn phần dư", () => {
     const nhieu = Array.from({ length: 23 }, (_, i) => dong(i + 1, "2026-12-10"));
     dung({ dong: nhieu });

@@ -11,16 +11,20 @@ const gia = vi.hoisted(() => ({
   tha: () => {},
   /** Bật = lời gọi action không bao giờ trả về trình duyệt (Cloudflare cắt ~100s). */
   matPhanHoi: false,
-  /** Lời gọi action NÉM ở trình duyệt: "da-toi" = server vẫn chạy lượt đó, "chua-toi" = yêu cầu chưa từng tới server. */
+  /** Lời gọi action NÉM ở trình duyệt: "da-toi" = server đã mở dòng nhật ký và vẫn chạy lượt đó, "chua-toi" = yêu cầu chưa từng tới server. */
   nem: null as "da-toi" | "chua-toi" | null,
   /** Lời gọi treo rồi mới ném, khi lời hứa này bị từ chối. */
   choNem: null as Promise<void> | null,
   /** Bật = mọi lượt hỏi nhật ký theo mã đều lỗi mạng. */
   mangHong: false,
+  /** Số lượt hỏi nhật ký KẾ TIẾP sẽ lỗi mạng — đếm lượt chứ không bật/tắt theo giờ, máy chậm không lỗi thừa lượt nào. */
+  soLuotSeLoi: 0,
   /** Bật = mọi lượt hỏi nhật ký theo mã treo, không bao giờ trả về. */
   hoiTreo: false,
   /** Số lượt hỏi nhật ký theo mã đã gửi. */
   soLuotHoi: 0,
+  /** Số lượt hỏi theo mã đang thật sự đọc DB (chưa trả về). */
+  soDangDocDb: 0,
   /** Bật = phần dựng lại của chính lượt này hỏng sau khi được thả. */
   hong: false,
   /** Lượt action THẬT đang chạy — dọn test phải đợi nó xong hẳn (nhật ký, nhả khoá). */
@@ -56,7 +60,11 @@ vi.mock("@/lib/actions/data-admin", async (goc) => {
       if (gia.nem === "chua-toi") throw new TypeError("Failed to fetch");
       const luot = that.dungLaiTuKhoTho(...thamSo);
       gia.luot = luot;
-      if (gia.nem === "da-toi") throw new TypeError("Failed to fetch");
+      if (gia.nem === "da-toi") {
+        // Ném trước khi dòng RUNNING kịp ghi thì máy chậm đủ ba nhịp hỏi rút ngắn là nút kết luận "chưa chạy".
+        await choDongCuaLuot(thamSo[0], luot);
+        throw new TypeError("Failed to fetch");
+      }
       if (gia.choNem) await gia.choNem;
       const res = await luot;
       return gia.matPhanHoi ? new Promise<never>(() => {}) : res;
@@ -72,6 +80,16 @@ vi.mock("@/lib/actions/sync", async (goc) => {
         gia.soLuotHoi++;
         if (gia.hoiTreo) return new Promise<never>(() => {});
         if (gia.mangHong) throw new TypeError("Failed to fetch");
+        if (gia.soLuotSeLoi > 0) {
+          gia.soLuotSeLoi--;
+          throw new TypeError("Failed to fetch");
+        }
+        gia.soDangDocDb++;
+        try {
+          return await that.getLatestSync(...thamSo);
+        } finally {
+          gia.soDangDocDb--;
+        }
       }
       return that.getLatestSync(...thamSo);
     },
@@ -83,6 +101,17 @@ import { getLatestSync } from "@/lib/actions/sync";
 import { prisma } from "@/lib/prisma";
 
 import { seedReference } from "../helpers/test-db";
+
+/** Chờ tới khi lượt mang mã `maLuot` có dòng nhật ký; lượt kết thúc mà không mở dòng nào thì thôi chờ. */
+async function choDongCuaLuot(maLuot: string | undefined, luot: Promise<unknown>) {
+  let daXong = false;
+  const danhDau = () => void (daXong = true);
+  luot.then(danhDau, danhDau);
+  while (!daXong) {
+    if ((await prisma.syncLog.count({ where: { stats: { path: ["maLuotDungLai"], equals: maLuot } } })) > 0) return;
+    await new Promise<void>((xong) => setTimeout(xong, 5));
+  }
+}
 
 const NHIP_POLL_THU = 30;
 const cho = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
@@ -130,10 +159,11 @@ beforeAll(() => {
   const that = globalThis.setInterval;
   vi.spyOn(globalThis, "setInterval").mockImplementation(((fn: () => void, ms?: number) =>
     that(fn, ms === 5000 ? NHIP_POLL_THU : ms)) as typeof setInterval);
-  // Hạn chờ của một lượt hỏi (10 giây) rút xuống cùng tỉ lệ.
+  // Hạn chờ của một lượt hỏi (10 giây) cũng rút xuống, nhưng rộng hơn tỉ lệ của nhịp: lượt hỏi ở đây đọc DB thật, hạn vài
+  // chục ms thì máy chậm biến lượt hỏi bình thường thành "lỗi mạng".
   const henGio = globalThis.setTimeout;
   vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number) =>
-    henGio(fn, ms === 10_000 ? NHIP_POLL_THU * 2 : ms)) as typeof setTimeout);
+    henGio(fn, ms === 10_000 ? NHIP_POLL_THU * 10 : ms)) as typeof setTimeout);
 });
 
 afterEach(async () => {
@@ -145,6 +175,7 @@ afterEach(async () => {
   gia.nem = null;
   gia.choNem = null;
   gia.mangHong = false;
+  gia.soLuotSeLoi = 0;
   gia.hoiTreo = false;
   gia.soLuotHoi = 0;
   gia.luot = Promise.resolve();
@@ -265,16 +296,23 @@ describe("nút Dựng lại từ kho thô — lời gọi NÉM lỗi (đứt m�
   const nutHuy = () => screen.getByRole("button", { name: "Hủy" }) as HTMLButtonElement;
   const daKetLuan = () => gia.toast.success.mock.calls.length + gia.toast.error.mock.calls.length > 0;
 
-  async function bamKhiChuaToiServer() {
+  /** Nút đã nhận lỗi của lời gọi: từ đây các lượt hỏi mới được đếm. */
+  const choNutBaoMatKetNoi = () => choToi(() => gia.toast.info.mock.calls.length > 0);
+
+  /** `truocKhiBam`: việc phải xong trước lần bấm xác nhận (sau đó vài nhịp hỏi là nút đã kết luận). */
+  async function bamKhiChuaToiServer(truocKhiBam?: () => Promise<void>) {
     gia.nem = "chua-toi";
     render(<RebuildFromRawButton />);
     fireEvent.click(screen.getByRole("button", { name: "Dựng lại từ kho thô" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Dựng lại" }));
+    const nut = await screen.findByRole("button", { name: "Dựng lại" });
+    await truocKhiBam?.();
+    fireEvent.click(nut);
   }
 
   it("ném rồi lượt OK ⇒ báo nhẹ, theo dõi tiếp quá vài nhịp, rồi báo xong", async () => {
     gia.nem = "da-toi";
     await bamDungLai();
+    await choNutBaoMatKetNoi();
     await cho(NHIP_POLL_THU * 10);
     expect(gia.toast.info).toHaveBeenCalledTimes(1);
     expect(gia.toast.info.mock.calls[0][0]).toContain("Mất kết nối");
@@ -335,13 +373,11 @@ describe("nút Dựng lại từ kho thô — lời gọi NÉM lỗi (đứt m�
   it("lỗi 5 lượt rồi hỏi được, nhiều đợt ⇒ đếm lại từ đầu, vẫn nhận đúng kết cục", async () => {
     gia.nem = "da-toi";
     await bamDungLai();
+    await choNutBaoMatKetNoi();
     for (let dot = 0; dot < 2; dot++) {
-      gia.mangHong = true;
       const tu = gia.soLuotHoi;
-      await choToi(() => gia.soLuotHoi >= tu + 5);
-      gia.mangHong = false;
-      const duoc = gia.soLuotHoi;
-      await choToi(() => gia.soLuotHoi >= duoc + 2);
+      gia.soLuotSeLoi = 5;
+      await choToi(() => gia.soLuotHoi >= tu + 7);
       expect(daKetLuan()).toBe(false);
     }
     gia.tha();
@@ -388,35 +424,40 @@ describe("nút Dựng lại từ kho thô — lời gọi NÉM lỗi (đứt m�
   });
 
   it("mạng chập chờn ⇒ lượt hỏi hỏng không tính là 'không có dòng'; mạng về mới kết luận", async () => {
-    gia.mangHong = true;
+    gia.soLuotSeLoi = 4;
     await bamKhiChuaToiServer();
-    await choToi(() => gia.soLuotHoi >= 4);
-    expect(daKetLuan()).toBe(false);
-    gia.mangHong = false;
     await choToi(daKetLuan);
+    // Bốn lượt hỏng không được tính: phải đủ thêm ba lượt hỏi ĐƯỢC mới kết luận.
+    expect(gia.soLuotHoi).toBeGreaterThanOrEqual(7);
     expect(gia.toast.error.mock.calls[0][0]).toContain("chưa chạy");
   });
 
   it("mạng chập chờn khi lượt đang chạy thật ⇒ mạng về vẫn nhận đúng kết cục", async () => {
     gia.nem = "da-toi";
-    gia.mangHong = true;
     await bamDungLai();
-    await choToi(() => gia.soLuotHoi >= 4);
-    gia.tha();
-    await act(async () => void (await gia.luot));
-    expect(daKetLuan()).toBe(false);
-    gia.mangHong = false;
+    await choNutBaoMatKetNoi();
+    const tu = gia.soLuotHoi;
+    gia.soLuotSeLoi = 5;
+    // Lượt hỏi gửi TRƯỚC khi mạng hỏng phải về hết, không thì chính nó mang kết cục về.
+    await choToi(() => gia.soLuotSeLoi < 5 && gia.soDangDocDb === 0);
+    gia.tha(); // lượt xong trong lúc mạng đang hỏng
     await choToi(daKetLuan);
+    // Năm lượt hỏng không kết luận gì: kết cục chỉ đến từ lượt hỏi được sau đó.
+    expect(gia.soLuotSeLoi).toBe(0);
+    expect(gia.soLuotHoi).toBeGreaterThanOrEqual(tu + 6);
     expect(gia.toast.error).not.toHaveBeenCalled();
     expect(gia.toast.success.mock.calls[0][0]).toContain("Đã dựng lại xong");
   });
 
   it("kết luận chưa chạy trong lúc lượt KHÁC đang chạy ⇒ nút còn 'Đang chạy…' và tự mở khi lượt đó xong", async () => {
-    await bamKhiChuaToiServer();
-    const khac = await prisma.syncLog.create({ data: { kind: "PANCAKE", status: "RUNNING", stats: { mode: "dang-xu-ly" } } });
+    let idKhac = "";
+    await bamKhiChuaToiServer(async () => {
+      const khac = await prisma.syncLog.create({ data: { kind: "PANCAKE", status: "RUNNING", stats: { mode: "dang-xu-ly" } } });
+      idKhac = khac.id;
+    });
     await choToi(daKetLuan);
     await choToi(() => chuNutChinh().includes("Đang chạy…"));
-    await prisma.syncLog.update({ where: { id: khac.id }, data: { status: "OK", finishedAt: new Date() } });
+    await prisma.syncLog.update({ where: { id: idKhac }, data: { status: "OK", finishedAt: new Date() } });
     await choToi(() => chuNutChinh().includes("Dựng lại từ kho thô"));
   });
 });

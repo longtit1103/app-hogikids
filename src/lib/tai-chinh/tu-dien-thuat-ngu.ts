@@ -3,7 +3,8 @@
  *
  * `TU_DIEN` chép NGUYÊN VĂN 61 khoá của bản mẫu chủ shop đã duyệt (`ban-mau-tai-chinh.html`, khối
  * `const TU_DIEN`) — test `tu-dien-thuat-ngu.test.ts` tách khối đó từ bản mẫu và so từng khoá, nên sửa câu
- * ở đây mà không sửa bản mẫu là test đỏ. Hai chỗ khác bản mẫu có chủ đích:
+ * ở đây mà không sửa bản mẫu là test đỏ. Ba chỗ khác bản mẫu có chủ đích:
+ *  - `doanh-thu`: thêm vế `CAU_DOANH_THU_TU_DOANH_SO`;
  *  - `so-cung-ky`: khoảng "(1–15/11)" của bản mẫu thành chỗ trống `{cungKy}` — điền bằng `dienTuDien`;
  *  - `du-no-the-uoc-tinh`: khoá THÊM cho thẻ tín dụng chưa có sao kê làm mốc (`cauDuNoThe`).
  * Câu có số tính động nằm ở các hàm `cau*` cuối file (cùng module để mọi chữ "?" ở một chỗ).
@@ -15,11 +16,22 @@ import { format } from "date-fns";
 import { formatVnd } from "@/lib/format";
 import type { TheKemTrangThai } from "@/lib/no-phai-tra/the-tin-dung-queries";
 
+/** Vế nối "Doanh thu" (Tài chính, Kênh) với "Doanh số" (Trang chủ) và "Tiền hàng" (Đơn hàng). */
+export const CAU_DOANH_THU_TU_DOANH_SO = "Doanh thu = Doanh số ở Trang chủ (Tiền hàng ở Đơn hàng) trừ voucher shop.";
+
+/** "?" của Doanh số ở Trang chủ (`pnl.revenue`). Marketing dùng câu riêng: Doanh số ở đó là số TikTok báo. */
+export const CAU_DOANH_SO =
+  "Tiền hàng của các đơn hợp lệ trong kỳ (bỏ đơn hủy/hoàn), đã trừ giảm giá trên sản phẩm, CHƯA trừ voucher shop.\nDoanh thu ở Tài chính và Kênh = Doanh số trừ voucher shop.";
+
+/** "?" của thẻ Tiền hàng trang Đơn hàng: cùng cách tính với Doanh số, nhưng chỉ gồm các đơn khớp bộ lọc. */
+export const CAU_TIEN_HANG_DON_HANG =
+  "Tiền hàng của các đơn hợp lệ đang lọc (bỏ đơn hủy/hoàn), đã trừ giảm giá trên sản phẩm, CHƯA trừ voucher shop. Cùng cách tính với Doanh số ở Trang chủ.\nDoanh thu ở Tài chính và Kênh = Tiền hàng trừ voucher shop.";
+
 const TU_DIEN_GOC = {
   "truc-lai-lo": "Lãi/Lỗ tính theo ĐƠN BÁN: đơn bán trong kỳ trừ phí sàn, giá vốn và chi phí của kỳ — kể cả tiền sàn chưa trả về. Vì vậy lãi tháng này không bằng số tiền tăng thêm trong tài khoản.",
   "truc-tien-that": "Tiền thật tính theo SỔ QUỸ: chỉ những lần tiền thật sự vào/ra tài khoản ngân hàng và tiền mặt. Tiền sàn chưa về, quảng cáo còn nợ trên thẻ chưa tính.",
   "lai-lo": "Bảng tính shop lời hay lỗ trong kỳ: Doanh thu − Phí sàn − Giá vốn − Chi phí vận hành (+ Thu nhập tài chính) = Lợi nhuận ròng. Tính theo đơn bán, không theo tiền đã về.",
-  "doanh-thu": "Tiền hàng của các đơn hợp lệ trong kỳ (bỏ đơn hủy/hoàn), sau khi trừ giảm giá và voucher shop tự chịu. Phần voucher sàn hỗ trợ cho khách không bị trừ.",
+  "doanh-thu": "Tiền hàng của các đơn hợp lệ trong kỳ (bỏ đơn hủy/hoàn), sau khi trừ giảm giá và voucher shop tự chịu. Phần voucher sàn hỗ trợ cho khách không bị trừ.\n" + CAU_DOANH_THU_TU_DOANH_SO,
   "gia-niem-yet": "Tổng giá bán gốc của hàng trong các đơn hợp lệ, trước mọi giảm giá.",
   "giam-gia-nguoi-ban": "Phần giảm giá shop tự bỏ tiền: giảm giá trên sản phẩm + voucher shop tạo.",
   "giam-gia-sp": "Giảm giá shop đặt trên từng sản phẩm, đã nhân số lượng.",
@@ -182,12 +194,13 @@ export function thayChuCam(s: string): string {
  * Tách object riêng để `TU_DIEN` Tài chính vẫn đúng 1:1 với bản mẫu Tài chính; hai tập khoá KHÔNG giao nhau
  * (test khoá). Dùng: `<DauHoiThuatNgu noiDung={TU_DIEN_KENH["kenh-doanh-thu"]} nhan="Doanh thu" />`.
  * Chỗ khác bản mẫu có chủ đích:
+ *  - `kenh-doanh-thu`: thêm vế `CAU_DOANH_THU_TU_DOANH_SO`;
  *  - `kenh-so-cung-ky`: khoảng "(1–16/11)" thành chỗ trống `{cungKy}` — dùng `cauSoCungKyKenh`;
  *  - `kenh-chi-phi-khac-thac`: "?" hàng Chi phí khác của thác B3 (phí đơn hoàn/huỷ là hàng riêng ở đó);
  *  - `lai-truoc-qc-don`: "?" cột "Lãi trước quảng cáo" tab Đơn hàng B7.
  */
 const TU_DIEN_KENH_GOC = {
-  "kenh-doanh-thu": "Tiền hàng của các đơn hợp lệ trong kỳ (bỏ đơn hủy/hoàn), sau khi trừ giảm giá và voucher shop tự chịu. Cùng một con số với dòng Doanh thu ở bảng Lãi/Lỗ.",
+  "kenh-doanh-thu": "Tiền hàng của các đơn hợp lệ trong kỳ (bỏ đơn hủy/hoàn), sau khi trừ giảm giá và voucher shop tự chịu. Cùng một con số với dòng Doanh thu ở bảng Lãi/Lỗ.\n" + CAU_DOANH_THU_TU_DOANH_SO,
   "gia-ban-truoc-voucher": "Tiền hàng của các đơn hợp lệ theo giá bán, TRƯỚC khi trừ voucher shop tự chịu. Trừ voucher đi thì ra Doanh thu.",
   "voucher-san": "Phần giảm giá do sàn (Shopee, TikTok) bỏ tiền ra trả thay khách. Shop vẫn nhận đủ tiền hàng, nên KHÔNG trừ vào doanh thu và không phải chi phí của shop.\nGhi ra để biết sàn đang trợ giá cho khách của shop bao nhiêu. Số % đi kèm: sàn trả thay bao nhiêu trên giá bán.",
   "kenh-voucher-shop": "Voucher do shop tạo và tự chịu tiền. Đã trừ TRƯỚC khi tính doanh thu, nên không nằm trong thanh “mỗi 100 đ”. Số % đi kèm: shop giảm cho khách bao nhiêu trên giá bán.",

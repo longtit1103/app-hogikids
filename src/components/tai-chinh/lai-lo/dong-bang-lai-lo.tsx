@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { ChevronDown, TriangleAlert } from "lucide-react";
 
+import { ChuHuyHieuSoKy } from "@/components/tai-chinh/chu-huy-hieu-so-ky";
 import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
 import { formatPercent, formatVnd } from "@/lib/format";
 import type { PnlLineItem } from "@/lib/reports/pnl-line-items";
@@ -187,7 +188,7 @@ export function DongBangLaiLo({ item, soTien, tiLe, huyHieu, coCon, mo, onToggle
         className={cn("text-right text-[12.5px] font-medium whitespace-nowrap", mauSoSanh)}
       >
         <span className="sr-only">So kỳ trước: </span>
-        {huyHieu.chu}
+        <ChuHuyHieuSoKy chu={huyHieu.chu} day={huyHieu.day} />
       </div>
     </div>
   );

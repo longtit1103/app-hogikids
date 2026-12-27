@@ -7,6 +7,7 @@ import { MAU_CHI_SO } from "@/components/trang-chu/mau-trang-chu";
 import { TheKhoi } from "@/components/trang-chu/the-khoi";
 import { TheSo } from "@/components/trang-chu/the-so";
 import { formatPercent, formatSoDem, formatVnd } from "@/lib/format";
+import { CAU_DOANH_SO } from "@/lib/tai-chinh/tu-dien-thuat-ngu";
 import type { ChiSoBieuDo, DiemBieuDo, DuLieuTheVaBieuDo } from "@/lib/trang-chu/kieu-du-lieu-trang-chu";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +63,7 @@ export function HangTheSo(props: { du: DuLieuTheVaBieuDo }) {
     <TheSo
       key="doanhSo"
       nhan={TEN_CHI_SO.doanhSo}
+      hoi={CAU_DOANH_SO}
       giaTri={formatVnd(du.the.doanhSo.hienTai)}
       soSanh={du.the.doanhSo}
       tangLaTot

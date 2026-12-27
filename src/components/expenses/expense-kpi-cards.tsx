@@ -1,3 +1,4 @@
+import { ChuHuyHieuSoKy } from "@/components/tai-chinh/chu-huy-hieu-so-ky";
 import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
 import type { DateRange } from "@/lib/date-range";
 import type { ExpenseSummary } from "@/lib/expenses/expense-queries";
@@ -32,7 +33,7 @@ function HuyHieuSoKy({ hienTai, kyTruoc, nhanKy }: { hienTai: number; kyTruoc: n
         data-tone={h.tone}
         className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold", LOP_TONE[h.tone])}
       >
-        {h.chu}
+        <ChuHuyHieuSoKy chu={h.chu} day={h.day} />
       </span>
       <span className="text-[11px] text-tq-chu-phu">{nhanKy}</span>
     </span>

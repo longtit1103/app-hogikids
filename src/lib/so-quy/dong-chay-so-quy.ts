@@ -35,7 +35,7 @@ export type SuKienQuy = {
 );
 
 /**
- * Thứ tự nguồn khi hai dòng CÙNG thời điểm — cố định để bảng tất định giữa các lần tải (không thì
+ * Thứ tự nguồn khi hai dòng CÙNG ngày, cùng chiều tiền, cùng thời điểm — cố định để bảng tất định giữa các lần tải (không thì
  * số dư chạy ở hai dòng cùng giờ đổi chỗ qua lại, trông như app tính sai). `Record` theo đủ các nguồn:
  * thêm nguồn mới mà quên xếp chỗ là lỗi biên dịch, không phải dòng lặng lẽ nhảy lên đầu ngày.
  */
@@ -50,13 +50,26 @@ const THU_TU_NGUON: Record<NguonDongQuy, number> = {
   CHI_PHI: 7,
 };
 
-function soSanhSuKien(a: SuKienQuy, b: SuKienQuy): number {
-  const t = a.ngay.getTime() - b.ngay.getTime();
+/** Khoản tiền kèm khoá xếp tính sẵn (ngày VN, đóng góp có dấu) — so sánh không phải tính lại từng cặp. */
+type SuKienDaDoc = { s: SuKienQuy; khoaNgay: string; v: number };
+
+/**
+ * Ngày VN → tiền VÀO trước tiền RA → giờ → thứ tự nguồn → key.
+ *
+ * Nhiều khoản chỉ có NGÀY (chi phí, ghi tay neo 00:00) nên giờ trong ngày không phải thứ tự thật: xếp theo giờ thì mọi
+ * khoản chi đứng trước tiền sàn về trong ngày và "Số dư sau dòng" âm giả giữa ngày. Đổi thứ tự trong ngày KHÔNG đổi số dư
+ * cuối ngày. Khoản 0đ đi cùng nhóm tiền vào.
+ */
+function soSanhSuKien(a: SuKienDaDoc, b: SuKienDaDoc): number {
+  if (a.khoaNgay !== b.khoaNgay) return a.khoaNgay < b.khoaNgay ? -1 : 1;
+  const chieu = Number(a.v < 0) - Number(b.v < 0);
+  if (chieu !== 0) return chieu;
+  const t = a.s.ngay.getTime() - b.s.ngay.getTime();
   if (t !== 0) return t;
-  const n = THU_TU_NGUON[a.nguon] - THU_TU_NGUON[b.nguon];
+  const n = THU_TU_NGUON[a.s.nguon] - THU_TU_NGUON[b.s.nguon];
   if (n !== 0) return n;
   // So mã đơn vị (không `localeCompare`): locale của máy chạy không được làm đổi thứ tự.
-  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+  return a.s.key < b.s.key ? -1 : a.s.key > b.s.key ? 1 : 0;
 }
 
 /** Đóng góp CÓ DẤU của một khoản vào quỹ — hỏi đúng công thức của thẻ, không tự suy. */
@@ -67,13 +80,13 @@ export function dongGopCuaSuKien(s: SuKienQuy): number {
 
 export type KetQuaDongChay = { dong: DongSoQuy[]; tongThu: number; tongChi: number };
 
-/** Xếp cũ → mới (ngày · thứ tự nguồn · key) và cộng dồn số dư từ `dauKy`. Không đổi mảng đầu vào. */
+/** Xếp cũ → mới (`soSanhSuKien`: trong ngày tiền vào trước tiền ra) và cộng dồn số dư từ `dauKy`. Không đổi mảng đầu vào. */
 export function dungDongChay(dauKy: number, suKien: readonly SuKienQuy[]): KetQuaDongChay {
   let soDu = dauKy;
   let tongThu = 0;
   let tongChi = 0;
-  const dong = [...suKien].sort(soSanhSuKien).map((s): DongSoQuy => {
-    const v = dongGopCuaSuKien(s);
+  const daDoc = suKien.map((s): SuKienDaDoc => ({ s, khoaNgay: khoaNgayVn(s.ngay), v: dongGopCuaSuKien(s) }));
+  const dong = daDoc.sort(soSanhSuKien).map(({ s, v }): DongSoQuy => {
     const thu = v > 0 ? v : 0;
     const chi = v < 0 ? -v : 0;
     soDu += v;

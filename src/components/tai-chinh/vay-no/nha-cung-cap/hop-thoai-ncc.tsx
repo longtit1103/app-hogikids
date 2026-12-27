@@ -5,9 +5,9 @@ import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 
-import { LOP_CHAN, LOP_HOP, NUT_CHINH } from "./lop-ncc";
+import { LOP_CHAN, LOP_HOP, NUT_CHINH, NUT_PHU } from "./lop-ncc";
 
-/** Khung chung của các hộp thoại khối Nhà cung cấp: tiêu đề + nút đóng 44px, thân, MỘT nút chính kéo hết chân. */
+/** Khung chung của các hộp thoại khối Nhà cung cấp: tiêu đề + nút đóng 44px, thân, chân có Hủy + nút ghi bày như các form ghi tiền. */
 export function HopThoaiNcc({
   open,
   onOpenChange,
@@ -43,7 +43,10 @@ export function HopThoaiNcc({
         </div>
         <div className="flex min-w-0 flex-col gap-3.5">{children}</div>
         <DialogFooter className={LOP_CHAN}>
-          <Button type="button" className={`${NUT_CHINH} w-full`} disabled={khoaNut || dangGui} onClick={onGui}>
+          <Button type="button" variant="outline" className={NUT_PHU} disabled={dangGui} onClick={() => onOpenChange(false)}>
+            Hủy
+          </Button>
+          <Button type="button" className={NUT_CHINH} disabled={khoaNut || dangGui} onClick={onGui}>
             {dangGui ? "Đang ghi…" : nhanNut}
           </Button>
         </DialogFooter>

@@ -7,6 +7,7 @@ import { AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
+import { ChuHuyHieuSoKy } from "@/components/tai-chinh/chu-huy-hieu-so-ky";
 import { HuyHieuSoSanh } from "@/components/tai-chinh/lai-lo/the-so-lai-lo";
 import { formatSoDem, formatVnd } from "@/lib/format";
 import { TU_DIEN_SAN_PHAM, type KhoaTuDienSanPham } from "@/lib/san-pham/tu-dien-san-pham";
@@ -59,7 +60,7 @@ export function SoSanhNho({ nay, truoc }: { nay: number; truoc: number }) {
   const mau = h.tone === "tot" ? "text-tq-tot-chu" : h.tone === "xau" ? "text-tq-xau-chu" : "text-tq-chu-phu";
   return (
     <span data-tone={h.tone} className={cn("inline-flex items-center gap-[3px] text-[12.5px] font-medium whitespace-nowrap", mau)}>
-      {h.chu}
+      <ChuHuyHieuSoKy chu={h.chu} day={h.day} />
     </span>
   );
 }

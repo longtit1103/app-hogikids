@@ -33,6 +33,19 @@ describe("huyHieuSoSanh", () => {
   });
 });
 
+describe("mức đổi từ 1.000% trở lên", () => {
+  it("chữ gọn 'hơn 10 lần', số đủ nằm ở `day`, màu theo tốt/xấu như thường", () => {
+    expect(huyHieuSoSanh(50_070_000, 1_000_000, true)).toEqual({ chu: "▲ hơn 10 lần", day: "▲ 4.907%", tone: "tot" });
+    expect(huyHieuSoSanh(-50_070_000, -1_000_000, false)).toEqual({ chu: "▲ hơn 10 lần", day: "▲ 4.907%", tone: "xau" });
+    expect(huyHieuSoSanh(-19_000_000, 1_000_000, true)).toEqual({ chu: "▼ hơn 10 lần", day: "▼ 2.000%", tone: "xau" });
+  });
+
+  it("ranh giới: 999% giữ nguyên số, đúng 1.000% đổi chữ", () => {
+    expect(huyHieuSoSanh(10_990_000, 1_000_000, true)).toEqual({ chu: "▲ 999%", tone: "tot" });
+    expect(huyHieuSoSanh(11_000_000, 1_000_000, true)).toEqual({ chu: "▲ hơn 10 lần", day: "▲ 1.000%", tone: "tot" });
+  });
+});
+
 describe("tiLeDoanhThu", () => {
   it("bằng X% doanh thu; doanh thu 0 ⇒ null", () => {
     expect(tiLeDoanhThu(73_920_000, 166_250_000)).toBe("bằng 44,5% doanh thu");

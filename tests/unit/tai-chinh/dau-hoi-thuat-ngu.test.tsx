@@ -160,13 +160,13 @@ describe("DauHoiThuatNgu — cảm ứng + bàn phím", () => {
     render(
       <>
         <DauHoiThuatNgu khoa="quy" nhan="Quỹ" />
-        <DauHoiThuatNgu khoa="doanh-thu" nhan="Doanh thu" />
+        <DauHoiThuatNgu khoa="phi-san" nhan="Phí sàn" />
       </>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Giải thích: Quỹ" }));
-    fireEvent.click(screen.getByRole("button", { name: "Giải thích: Doanh thu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Giải thích: Phí sàn" }));
     expect(screen.getAllByRole("tooltip")).toHaveLength(1);
-    expect(tooltip()?.textContent).toBe(TU_DIEN["doanh-thu"]);
+    expect(tooltip()?.textContent).toBe(TU_DIEN["phi-san"]);
     expect(screen.getByRole("button", { name: "Giải thích: Quỹ" }).getAttribute("aria-expanded")).toBe("false");
   });
 

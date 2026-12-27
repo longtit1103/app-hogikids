@@ -3,6 +3,7 @@
  * từ 1024 do tab chứa. Số rút gọn trên điện thoại (`SoTienRutGon`). Huy hiệu lấy từ `huyHieuSoSanh` (mũi tên theo
  * độ lớn khoản, màu theo tốt/xấu) — không tự tính %.
  */
+import { ChuHuyHieuSoKy } from "@/components/tai-chinh/chu-huy-hieu-so-ky";
 import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
 import { SoTienRutGon } from "@/components/tai-chinh/lai-lo/so-tien-rut-gon";
 import type { HuyHieu } from "@/lib/tai-chinh/huy-hieu-so-sanh";
@@ -26,7 +27,7 @@ export function HuyHieuSoSanh({ huyHieu, className }: { huyHieu: HuyHieu; classN
         className,
       )}
     >
-      {huyHieu.chu}
+      <ChuHuyHieuSoKy chu={huyHieu.chu} day={huyHieu.day} />
     </span>
   );
 }

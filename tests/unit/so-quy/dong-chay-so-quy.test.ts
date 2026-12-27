@@ -87,6 +87,93 @@ describe("thứ tự + số dư chạy", () => {
   });
 });
 
+describe("trong cùng một ngày: tiền vào xếp trước tiền ra", () => {
+  const chi = (key: string, iso: string, giaTri: number) => sk({ key, nguon: "CHI_PHI", truong: "chiPhi", giaTri, ngay: vn(iso) });
+  const vao = (key: string, iso: string, giaTri: number) => sk({ key, nguon: "TIKTOK_VE_BANK", truong: "tiktokVeBank", giaTri, ngay: vn(iso) });
+
+  it("khoản chi chỉ có ngày (neo 00:00) không đứng trước tiền về cuối ngày ⇒ số dư không âm giả", () => {
+    const r = dungDongChay(10, [chi("CHI_PHI:a", "2026-10-05T00:00:00", 90), vao("TIKTOK_VE_BANK:a", "2026-10-05T23:59:59", 100)]);
+    expect(r.dong.map((d) => [d.key, d.soDu])).toEqual([
+      ["TIKTOK_VE_BANK:a", 110],
+      ["CHI_PHI:a", 20],
+    ]);
+  });
+
+  it("chỉ xếp lại TRONG ngày VN: tiền vào hôm sau không vượt lên trước khoản chi hôm trước; hết ngày âm vẫn hiện âm", () => {
+    const r = dungDongChay(10, [chi("CHI_PHI:a", "2026-10-05T23:59:59", 90), vao("TIKTOK_VE_BANK:a", "2026-10-06T00:00:00", 100)]);
+    expect(r.dong.map((d) => [d.key, d.soDu])).toEqual([
+      ["CHI_PHI:a", -80],
+      ["TIKTOK_VE_BANK:a", 20],
+    ]);
+  });
+
+  it("cùng chiều thì theo giờ, rồi thứ tự nguồn, rồi key; khoản 0đ xếp cùng nhóm tiền vào", () => {
+    const ds = [
+      chi("CHI_PHI:som", "2026-10-05T00:00:00", 1),
+      chi("CHI_PHI:muon", "2026-10-05T20:00:00", 1),
+      sk({ key: "GHI_TAY:ra", nguon: "GHI_TAY", truong: "ghiTayRa", giaTri: 1, ngay: vn("2026-10-05T20:00:00") }),
+      sk({ key: "BAN_TRUC_TIEP:0", nguon: "BAN_TRUC_TIEP", truong: "banTrucTiep", giaTri: 0, ngay: vn("2026-10-05T22:00:00") }),
+      vao("TIKTOK_VE_BANK:b", "2026-10-05T09:00:00", 1),
+      vao("TIKTOK_VE_BANK:a", "2026-10-05T09:00:00", 1),
+      // Dấu theo ĐÓNG GÓP vào quỹ, không theo dấu cột: rút ví Shopee lưu âm mà là tiền vào.
+      sk({ key: "SHOPEE_RUT_VI:a", nguon: "SHOPEE_RUT_VI", truong: "shopeeRutViCoDau", giaTri: -1, ngay: vn("2026-10-05T08:00:00") }),
+    ];
+    const kyVong = [
+      "SHOPEE_RUT_VI:a", "TIKTOK_VE_BANK:a", "TIKTOK_VE_BANK:b", "BAN_TRUC_TIEP:0",
+      "CHI_PHI:som", "GHI_TAY:ra", "CHI_PHI:muon",
+    ];
+    expect(dungDongChay(0, ds).dong.map((d) => d.key)).toEqual(kyVong);
+    expect(dungDongChay(0, [...ds].reverse()).dong.map((d) => d.key)).toEqual(kyVong);
+  });
+
+  it("dữ liệu ngẫu nhiên (hạt giống cố định): số dư cuối MỖI ngày, tổng thu, tổng chi, số dòng = cộng tay theo ngày", () => {
+    let hat = 20261227;
+    const ngauNhien = (n: number) => {
+      hat = (Math.imul(hat, 1103515245) + 12345) & 0x7fffffff;
+      return (hat >>> 8) % n;
+    };
+    const NGUON = [
+      ["GHI_TAY", "ghiTayVao"], ["GHI_TAY", "ghiTayRa"], ["GHI_TAY", "napViTuBank"], ["TIKTOK_VE_BANK", "tiktokVeBank"],
+      ["SHOPEE_RUT_VI", "shopeeRutViCoDau"], ["CHI_PHI", "chiPhi"], ["CHI_PHI_ADS_GOP", "chiPhi"],
+      ["ADS_TIKTOK_TRU_VI", "adsTiktokViCoDau"], ["THU_NHAP", "thuNhap"], ["BAN_TRUC_TIEP", "banTrucTiep"],
+    ] as const;
+    let coNgayAm = 0;
+    for (let luot = 0; luot < 60; luot++) {
+      const dauKy = ngauNhien(2_000_000) - 500_000;
+      const ds = Array.from({ length: ngauNhien(120) }, (_, i): SuKienQuy => {
+        const [nguon, truong] = NGUON[ngauNhien(NGUON.length)];
+        const coDau = truong === "shopeeRutViCoDau" || truong === "adsTiktokViCoDau" || truong === "chiPhi";
+        const giaTri = ngauNhien(10) === 0 ? 0 : ngauNhien(900_000) * (coDau && ngauNhien(3) === 0 ? -1 : 1);
+        // Một nửa chỉ có ngày (00:00), còn lại giờ bất kỳ, gồm cả sát hai biên ngày VN.
+        const ms = ngauNhien(2) === 0 ? 0 : [1, 86_399_999, ngauNhien(86_400_000)][ngauNhien(3)];
+        const ngay = new Date(vn("2026-10-01T00:00:00").getTime() + ngauNhien(12) * 86_400_000 + ms);
+        return { key: `${nguon}:${i}`, nguon, truong, giaTri, ngay, dienGiai: "" } as SuKienQuy;
+      });
+      const theoNgay = new Map<string, number>();
+      for (const s of ds) theoNgay.set(khoaNgayVn(s.ngay), (theoNgay.get(khoaNgayVn(s.ngay)) ?? 0) + dongGopCuaSuKien(s));
+      let don = dauKy;
+      const cuoiNgayTay = [...theoNgay].sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, v]) => [k, (don += v)]);
+
+      const r = dungDongChay(dauKy, ds);
+      const cuoiNgay = new Map<string, number>();
+      for (const d of r.dong) cuoiNgay.set(khoaNgayVn(d.ngay), d.soDu);
+      expect([...cuoiNgay]).toEqual(cuoiNgayTay);
+      expect(r.dong).toHaveLength(ds.length);
+      expect(new Set(r.dong.map((d) => d.key)).size).toBe(ds.length);
+      expect(r.tongThu).toBe(ds.reduce((t, s) => t + Math.max(0, dongGopCuaSuKien(s)), 0));
+      expect(r.tongChi).toBe(ds.reduce((t, s) => t + Math.max(0, -dongGopCuaSuKien(s)), 0));
+      // Trong ngày, số dư không bao giờ thấp hơn mức thấp hơn trong hai mốc đầu ngày / cuối ngày ⇒ không còn âm giả.
+      let dauNgay = dauKy;
+      for (const [k, cuoi] of cuoiNgay) {
+        for (const d of r.dong.filter((x) => khoaNgayVn(x.ngay) === k)) expect(d.soDu).toBeGreaterThanOrEqual(Math.min(dauNgay, cuoi));
+        if (cuoi < 0) coNgayAm += 1;
+        dauNgay = cuoi;
+      }
+    }
+    expect(coNgayAm, "dữ liệu phải có ngày âm thật").toBeGreaterThan(0);
+  });
+});
+
 describe("gộp ads tự động theo ngày VN + nền tảng", () => {
   it("N dòng chiến dịch → 1 dòng/ngày/nền tảng, tổng giữ nguyên", () => {
     const ngay12 = vn("2026-10-12T00:00:00");

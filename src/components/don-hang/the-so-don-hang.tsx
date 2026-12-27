@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
 import { HuyHieuThayDoi } from "@/components/trang-chu/huy-hieu-thay-doi";
 import { formatPercent, formatSoDem, formatVnd } from "@/lib/format";
 import type { TongDonHangChe, TrangDonHang } from "@/lib/orders/don-hang-kieu-du-lieu";
 import { chuThichKhopBangLaiLo, type KhopBangLaiLo } from "@/lib/orders/khop-bang-lai-lo";
 import { phanTramCoDau } from "@/lib/orders/o-dong-don-hang";
+import { CAU_TIEN_HANG_DON_HANG } from "@/lib/tai-chinh/tu-dien-thuat-ngu";
 import { phanTramThayDoi } from "@/lib/trang-chu/so-sanh-ky";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +15,8 @@ import { cn } from "@/lib/utils";
 function The(props: {
   testId: string;
   nhan: string;
+  /** Câu giải thích của dấu "?" cạnh nhãn. */
+  hoi?: string;
   giaTri: string;
   mauSo?: string;
   huyHieu: ReactNode;
@@ -26,7 +30,10 @@ function The(props: {
       data-testid={props.testId}
       className={cn("flex min-w-0 flex-col gap-1.5 rounded-xl bg-tq-the p-3 shadow-tq-the sm:p-4", props.className)}
     >
-      <span className={cn("text-[12px] font-medium text-tq-chu-phu", props.nhanClassName)}>{props.nhan}</span>
+      <span className={cn("text-[12px] font-medium text-tq-chu-phu", props.nhanClassName)}>
+        {props.nhan}
+        {props.hoi ? <DauHoiThuatNgu noiDung={props.hoi} nhan={props.nhan} /> : null}
+      </span>
       <span
         data-testid="gia-tri"
         className={cn("truncate text-lg font-semibold tabular-nums sm:text-2xl", props.mauSo ?? "text-tq-chu-dam")}
@@ -113,6 +120,7 @@ export function TheSoDonHang(props: {
         <The
           testId="the-so-tien-hang"
           nhan="Tiền hàng"
+          hoi={CAU_TIEN_HANG_DON_HANG}
           nhanClassName={NHAN_CAO_CUNG_HANG_BON_COT}
           giaTri={formatVnd(tong.tienHang)}
           huyHieu={huyHieu(tong.tienHang, truoc?.tienHang)}

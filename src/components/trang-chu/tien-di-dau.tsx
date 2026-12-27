@@ -1,7 +1,9 @@
 import Link from "next/link";
 
+import { DauHoiThuatNgu } from "@/components/tai-chinh/dau-hoi-thuat-ngu";
 import { TheKhoi } from "@/components/trang-chu/the-khoi";
 import { formatPercent, formatVnd } from "@/lib/format";
+import { CAU_DOANH_SO } from "@/lib/tai-chinh/tu-dien-thuat-ngu";
 import { cn } from "@/lib/utils";
 import { tinhThanhTienDiDau, type ChiaChiPhi, type KhoaDoan } from "@/lib/trang-chu/chia-chi-phi";
 
@@ -77,7 +79,10 @@ export function TienDiDau({ du, choPhepXemLoiLo }: { du: ChiaChiPhi; choPhepXemL
       }
     >
       <div className="flex items-baseline justify-between border-b border-black/[0.06] pb-2 text-[13px]">
-        <span className="text-tq-chu-phu">Doanh số</span>
+        <span className="flex items-center text-tq-chu-phu">
+          Doanh số
+          <DauHoiThuatNgu noiDung={CAU_DOANH_SO} nhan="Doanh số" />
+        </span>
         <b className="font-semibold tabular-nums text-tq-chu-dam">{formatVnd(du.doanhSo)}</b>
       </div>
       {du.voucher !== 0 ? (

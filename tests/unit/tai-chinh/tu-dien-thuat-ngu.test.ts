@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import type { TheKemTrangThai } from "@/lib/no-phai-tra/the-tin-dung-queries";
 import {
+  CAU_DOANH_SO,
   CAU_DU_BAO_THAN_TRONG,
+  CAU_TIEN_HANG_DON_HANG,
   cauChipQuy,
   cauDuNoThe,
   cauNoCanTra,
@@ -14,6 +16,7 @@ import {
   dienTuDien,
   thayChuCam,
   TU_DIEN,
+  TU_DIEN_KENH,
   type KhoaTuDien,
 } from "@/lib/tai-chinh/tu-dien-thuat-ngu";
 
@@ -48,6 +51,22 @@ describe("TU_DIEN", () => {
   it("so-cung-ky thiếu giá trị ⇒ bỏ cả cặp ngoặc, không lộ chỗ trống", () => {
     expect(dienTuDien("so-cung-ky")).not.toMatch(/[{}]|\(\)/);
     expect(dienTuDien("so-cung-ky")).toContain("So với cùng số ngày của tháng trước cho công bằng");
+  });
+});
+
+describe("Doanh số và Doanh thu giải thích lẫn nhau", () => {
+  it("Doanh số (Trang chủ) và Tiền hàng (Đơn hàng): chưa trừ voucher shop, chỉ đường sang Doanh thu", () => {
+    for (const cau of [CAU_DOANH_SO, CAU_TIEN_HANG_DON_HANG]) {
+      expect(cau).toContain("CHƯA trừ voucher shop");
+      expect(cau).toMatch(/Doanh thu ở Tài chính và Kênh = (Doanh số|Tiền hàng) trừ voucher shop\./);
+      expect(cau).not.toMatch(CHU_CAM);
+    }
+  });
+
+  it("Doanh thu ở Tài chính và Kênh có vế ngược, cùng một câu", () => {
+    const ve = "Doanh thu = Doanh số ở Trang chủ (Tiền hàng ở Đơn hàng) trừ voucher shop.";
+    expect(TU_DIEN["doanh-thu"].split("\n").at(-1)).toBe(ve);
+    expect(TU_DIEN_KENH["kenh-doanh-thu"].split("\n").at(-1)).toBe(ve);
   });
 });
 
