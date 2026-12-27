@@ -184,6 +184,7 @@ export type TheKemTrangThai = {
   /**
    * Đã bật, thẻ còn mở, và chưa có kỳ nào (neo hay sao kê) với `ngayChot ≥ ngày chốt gần nhất ≤ hôm qua`
    * (`ngayChotGanNhat`). Neo tính là "đã có": neo ở/ sau ngày đó đã là điểm xuất phát dư nợ cho ngày đó.
+   * Ngày chốt rơi cuối tuần thì kỳ sao kê đúng thứ Sáu liền trước cũng là "đã có" (`daChotKyGanNhat`).
    */
   chuaChotKyGanNhat: boolean;
   lyDoKhongXoa: string | null;
@@ -201,6 +202,31 @@ export function ngayChotGanNhat(homNay: Date, ngayChotSaoKe: number): string {
   const thangNay = ngayTrongThang(nam, thang, ngayChotSaoKe);
   if (thangNay <= kHomQua) return thangNay;
   return thang === 1 ? ngayTrongThang(nam - 1, 12, ngayChotSaoKe) : ngayTrongThang(nam, thang - 1, ngayChotSaoKe);
+}
+
+/** Thứ Sáu liền trước nếu `ngay` rơi thứ Bảy/Chủ nhật; ngày thường ⇒ null. Tính trên khoá ngày, không phụ thuộc múi giờ máy. */
+function thuSauTruocCuoiTuan(ngay: string): string | null {
+  const d = new Date(`${ngay}T00:00:00Z`);
+  const thu = d.getUTCDay();
+  if (thu !== 6 && thu !== 0) return null;
+  d.setUTCDate(d.getUTCDate() - (thu === 6 ? 1 : 2));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Kỳ có ngày chốt khai là `kChot` đã được chốt chưa — CHỈ dùng cho dòng nhắc, không tham gia phép tính tiền nào.
+ *
+ * Ngân hàng (Techcombank) ra sao kê SỚM vào thứ Sáu khi ngày chốt rơi cuối tuần, và chủ shop chốt theo ngày in trên
+ * sao kê ⇒ nhận thêm đúng thứ Sáu đó. Cố ý không nới thành "sớm vài ngày": ngày thường, thứ Năm hay thứ Bảy đều vẫn
+ * nhắc. Neo mở sổ rơi vào thứ Sáu không phải sao kê nên không được nhận sớm. Dời MUỘN không cần luật riêng: kỳ sau
+ * ngày khai đã thoả `≥ kChot`.
+ */
+export function daChotKyGanNhat(kys: readonly { ngayChot: Date; laNeoMoSo: boolean }[], kChot: string): boolean {
+  const kChotSom = thuSauTruocCuoiTuan(kChot);
+  return kys.some((k) => {
+    const kNgay = khoaNgayVn(k.ngayChot);
+    return kNgay >= kChot || (!k.laNeoMoSo && kNgay === kChotSom);
+  });
 }
 
 /** Mọi thẻ (mở trước, đóng sau) kèm dư nợ ước tính, kỳ gần nhất, mốc gắn và lý do chặn xoá/đóng. */
@@ -235,7 +261,6 @@ export async function docTheKemTrangThai(
     const d = duNoTheo.get(t.id);
     const nenTangDangGan = nenTangDangGanThe(ctx.gan, t.id, homNay);
     const kChotGanNhat = ngayChotGanNhat(homNay, t.ngayChotSaoKe);
-    const daCoKyGanNhat = kys.some((k) => khoaNgayVn(k.ngayChot) >= kChotGanNhat);
     const ky0 = kys[0];
     return {
       id: t.id,
@@ -259,7 +284,7 @@ export async function docTheKemTrangThai(
         theKeTiep: tenTheKeTiep(khoangMoc.get(g.id)?.cardIdKeTiep ?? null, t.id, tenThe),
       })),
       nenTangDangGan,
-      chuaChotKyGanNhat: ctx.mocM !== null && t.closedAt === null && !daCoKyGanNhat,
+      chuaChotKyGanNhat: ctx.mocM !== null && t.closedAt === null && !daChotKyGanNhat(kys, kChotGanNhat),
       lyDoKhongXoa: lyDoKhongXoaThe({
         soDongTien: dem(demTien, t.id) + dem(demChi, t.id),
         soDongGan: gan.length,

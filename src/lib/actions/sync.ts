@@ -2,6 +2,8 @@
 
 import { randomUUID } from "node:crypto";
 
+import { z } from "zod";
+
 import type { SyncKind } from "@/generated/prisma/client";
 
 import type { ActionResult } from "@/lib/actions/action-result";
@@ -15,7 +17,6 @@ import {
   SO_DONG_BUOC_CUOI_XET,
   type SoLieuTienDoDongBoNgay,
 } from "@/lib/ingest/tien-do-dong-bo-ngay";
-import { NGUON_DUNG_LAI_TAY } from "@/lib/ingest/sync-log";
 import { giaiUrlSyncNow } from "@/lib/n8n/giai-url-sync-now";
 import { laChuyenHuong } from "@/lib/n8n/kiem-dich-den-n8n";
 import { SYNC_NOW_AUTH_HEADER } from "@/lib/n8n/provision/doc-goi-workflow-tu-repo";
@@ -28,16 +29,21 @@ import { congAction } from "@/lib/quyen/cong-action";
 /**
  * SyncLog kind gần nhất (cho badge "Đồng bộ lúc …" + poll sau khi bấm). Trả kèm `error` thô của
  * lượt đồng bộ (lỗi hệ thống) ⇒ cần `cai-dat:xem`; nơi gọi coi nhánh từ chối như "chưa có lượt nào".
+ *
+ * `maLuotDungLai` (mã do nút "Dựng lại từ kho thô" cấp cho lần bấm) ⇒ CHỈ trả dòng mang đúng mã đó, `null` khi chưa có:
+ * không so giờ, nên đồng hồ máy khách lệch, lượt cũ hay lượt người khác đều không gây nhận nhầm. Nhánh này bỏ `error`
+ * thô — nút chỉ hiện `LOI_DUNG_LAI_THAT_BAI`. Mã sai khuôn ⇒ `null`, không rơi về "dòng mới nhất".
  */
 export async function getLatestSync(
   kind: SyncKind,
-  chiLuotDungLai?: boolean,
+  maLuotDungLai?: string,
 ): Promise<ActionResult<LatestSync>> {
   const cong = await congAction("cai-dat:xem");
   if (!cong.ok) return cong;
-  // `chiLuotDungLai`: nút "Dựng lại từ kho thô" chỉ được kết luận theo dòng của chính nó.
-  const cuaNutDungLai = chiLuotDungLai ? { stats: { path: ["nguon"], equals: NGUON_DUNG_LAI_TAY } } : {};
-  const log = await prisma.syncLog.findFirst({ where: { kind, ...cuaNutDungLai }, orderBy: { startedAt: "desc" } });
+  const theoMa = maLuotDungLai !== undefined;
+  if (theoMa && !z.uuid().safeParse(maLuotDungLai).success) return { ok: true, data: null };
+  const locMa = theoMa ? { stats: { path: ["maLuotDungLai"], equals: maLuotDungLai } } : {};
+  const log = await prisma.syncLog.findFirst({ where: { kind, ...locMa }, orderBy: { startedAt: "desc" } });
   if (!log) return { ok: true, data: null };
   return {
     ok: true,
@@ -45,7 +51,7 @@ export async function getLatestSync(
       status: log.status,
       startedAt: log.startedAt.toISOString(),
       finishedAt: log.finishedAt?.toISOString() ?? null,
-      error: log.error,
+      error: theoMa ? null : log.error,
     },
   };
 }

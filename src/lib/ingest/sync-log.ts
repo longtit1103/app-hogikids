@@ -4,8 +4,9 @@ import { chayMienCong } from "@/lib/backup/cong-ghi-toan-cuc";
 import { prisma } from "@/lib/prisma";
 
 /**
- * `stats.nguon` của dòng nhật ký do nút "Dựng lại từ kho thô" ghi. Dòng đó mang `kind = "PANCAKE"` chung với lượt
- * đêm và "Đồng bộ ngay" ⇒ nút phải lọc theo dấu này mới không lấy kết cục của lượt khác làm của mình.
+ * `stats.nguon` của dòng nhật ký do nút "Dựng lại từ kho thô" ghi — dòng đó mang `kind = "PANCAKE"` chung với lượt
+ * đêm và "Đồng bộ ngay", người đọc nhật ký cần biết đây là lượt bấm tay. Nút KHÔNG kết luận theo dấu này (lượt cũ và
+ * lượt người khác cũng mang nó) mà theo mã riêng của lần bấm, `stats.maLuotDungLai`.
  */
 export const NGUON_DUNG_LAI_TAY = "dung-lai-tay";
 

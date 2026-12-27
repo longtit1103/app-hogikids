@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 
 import type { ActionResult } from "@/lib/actions/action-result";
+import { LOI_DUNG_LAI_THAT_BAI } from "@/lib/actions/sync-types";
 import { thuGiuKhoaDungLai, traKhoaDungLai } from "@/lib/backup/khoa-bao-tri";
 import { vaoCuaGhi } from "@/lib/backup/cong-ghi-toan-cuc";
 import {
@@ -433,10 +435,16 @@ const SO_CANH_BAO_HIEN = 3;
  *
  * BRONZE_ONLY: CỐ Ý không chặn. Công tắc đó bắt Silver đứng yên cho tới khi có một lượt dựng lại
  * TAY — đây chính là lượt đó (UI nói rõ điều này); chặn thì khoá luôn đường phục hồi sau khi xoá.
+ *
+ * `maLuot` (UUID do nút cấp cho mỗi lần bấm) gắn vào `stats.maLuotDungLai` ngay từ dòng RUNNING: mất phản hồi thì nút
+ * tìm lại đúng dòng của mình bằng mã này (`getLatestSync`), không phải so giờ hai máy.
  */
-export async function dungLaiTuKhoTho(): Promise<ActionResult<KetQuaDungLai>> {
+export async function dungLaiTuKhoTho(maLuot?: string): Promise<ActionResult<KetQuaDungLai>> {
   const cong = await congChuShopAction();
   if (!cong.ok) return cong;
+  if (maLuot !== undefined && !z.uuid().safeParse(maLuot).success) {
+    return { ok: false, error: "Mã lượt không hợp lệ — tải lại trang rồi thử lại" };
+  }
   const { nguoiDung } = cong;
 
   const cua = vaoCuaGhi();
@@ -467,10 +475,10 @@ export async function dungLaiTuKhoTho(): Promise<ActionResult<KetQuaDungLai>> {
         canhBao.push(...warnings);
         return { ...stats };
       },
-      // `nguon` gắn từ dòng RUNNING và giữ cả khi ERROR: nút bấm lọc nhật ký theo nó để kết luận, người
-      // đọc nhật ký biết đây là lượt bấm tay. KHÔNG ghi khoá `stream`: cổng "lượt kéo API còn sống" của
+      // Hai dấu gắn từ dòng RUNNING và giữ cả khi ERROR: `maLuotDungLai` để nút bấm nhận ra dòng của mình, `nguon` để
+      // người đọc nhật ký biết đây là lượt bấm tay. KHÔNG ghi khoá `stream`: cổng "lượt kéo API còn sống" của
       // lượt vá tồn kho soi đúng khoá đó, lượt này không được tự chứng nhận cho nó.
-      { dauNhanDien: { nguon: NGUON_DUNG_LAI_TAY } });
+      { dauNhanDien: { nguon: NGUON_DUNG_LAI_TAY, ...(maLuot ? { maLuotDungLai: maLuot } : {}) } });
 
       // `withSyncLog` viết cho route handler nên trả `Response` — đọc lại body để lấy số liệu.
       const body = (await res.json()) as
@@ -483,10 +491,7 @@ export async function dungLaiTuKhoTho(): Promise<ActionResult<KetQuaDungLai>> {
         // đúng lượt này (bảng ghi TRƯỚC KHI trả response) nên không mất, chỉ cần xem ở nhật ký.
         console.error("Dựng lại từ kho thô thất bại (lỗi nghiệp vụ/hạ tầng):", body.error);
         await ghiNhatKyLoi({ actor: nguoiDung, hanhDong: HANH_DONG.DU_LIEU_DUNG_LAI_TU_KHO, ghiChu: { lyDo: "that-bai" } });
-        return {
-          ok: false,
-          error: "Dựng lại thất bại — xem chi tiết ở nhật ký đồng bộ (/cai-dat).",
-        };
+        return { ok: false, error: LOI_DUNG_LAI_THAT_BAI };
       }
 
       // Lượt dựng lại chạy qua NHIỀU transaction (không có một transaction chung để ghi kèm) ⇒ ghi

@@ -39,6 +39,5 @@ export const O_TIEN = cn(O_NHAP, "text-right font-semibold tabular-nums");
 export const O_CHON_NOI =
   "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#d4d4d4] px-3.5 has-checked:border-tq-chu-dam has-checked:shadow-[inset_0_0_0_1px_var(--tq-chu-dam)]";
 
-/** Trên điện thoại hộp phủ kín màn: hàng giữa giãn hết để nút chính nằm sát đáy như bản mẫu. */
-export const LOP_HOP = cn(LOP_HOP_THOAI_FORM, "bg-tq-the text-tq-chu max-md:grid-rows-[auto_1fr_auto] md:max-w-[520px]");
+export const LOP_HOP = cn(LOP_HOP_THOAI_FORM, "bg-tq-the text-tq-chu md:max-w-[520px]");
 export const LOP_CHAN = cn(LOP_CHAN_FORM, "border-[#ebebeb] bg-tq-the");

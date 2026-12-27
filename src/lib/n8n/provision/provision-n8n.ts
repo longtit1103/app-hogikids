@@ -40,8 +40,6 @@ const TEN_CRED_POSTGRES = "hogikids-config-ro (bảng Setting)";
 const TEN_CRED_HEADER = "hogikids-sync-now (header auth)";
 /** Mỗi tên workflow giữ tối đa N bản backup — đủ lần ra vài lượt Cài gần nhất, không phình DB. */
 const GIU_BACKUP_MOI_TEN = 5;
-/** `stats.stream` của các trang `pancake-sync-now` đẩy về (`STREAMS` trong file workflow). */
-const STREAM_DONG_BO_NGAY = ["purchases", "products", "products/variations", "orders"];
 
 export type DongKetQuaProvision = {
   slug: string;
@@ -214,18 +212,16 @@ async function chuanBiCredentials(client: N8nClient, cauHinh: Map<string, string
 
 /** Kích webhook Đồng bộ ngay rồi chờ SyncLog PANCAKE mới — chứng minh cả vòng n8n→app thông. */
 async function probeEndToEnd(client: N8nClient, syncNowSecret: string): Promise<KetQuaProvision["probe"]> {
-  // Chụp dòng PANCAKE MỚI NHẤT trước khi kích: chỉ dòng có id KHÁC + startedAt sau mốc mới được tính.
-  // `kind = PANCAKE` còn nhận cả dòng KHÔNG đi từ lượt này (nút "Dựng lại từ kho thô" do app tự ghi, lời
-  // báo lượt đêm hỏng, bước dựng tồn/đối soát, bước cuối của lượt khác) ⇒ chỉ nhận trang kéo hoặc dòng
-  // mang đúng mã lượt. Còn hở: trang của lượt đêm / "Đồng bộ ngay" khác chạy cùng lúc — trang chưa mang mã lượt.
-  const truoc = await prisma.syncLog.findFirst({ where: { kind: "PANCAKE" }, orderBy: { startedAt: "desc" }, select: { id: true } });
+  // `kind = PANCAKE` còn nhận cả dòng KHÔNG đi từ lượt này (nút "Dựng lại từ kho thô", lời báo lượt đêm hỏng, trang của
+  // lượt đêm / "Đồng bộ ngay" khác chạy cùng lúc) ⇒ CHỈ nhận dòng mang đúng mã lượt. Workflow `pancake-sync-now` gắn mã
+  // vào mọi trang kéo, và nút "Cài / cập nhật" đẩy workflow lên n8n TRƯỚC khi thử nên bản được thử là bản có gắn mã.
   const moc = new Date();
   const luotId = randomUUID();
   try {
     const res = await fetch(`${client.base}/webhook/${SYNC_NOW_WEBHOOK_PATH}`, {
       method: "POST",
       headers: { [SYNC_NOW_AUTH_HEADER]: syncNowSecret, "Content-Type": "application/json" },
-      // Mã lượt RIÊNG của probe: lượt thử này chạy trọn workflow, bước cuối của nó mang mã này ⇒ nút
+      // Mã lượt RIÊNG của probe: lượt thử này chạy trọn workflow, mọi trang và bước cuối của nó mang mã này ⇒ nút
       // "Đồng bộ ngay" bấm cùng lúc không nhận nhầm kết cục probe là của mình (`chonBuocCuoiCuaLuot`).
       body: JSON.stringify({ luotId }),
       // Request này mang SECRET ở header ⇒ tuyệt đối không đi theo chuyển hướng: chặng sau redirect
@@ -251,11 +247,7 @@ async function probeEndToEnd(client: N8nClient, syncNowSecret: string): Promise<
       where: {
         kind: "PANCAKE",
         startedAt: { gte: moc },
-        ...(truoc ? { id: { not: truoc.id } } : {}),
-        OR: [
-          ...STREAM_DONG_BO_NGAY.map((s) => ({ stats: { path: ["stream"], equals: s } })),
-          { stats: { path: ["luotId"], equals: luotId } },
-        ],
+        stats: { path: ["luotId"], equals: luotId },
       },
     });
     if (log) return { ok: true, thongDiep: "Đồng bộ thử đã chạy về tới app (SyncLog có dòng mới) — dây n8n→app thông." };
@@ -263,7 +255,7 @@ async function probeEndToEnd(client: N8nClient, syncNowSecret: string): Promise<
   return {
     ok: false,
     thongDiep:
-      "Đã kích webhook nhưng sau 20s app chưa nhận được trang nào — kiểm tra n8nAppUrl/n8nIngestSecret " +
+      "Đã kích webhook nhưng sau 20s app chưa nhận được trang nào của lượt thử — kiểm tra n8nAppUrl/n8nIngestSecret " +
       "(xem execution của pancake-sync-now trong n8n để biết nó bắn đi đâu).",
   };
 }

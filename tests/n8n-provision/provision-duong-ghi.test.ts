@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DANH_SACH_WORKFLOW } from "@/lib/n8n/provision/doc-goi-workflow-tu-repo";
@@ -122,9 +120,9 @@ describe("provisionN8n — đường ghi", () => {
   it("n8n sạch: tạo đủ 10 workflow + 2 credential, 9 active, map id ghi vào Setting, probe xanh", { timeout: 30_000 }, async () => {
     await seedCauHinhDu();
     const { kho } = dungN8nGia({
-      onWebhook: async () => {
-        // Webhook sync-now "chạy": app nhận trang đầu ⇒ có SyncLog PANCAKE mới — probe phải thấy.
-        await ghiDongPancake({ stream: "purchases", shopId: "1", mode: "land-only" });
+      onWebhook: async (luotId) => {
+        // Webhook sync-now "chạy": app nhận trang đầu mang mã lượt ⇒ có SyncLog PANCAKE mới — probe phải thấy.
+        await ghiDongPancake({ stream: "purchases", shopId: "1", mode: "land-only", luotId });
       },
     });
 
@@ -244,37 +242,18 @@ describe("provisionN8n — đường ghi", () => {
   });
 });
 
-/** Tên các stream mà file workflow "Đồng bộ ngay" thật sự kéo — khối `const STREAMS = [ … ];` trong jsCode. */
-function streamTrongWorkflow(): string[] {
-  const wf = JSON.parse(readFileSync("n8n/pancake-sync-now.json", "utf8")) as {
-    nodes: Array<{ parameters: { jsCode?: string } }>;
-  };
-  const code = wf.nodes.map((n) => n.parameters.jsCode ?? "").join("\n");
-  const khoi = code.match(/const STREAMS = \[([\s\S]*?)\n\];/)?.[1] ?? "";
-  return [...khoi.matchAll(/name:\s*"([^"]+)"/g)].map((m) => m[1]);
-}
-
 describe("provisionN8n — probe không nhận nhầm dòng PANCAKE của đường khác", () => {
-  it("danh sách stream probe chấp nhận KHỚP `STREAMS` của pancake-sync-now", { timeout: 30_000 }, async () => {
-    await seedCauHinhDu();
-    rutNhipProbe();
-    dungN8nGia({ onWebhook: () => ghiDongPancake({ stream: "purchases" }) });
-    const hoi = vi.spyOn(prisma.syncLog, "findFirst");
-
-    await provisionN8n();
-
-    type Dk = { stats: { path: string[]; equals: string } };
-    const dieuKien = hoi.mock.calls.flatMap((c) => (c[0]?.where?.OR ?? []) as unknown as Dk[]);
-    const probeNhan = new Set(dieuKien.filter((d) => d.stats.path[0] === "stream").map((d) => d.stats.equals));
-    expect(streamTrongWorkflow().length).toBeGreaterThan(0);
-    expect([...probeNhan].sort()).toEqual(streamTrongWorkflow().sort());
-  });
-
   it.each([
     ["nút Dựng lại từ kho thô (app tự ghi, không qua n8n)", { nguon: "dung-lai-tay" }, "RUNNING"],
     ["lời báo lượt đêm hỏng", { mode: "loi-luot-n8n", workflow: "pancake-nightly" }, "ERROR"],
     ["bước cuối của lượt Đồng bộ ngay khác", { mode: "dem-nhac-viec", luotId: "11111111-1111-4111-8111-111111111111" }, "OK"],
     ["bước dựng tồn / đối soát đơn của lượt đêm", { mode: "resynced" }, "OK"],
+    ["trang kéo không mang mã (lượt đêm, nạp lịch sử)", { stream: "orders", shopId: "1", mode: "transformed" }, "OK"],
+    [
+      "trang kéo của lượt Đồng bộ ngay khác",
+      { stream: "purchases", shopId: "1", mode: "land-only", luotId: "11111111-1111-4111-8111-111111111111" },
+      "OK",
+    ],
   ] as const)("chỉ có %s ⇒ probe KHÔNG xanh", { timeout: 30_000 }, async (_ten, stats, status) => {
     await seedCauHinhDu();
     rutNhipProbe();
@@ -285,10 +264,13 @@ describe("provisionN8n — probe không nhận nhầm dòng PANCAKE của đư�
     expect(kq.probe.ok).toBe(false);
   });
 
-  it("bước cuối mang ĐÚNG mã lượt của probe ⇒ xanh", { timeout: 30_000 }, async () => {
+  it.each([
+    ["trang đầu", { stream: "purchases", shopId: "1", mode: "dang-xu-ly" }, "RUNNING"],
+    ["bước cuối", { mode: "dem-nhac-viec" }, "OK"],
+  ] as const)("%s mang ĐÚNG mã lượt của probe ⇒ xanh", { timeout: 30_000 }, async (_ten, stats, status) => {
     await seedCauHinhDu();
     rutNhipProbe();
-    dungN8nGia({ onWebhook: (luotId) => ghiDongPancake({ mode: "dem-nhac-viec", luotId }) });
+    dungN8nGia({ onWebhook: (luotId) => ghiDongPancake({ ...stats, luotId }, status) });
 
     const kq = await provisionN8n();
 

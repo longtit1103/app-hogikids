@@ -8,3 +8,9 @@ export type LatestSync = {
   finishedAt: string | null;
   error: string | null;
 } | null;
+
+/**
+ * Câu báo khi lượt "Dựng lại từ kho thô" hỏng — action và vòng hỏi nhật ký của nút dùng CHUNG: `SyncLog.error` có thể
+ * mang chi tiết hạ tầng nên không in ra giao diện của nút, chỉ chỉ chỗ xem.
+ */
+export const LOI_DUNG_LAI_THAT_BAI = "Dựng lại thất bại — xem chi tiết ở nhật ký đồng bộ (/cai-dat).";

@@ -210,17 +210,24 @@ describe("pancake-sync-now kéo phiếu nhập — hành vi khi chạy thật", 
     for (const g of get) expect(g.timeout, g.url).toBe(60_000);
   });
 
-  it("mã lượt trong body webhook được chuyển NGUYÊN VĂN sang bước cuối", async () => {
+  it("mã lượt trong body webhook được chuyển NGUYÊN VĂN sang MỌI trang kéo và bước cuối", async () => {
     const luotId = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";
     const { goi } = await chayWorkflow(SYNC_NOW, () => null, { luotId });
     expect(goi.at(-1)?.body).toEqual({ soLoiKeo: 0, loiKeo: [], luotId });
+    const trang = goi.filter((g) => g.url.endsWith("/api/ingest/raw"));
+    expect(new Set(trang.map((g) => g.body?.stream))).toEqual(new Set(["purchases", "products", "products/variations", "orders"]));
+    for (const g of trang) expect(g.body?.luotId, `${g.body?.stream}/${g.body?.shopId}`).toBe(luotId);
   });
 
-  it("body webhook không có / sai hình mã lượt ⇒ bước cuối không mang mã, lượt vẫn chạy", async () => {
+  it("body webhook không có / sai hình mã lượt ⇒ trang kéo và bước cuối không mang mã, lượt vẫn chạy", async () => {
     for (const body of [{}, { luotId: "abc" }, { luotId: 42 }, null]) {
       const { goi, loi } = await chayWorkflow(SYNC_NOW, () => null, body);
       expect(loi).toBeNull();
       expect(goi.at(-1)?.body).toEqual({ soLoiKeo: 0, loiKeo: [] });
+      const trang = goi.filter((g) => g.url.endsWith("/api/ingest/raw"));
+      expect(trang.length).toBeGreaterThan(0);
+      // Vắng hẳn khoá: route từ chối 400 mã rỗng / null.
+      for (const g of trang) expect(g.body).not.toHaveProperty("luotId");
     }
   });
 });

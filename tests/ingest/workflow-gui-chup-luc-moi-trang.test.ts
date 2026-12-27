@@ -111,9 +111,10 @@ describe.each([
       "http",
       "results",
       "Date",
+      "LUOT_ID", // hằng tầng ngoài của pancake-sync-now (mã lượt); hai workflow kia không đọc
       `"use strict";\n${catHam(js, "totalPagesOf")}\n${catHam(js, "fetchAndLand")}\nreturn fetchAndLand;`,
     ) as (...a: unknown[]) => (s: string, k: string, w: null, p: number) => Promise<number>;
-    const fetchAndLand = tao(CONFIG, http, [], dh.DateGia);
+    const fetchAndLand = tao(CONFIG, http, [], dh.DateGia, null);
 
     await fetchAndLand("products", "kho", null, 1);
     await fetchAndLand("products", "kho", null, 2);

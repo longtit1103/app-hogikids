@@ -137,6 +137,38 @@ describe("nhắc chưa chốt sao kê kỳ gần nhất — thẻ chốt ngày 3
   });
 });
 
+describe("nhắc chưa chốt sao kê — ngân hàng ra sao kê sớm vào thứ Sáu khi ngày chốt rơi cuối tuần", () => {
+  const nhac = async (cardId: string) =>
+    (await docTheKemTrangThai(prisma, new Date())).find((t) => t.id === cardId)?.chuaChotKyGanNhat;
+
+  it.each([
+    { ca: "20/12/2026 Chủ nhật, chốt thứ Sáu 18", homNay: "2026-12-21", ngayChot: 20, ky: "2026-12-18", mong: false },
+    { ca: "20/02/2027 thứ Bảy, chốt thứ Sáu 19", homNay: "2027-02-22", ngayChot: 20, ky: "2027-02-19", mong: false },
+    { ca: "Chủ nhật, chốt đúng ngày khai", homNay: "2026-12-21", ngayChot: 20, ky: "2026-12-20", mong: false },
+    { ca: "Chủ nhật, ngân hàng dời muộn sang thứ Hai", homNay: "2026-12-22", ngayChot: 20, ky: "2026-12-21", mong: false },
+    { ca: "Chủ nhật, kỳ thứ Năm 17 không phải ngày dời", homNay: "2026-12-21", ngayChot: 20, ky: "2026-12-17", mong: true },
+    { ca: "Chủ nhật, kỳ thứ Bảy 19 không phải ngày dời", homNay: "2026-12-21", ngayChot: 20, ky: "2026-12-19", mong: true },
+    { ca: "Chủ nhật, chỉ có kỳ tháng trước", homNay: "2026-12-21", ngayChot: 20, ky: "2026-11-20", mong: true },
+    { ca: "20/01/2027 thứ Tư, kỳ sớm hai ngày không được nhận", homNay: "2027-01-21", ngayChot: 20, ky: "2027-01-18", mong: true },
+    { ca: "20/01/2027 thứ Tư, kỳ 18/12 dời sớm không nhận thay", homNay: "2027-01-21", ngayChot: 20, ky: "2026-12-18", mong: true },
+    { ca: "ngày chốt 31 kẹp về Chủ nhật 28/02/2027, chốt thứ Sáu 26", homNay: "2027-03-05", ngayChot: 31, ky: "2027-02-26", mong: false },
+    { ca: "01/11/2026 Chủ nhật, dời qua thứ Sáu 30/10 tháng trước", homNay: "2026-11-26", ngayChot: 1, ky: "2026-10-30", mong: false },
+  ])("$ca ⇒ nhắc = $mong", async ({ homNay, ngayChot, ky, mong }) => {
+    const the = await prisma.theTinDung.create({ data: { ten: "Thẻ A", ngayChotSaoKe: ngayChot, ngayHanTra: 5 } });
+    vi.setSystemTime(vn(homNay, "00:30:00"));
+    expect(await nhac(the.id)).toBe(true);
+    await kySaoKe(the.id, ky);
+    expect(await nhac(the.id)).toBe(mong);
+  });
+
+  it("neo mở sổ rơi đúng thứ Sáu KHÔNG phải sao kê dời sớm ⇒ vẫn nhắc", async () => {
+    const the = await prisma.theTinDung.create({ data: { ten: "Thẻ A", ngayChotSaoKe: 20, ngayHanTra: 5 } });
+    await prisma.kySaoKeThe.create({ data: { cardId: the.id, ngayChot: vn("2026-12-18"), soDu: 0, laNeoMoSo: true } });
+    vi.setSystemTime(vn("2026-12-21", "10:00:00"));
+    expect(await nhac(the.id)).toBe(true);
+  });
+});
+
 describe("khoá dòng thẻ — chốt sao kê / đóng thẻ chờ lượt đang giữ", () => {
   it("chotSaoKe CHỜ khoaThe của lượt khác (0,8s) rồi chốt thành công", async () => {
     const A = await theCoNeo0();
