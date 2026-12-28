@@ -43,7 +43,11 @@
  *
  * THÊM DÒNG MỚI: chỉ khi đã xác minh dòng hàng đó bán đúng biến thể nào (chủ shop xác nhận trên
  * listing sàn) VÀ Pancake không còn đường nào trả khoá về. Ghép sai = COGS sai = lãi sai.
+ *
+ * HAI NGUỒN DỮ LIỆU, MỘT luật khớp: bảng lẻ `GHEP_VARIANT_THU_CONG` bên dưới (mỗi dòng một căn cứ riêng) và các NHÓM đơn
+ * tạo trước khi sản phẩm được liên kết mã (`ghep-variant-don-tao-truoc-lien-ket-ma.ts`, bản public mang danh sách rỗng).
  */
+import { NHOM_GHEP_DON_CU } from "./ghep-variant-don-tao-truoc-lien-ket-ma";
 
 export type GhepVariantThuCong = {
   /** `RawPancakeOrder.payload.id` = `Order.pancakeId`. Định danh đơn thật (mã đơn có ca trùng). */
@@ -65,6 +69,20 @@ export type GhepVariantThuCong = {
   skuKho: string;
   /** Vì sao ghép như vậy — để người sau kiểm lại được, không phải tin suông. */
   canCu: string;
+};
+
+/** Một biến thể kho kèm phân loại đúng như payload đơn ghi — khai MỘT lần, nhiều nhóm đơn cùng trỏ tới. */
+export type BienTheKho = Pick<
+  GhepVariantThuCong,
+  "variantDetail" | "variantPancakeId" | "nhanBienThe" | "sanPhamPancakeId" | "skuKho"
+>;
+
+/** Các đơn có CÙNG tên hàng + phân loại, cùng trỏ về một biến thể kho. */
+export type NhomGhepDonCu = {
+  bienThe: BienTheKho;
+  productName: string;
+  /** `Order.pancakeId` của từng đơn. */
+  don: readonly string[];
 };
 
 export const GHEP_VARIANT_THU_CONG: readonly GhepVariantThuCong[] = [
@@ -90,6 +108,16 @@ export const GHEP_VARIANT_THU_CONG: readonly GhepVariantThuCong[] = [
   },
 ];
 
+/** Các nhóm đơn cũ trải thành từng dòng, cùng hình dạng với bảng lẻ. */
+export const GHEP_DON_CU: readonly GhepVariantThuCong[] = NHOM_GHEP_DON_CU.flatMap((nhom) =>
+  nhom.don.map((pancakeId) => ({
+    ...nhom.bienThe,
+    pancakeId,
+    productName: nhom.productName,
+    canCu: "Căn cứ nghiệp vụ (bản public đã lược).",
+  }))
+);
+
 /**
  * Tra dòng bảng cho một dòng hàng. Trả `undefined` khi không có dòng nào khớp ĐỦ ba phần.
  * So sánh bằng `===` trên chuỗi thô — mọi khác biệt dù chỉ một khoảng trắng đều là KHÔNG khớp,
@@ -100,10 +128,7 @@ export function ghepVariantThuCong(dong: {
   productName: string;
   variantDetail: string;
 }): GhepVariantThuCong | undefined {
-  return GHEP_VARIANT_THU_CONG.find(
-    (g) =>
-      g.pancakeId === dong.pancakeId &&
-      g.productName === dong.productName &&
-      g.variantDetail === dong.variantDetail
-  );
+  const khop = (g: GhepVariantThuCong) =>
+    g.pancakeId === dong.pancakeId && g.productName === dong.productName && g.variantDetail === dong.variantDetail;
+  return GHEP_VARIANT_THU_CONG.find(khop) ?? GHEP_DON_CU.find(khop);
 }

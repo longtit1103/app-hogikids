@@ -115,6 +115,21 @@ export async function transformProducts(
   }
 }
 
+/** Ngữ cảnh kênh mà `mapPancakeOrder` cần, đọc từ DB. */
+export async function docNguCanhMapDon(): Promise<MapOrderCtx> {
+  const channels = await prisma.channel.findMany({
+    select: { id: true, platformFeePct: true, paymentFeePct: true },
+  });
+  return {
+    channels: Object.fromEntries(
+      channels.map((c) => [
+        c.id,
+        { platformFeePct: c.platformFeePct, paymentFeePct: c.paymentFeePct },
+      ]),
+    ),
+  };
+}
+
 /**
  * Đơn MIRROR shop kho → raw GIỮ, Silver BỎ (chống đếm 2 lần — invariant #2).
  * zod safeParse TỪNG record → hỏng chỉ `skipped++` + warning, KHÔNG giết batch.
@@ -155,17 +170,7 @@ export async function transformOrders(
       throw e;
     }
   };
-  const channels = await prisma.channel.findMany({
-    select: { id: true, platformFeePct: true, paymentFeePct: true },
-  });
-  const ctx: MapOrderCtx = {
-    channels: Object.fromEntries(
-      channels.map((c) => [
-        c.id,
-        { platformFeePct: c.platformFeePct, paymentFeePct: c.paymentFeePct },
-      ]),
-    ),
-  };
+  const ctx = await docNguCanhMapDon();
 
   // Lô đơn có thể chạy hàng phút (đo: 6133ms/50 đơn). Chấm mốc ở dòng đầu (i=0) để bắt cả ca câu
   // nạp treo lâu hơn hạn, rồi mỗi CHAM_MOC_MOI dòng.
