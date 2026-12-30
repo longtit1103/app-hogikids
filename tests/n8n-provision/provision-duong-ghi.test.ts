@@ -130,7 +130,7 @@ describe("provisionN8n — đường ghi", () => {
 
     expect(kq.rows).toHaveLength(DANH_SACH_WORKFLOW.length);
     expect(kq.rows.filter((r) => r.hanhDong === "tao")).toHaveLength(DANH_SACH_WORKFLOW.length);
-    expect(kq.rows.filter((r) => r.active)).toHaveLength(DANH_SACH_WORKFLOW.length - 1); // trừ history-import
+    expect(kq.rows.filter((r) => r.active)).toHaveLength(DANH_SACH_WORKFLOW.filter((w) => w.tuDongBat).length);
     expect(kq.probe.ok).toBe(true);
     expect(kho.size).toBe(DANH_SACH_WORKFLOW.length);
 
@@ -209,6 +209,19 @@ describe("provisionN8n — đường ghi", () => {
     expect(dong?.hanhDong).toBe("loi");
     expect(dong?.loi).toContain("đang trỏ workflow tên");
     expect(daGoi.some((c) => c.startsWith("PUT") && c.includes("wf-cua-nguoi-khac"))).toBe(false);
+  });
+
+  it("lượt quảng cáo trong ngày đã bật TAY: cài lại thì nạp bản mới (tắt rồi bật) và vẫn đang bật", { timeout: 30_000 }, async () => {
+    await seedCauHinhDu();
+    const wf = DANH_SACH_WORKFLOW.find((w) => w.slug === "meta-ads-trong-ngay")!;
+    expect(wf.tuDongBat).toBe(false);
+    const { daGoi, kho } = dungN8nGia({
+      coSan: [{ id: "wf-bat-tay", name: wf.ten, active: true, nodes: [], connections: {}, settings: {} }],
+    });
+    const kq = await provisionN8n();
+    expect(kq.rows.find((r) => r.slug === wf.slug)).toMatchObject({ hanhDong: "cap-nhat", active: true });
+    expect(daGoi.filter((c) => /wf-bat-tay\/(de)?activate/.test(c))).toHaveLength(2);
+    expect(kho.get("wf-bat-tay")?.active).toBe(true);
   });
 
   it("backup ghi THẤT BẠI → bỏ workflow đó, KHÔNG PUT (backup là cổng chặn, không phải best-effort)", { timeout: 30_000 }, async () => {

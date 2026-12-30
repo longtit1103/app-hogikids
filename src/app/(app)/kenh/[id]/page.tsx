@@ -1,3 +1,4 @@
+import { NhanAdsTrongNgay } from "@/components/ads/nhan-ads-trong-ngay";
 import { TrangMotKenh } from "@/components/kenh/mot-kenh/trang-mot-kenh";
 import { chuanHoaSearchParams } from "@/lib/chuan-hoa-search-params";
 import { docLuaChonDaLuu } from "@/lib/date-range-cookie-server";
@@ -43,5 +44,12 @@ export default async function KenhChiTietPage({
     nhanKy,
   });
 
-  return <TrangMotKenh du={du} homNay={now} />;
+  return (
+    <>
+      <div className="mb-3 empty:hidden">
+        <NhanAdsTrongNgay ky={rangeGoc} bayGio={now} />
+      </div>
+      <TrangMotKenh du={du} homNay={now} />
+    </>
+  );
 }

@@ -144,8 +144,8 @@ export function KetNoiN8nSection({ trangThai }: { trangThai: TrangThaiKetNoiN8n 
 
       <div className={mo ? "flex flex-col gap-3 px-4 pb-4" : "hidden"}>
         <p className="text-xs text-muted-foreground">
-          n8n là máy kéo dữ liệu hằng đêm. Điền địa chỉ + API key (n8n → Settings → n8n API) rồi bấm
-          &quot;Cài / cập nhật workflows&quot; — app tự đẩy 10 workflow vào, không phải import tay.
+          n8n là máy kéo dữ liệu tự động. Điền địa chỉ + API key (n8n → Settings → n8n API) rồi bấm
+          &quot;Cài / cập nhật workflows&quot; — app tự đẩy các workflow vào, không phải import tay.
         </p>
 
         <ONhapGiaTri

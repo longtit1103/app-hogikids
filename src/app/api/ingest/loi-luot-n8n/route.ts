@@ -4,6 +4,7 @@ import type { SyncKind } from "@/generated/prisma/client";
 import { routeQuaCua } from "@/lib/backup/cong-ghi-toan-cuc";
 import { docBodyCoTran } from "@/lib/ingest/doc-body-co-tran";
 import { requireIngestSecret } from "@/lib/ingest/ingest-auth";
+import { LICH_TRONG_NGAY } from "@/lib/ingest/lich-trong-ngay";
 import { LUOT_ID_HOP_LE } from "@/lib/no-phai-tra/dau-luot-hoa-don-tiktok";
 import { prisma } from "@/lib/prisma";
 import { MODE_LOI_LUOT_N8N } from "@/lib/queries/sync-health";
@@ -40,6 +41,9 @@ const TRAN_CAU_LOI_LUOT_N8N = 4000;
 /** Trần thân request — body hợp lệ cỡ vài KB; chặn trước khi parse. */
 const TRAN_BODY_BYTE = 16 * 1024;
 
+/** Chỉ hai luồng này có lượt trong ngày. Dấu `lich` tắt băng đỏ, kind khác mang nó là che lỗi thật. */
+const KIND_CO_LUOT_TRONG_NGAY: readonly string[] = ["TIKTOK_ADS", "META_ADS"];
+
 const loiLuotSchema = z.object({
   kind: z.string().refine((k) => (KIND_BAO_LOI_LUOT as readonly string[]).includes(k), {
     message: "kind chưa nối báo lỗi lượt n8n",
@@ -47,6 +51,9 @@ const loiLuotSchema = z.object({
   workflow: z.string().regex(KHUON_WORKFLOW),
   luotId: z.string().regex(LUOT_ID_HOP_LE).optional(),
   loi: z.string().min(1).max(TRAN_CAU_LOI_LUOT_N8N),
+  lich: z.literal(LICH_TRONG_NGAY).optional(),
+}).refine((b) => b.lich === undefined || KIND_CO_LUOT_TRONG_NGAY.includes(b.kind), {
+  message: "kind này không có lượt trong ngày",
 });
 
 export async function POST(req: Request): Promise<Response> {
@@ -82,14 +89,14 @@ async function xuLyPost(req: Request): Promise<Response> {
     return Response.json({ ok: false, error: "invalid body", issues: parsed.error.issues }, { status: 400 });
   }
 
-  const { kind, workflow, luotId, loi } = parsed.data;
+  const { kind, workflow, luotId, loi, lich } = parsed.data;
   await prisma.syncLog.create({
     data: {
       kind: kind as SyncKind,
       status: "ERROR",
       finishedAt: new Date(),
       error: loi,
-      stats: { mode: MODE_LOI_LUOT_N8N, workflow, ...(luotId ? { luotId } : {}) },
+      stats: { mode: MODE_LOI_LUOT_N8N, workflow, ...(lich ? { lich } : {}), ...(luotId ? { luotId } : {}) },
     },
   });
   return Response.json({ ok: true });

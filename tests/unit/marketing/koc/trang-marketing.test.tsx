@@ -436,10 +436,14 @@ describe("tab KOC", () => {
 describe("tab Quảng cáo", () => {
   it("hàng số tổng so kỳ này với kỳ trước, cùng luật kỳ với tab Tổng quan", async () => {
     const html = await mo({ tab: "quang-cao" });
-    // Lượt giữa hỏi riêng hôm nay: chi đã về Sổ chưa, để biết có phải bớt một ngày ở kỳ trước không.
-    expect(m.quangCaoTheoChienDich.mock.calls.map((c) => c[0])).toEqual([KY_KEP, expect.anything(), KY_TRUOC]);
+    // Hôm nay chưa trọn ngày: kỳ trước bớt một ngày, và có thêm một lượt đọc kỳ này tới hôm qua để so cho cân.
+    expect(m.quangCaoTheoChienDich.mock.calls.map((c) => c[0])).toEqual([
+      KY_KEP,
+      { from: KY_TRUOC.from, to: new Date("2026-11-23T23:59:59.999+07:00") },
+      { from: KY_KEP.from, to: new Date("2026-12-23T23:59:59.999+07:00") },
+    ]);
     expect(m.gmvMaxTheoSanPham).toHaveBeenCalledWith(KY_KEP, { CD: 2_000_000 });
-    expect(chu(html)).toContain("So với cùng kỳ tháng trước.");
+    expect(chu(html)).toContain("So với 23 ngày đầu của kỳ trước, không tính hôm nay vì chưa trọn ngày.");
     const chi = theQuangCao(html, "chi");
     expect(chi).toContain(formatVnd(2_000_000).replace(/\s/g, " "));
     expect(chi).toContain("▲ 100%"); // 1 triệu ⇒ 2 triệu

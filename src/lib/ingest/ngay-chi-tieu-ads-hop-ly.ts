@@ -8,8 +8,8 @@
  * phủ: tiền vào sổ mà không ai thấy.
  *
  * Biên trên MẶC ĐỊNH = HÔM NAY giờ VN (khớp đường nhập tay `ngay-ghi-tay-schema.ts`). An toàn với cửa
- * máy vì tài khoản quảng cáo Meta + TikTok đều neo `Asia/Ho_Chi_Minh` và workflow n8n chốt `until` ở
- * hôm qua. Cửa FILE tay truyền biên trên chặt hơn = HÔM QUA (`khoaNgayVnHomQua`): dòng IMPORT của hôm
+ * máy vì tài khoản quảng cáo Meta + TikTok đều neo `Asia/Ho_Chi_Minh` và workflow n8n chỉ gửi
+ * tới hôm nay (lượt đêm chốt tới hôm qua, lượt trong ngày gửi đúng hôm nay). Cửa FILE tay truyền biên trên chặt hơn = HÔM QUA (`khoaNgayVnHomQua`): dòng IMPORT của hôm
  * nay mang số chi tiêu còn dở, và từ lúc có nó, `ngayGhiDeBangFile` chặn VĨNH VIỄN mọi dòng ADS_API
  * của ngày đó ⇒ chi phí thật kẹt ở số dở dang. Cửa máy KHÔNG đổi (giữ mặc định).
  */

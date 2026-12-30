@@ -43,6 +43,7 @@ export function TabKenh({ du }: { du: DuLieuMotKenhTheoQuyen }) {
       isActive={kenh.dangBat}
       categories={chiPhiQuangCao.danhMuc}
       channels={chiPhiQuangCao.kenhDangBat}
+      mocKhoaSo={chiPhiQuangCao.mocKhoaSo}
       className="w-full md:w-auto"
     />
   ) : null;
@@ -72,6 +73,7 @@ export function TabKenh({ du }: { du: DuLieuMotKenhTheoQuyen }) {
             choPhepSua={quyenThaoTac.suaChiPhi}
             adsTinDungTang={nay.tinDungTang}
             nutGhi={nutGhi}
+            mocKhoaSo={chiPhiQuangCao.mocKhoaSo}
           />
         </div>
       )}

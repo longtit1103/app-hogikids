@@ -153,8 +153,8 @@ describe("tính tay fixture §6 — phần QUỸ (M = 01/11)", () => {
     expect(r.cuoiKy).toBe(98 * TR);
 
     const rows = buildSoQuySheetRows(r, false);
-    expect(rows.at(-2)).toMatchObject({ "Diễn giải": "Tổng", Thu: 18 * TR, Chi: 70 * TR });
-    expect(rows.at(-1)!["Số dư"]).toBe(98 * TR);
+    expect(rows.at(-3)).toMatchObject({ "Diễn giải": "Tổng", Thu: 18 * TR, Chi: 70 * TR });
+    expect(rows.at(-2)!["Số dư"]).toBe(98 * TR);
     expect(rows[0]["Số dư"]).toBe(150 * TR);
   });
 

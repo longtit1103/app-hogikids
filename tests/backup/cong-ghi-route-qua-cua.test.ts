@@ -28,6 +28,7 @@ const MIEN: Readonly<Record<string, string>> = {
   "src/app/api/san-pham/chi-tiet/route.ts#GET": "Chỉ đọc (JSON ngăn kéo).",
   "src/app/api/san-pham/chua-co-ma/route.ts#GET": "Chỉ đọc (JSON hàng bán chưa có mã).",
   "src/app/api/san-pham/dien-nhanh/route.ts#GET": "Chỉ đọc (JSON Điền nhanh).",
+  "src/app/api/moc-du-lieu/route.ts#GET": "Chỉ đọc (dấu mốc dữ liệu đổi lần cuối).",
   "src/app/api/uploads/[name]/route.ts#GET": "Chỉ đọc file logo công khai.",
   "src/app/api/ingest/meta-token/route.ts#GET":
     "Chỉ đọc kho token; CỐ Ý không chặn khi phục hồi (Meta không xoay vòng token — chặn chỉ mất một đêm ads).",

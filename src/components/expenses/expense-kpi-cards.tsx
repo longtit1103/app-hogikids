@@ -12,11 +12,14 @@ import { cn } from "@/lib/utils";
 /**
  * Ba thẻ đầu tab Sổ chi phí — thuần hiển thị (server component). Cả ba số đều là chi phí nên chiều tốt/xấu
  * giống nhau: khoản PHÌNH RA (▲) là xấu, co lại (▼) là tốt (`huyHieuSoSanh(-số, -kỳ trước, false)`).
- * Phép so GIỮ như cũ (khoảng liền trước cùng độ dài, `getExpenseSummary`); nhãn "so dd/MM–dd/MM" ghi đúng
- * khoảng đó. Dưới 768 số tiền rút gọn "55,2 tr" (spec §7).
+ * So với khoảng liền trước cùng độ dài (`getExpenseSummary`), kỳ chạm hôm nay chỉ so phần đã trọn ngày
+ * (`kyDaTronNgay`); nhãn "so dd/MM–dd/MM" ghi đúng khoảng đó. Dưới 768 số tiền rút gọn "55,2 tr" (spec §7).
  */
 
-const CAU_QUANG_CAO_KHONG_SO = "Số ads tự về mỗi đêm từ Meta/TikTok, chưa trừ tín dụng TikTok tặng (đã trừ ở Lãi/Lỗ).";
+const CAU_QUANG_CAO_KHONG_SO = "Số ads tự về từ Meta/TikTok, chốt mỗi đêm, chưa trừ tín dụng TikTok tặng (đã trừ ở Lãi/Lỗ).";
+
+/** Hai vế so kỳ. `boHomNay` = kỳ đang xem chạm hôm nay nên `so` chỉ tính tới hôm qua. */
+export type SoSanhChiPhi = { so: ExpenseSummary; range: DateRange; boHomNay: boolean };
 
 const LOP_TONE: Record<HuyHieu["tone"], string> = {
   tot: "bg-tq-tot-nen text-tq-tot-chu",
@@ -37,6 +40,18 @@ function HuyHieuSoKy({ hienTai, kyTruoc, nhanKy }: { hienTai: number; kyTruoc: n
       </span>
       <span className="text-[11px] text-tq-chu-phu">{nhanKy}</span>
     </span>
+  );
+}
+
+/** Dòng dưới số tiền của một thẻ: huy hiệu so kỳ, hoặc câu nói vì sao chưa so. */
+function DongSoKy({ soSanh, lay }: { soSanh: SoSanhChiPhi | null; lay: (so: ExpenseSummary) => [number, number] }) {
+  if (soSanh === null) return <p className="mt-1.5 text-[11px] text-tq-chu-phu">Chưa trọn ngày nên chưa so</p>;
+  const [hienTai, kyTruoc] = lay(soSanh.so);
+  const nhanKy = nhanKySoSanh(soSanh.range) + (soSanh.boHomNay ? ", không tính hôm nay" : "");
+  return (
+    <div className="mt-1.5">
+      <HuyHieuSoKy hienTai={hienTai} kyTruoc={kyTruoc} nhanKy={nhanKy} />
+    </div>
   );
 }
 
@@ -63,19 +78,18 @@ function The({ nhan, hoi, children }: { nhan: string; hoi?: React.ReactNode; chi
 
 export function ExpenseKpiCards({
   summary,
-  range,
+  soSanh,
   tinDungTiktok = null,
 }: {
   summary: ExpenseSummary;
-  /** Kỳ đang xem — để nhãn "so …" ghi đúng khoảng liền trước. Thiếu ⇒ "so kỳ trước". */
-  range?: DateRange;
+  /** `null` = kỳ chưa có ngày nào trọn, không so. */
+  soSanh: SoSanhChiPhi | null;
   /**
    * Tín dụng TikTok tặng của kỳ (đồng) cho câu "?" Quảng cáo; `null`/vắng ⇒ câu KHÔNG nêu số (người xem không
    * có quyền thấy số lãi/lỗ thì không được đọc ra số tín dụng).
    */
   tinDungTiktok?: number | null;
 }) {
-  const nhanKy = range ? nhanKySoSanh(range) : "so kỳ trước";
   const top = summary.topCategory;
 
   return (
@@ -84,9 +98,7 @@ export function ExpenseKpiCards({
         <p className="mt-1.5 text-[22px] leading-tight font-semibold text-tq-chu-dam md:text-[26px]">
           <SoTien vnd={summary.total} />
         </p>
-        <div className="mt-1.5">
-          <HuyHieuSoKy hienTai={summary.total} kyTruoc={summary.totalPrev} nhanKy={nhanKy} />
-        </div>
+        <DongSoKy soSanh={soSanh} lay={(so) => [so.total, so.totalPrev]} />
       </The>
 
       <The nhan="Danh mục lớn nhất">
@@ -112,9 +124,7 @@ export function ExpenseKpiCards({
         <p className="mt-1.5 text-[22px] leading-tight font-semibold text-tq-chu-dam md:text-[26px]">
           <SoTien vnd={summary.adsTotal} />
         </p>
-        <div className="mt-1.5">
-          <HuyHieuSoKy hienTai={summary.adsTotal} kyTruoc={summary.adsTotalPrev} nhanKy={nhanKy} />
-        </div>
+        <DongSoKy soSanh={soSanh} lay={(so) => [so.adsTotal, so.adsTotalPrev]} />
       </The>
     </div>
   );

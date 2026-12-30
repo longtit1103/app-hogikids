@@ -24,6 +24,7 @@ import type {
   SanPhamDayDu,
   TinhTrangMa,
 } from "@/lib/san-pham/kieu-du-lieu-san-pham";
+import { soSanhCo } from "@/lib/san-pham/nhom-goi-y-nhap";
 import type { ChiMucBan } from "@/lib/san-pham/tinh-chi-so-san-pham";
 import { khongDau } from "@/lib/san-pham/xep-loc-san-pham";
 
@@ -117,7 +118,7 @@ export function xepMa<T extends DongXepMa>(ds: readonly T[], khoa: KhoaXepMa, ch
         // Xếp theo tên thì các cỡ của một sản phẩm đi theo cỡ, không theo tốc độ bán.
         (khoa === "ten" ? 0 : b.d.tocDo - a.d.tocDo) ||
         a.d.ten.localeCompare(b.d.ten, "vi") ||
-        a.d.nhan.localeCompare(b.d.nhan, "vi", { numeric: true }) ||
+        soSanhCo(a.d.nhan, b.d.nhan) ||
         (a.d.variantId < b.d.variantId ? -1 : 1)
       );
     })

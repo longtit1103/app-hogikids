@@ -1,10 +1,12 @@
 import historyImport from "../../../../n8n/history-import.json";
 import metaAdsNightly from "../../../../n8n/meta-ads-nightly.json";
+import metaAdsTrongNgay from "../../../../n8n/meta-ads-trong-ngay.json";
 import pancakeNightly from "../../../../n8n/pancake-nightly.json";
 import pancakeSyncNow from "../../../../n8n/pancake-sync-now.json";
 import pancakeWebhookKho from "../../../../n8n/pancake-webhook-kho.json";
 import pancakeWebhookShopee from "../../../../n8n/pancake-webhook-shopee.json";
 import pancakeWebhookTiktok from "../../../../n8n/pancake-webhook-tiktok.json";
+import tiktokAdsTrongNgay from "../../../../n8n/tiktok-ads-trong-ngay.json";
 import tiktokBusinessNightly from "../../../../n8n/tiktok-business-nightly.json";
 import tiktokshopAnalyticsNightly from "../../../../n8n/tiktokshop-analytics-nightly.json";
 import tiktokshopNightly from "../../../../n8n/tiktokshop-nightly.json";
@@ -18,7 +20,7 @@ import {
 } from "./duong-dan-webhook-pancake";
 
 /**
- * Đóng gói 10 workflow từ `n8n/*.json` (import TĨNH — bundle vào build, ảnh Docker standalone
+ * Đóng gói 12 workflow từ `n8n/*.json` (import TĨNH — bundle vào build, ảnh Docker standalone
  * không chép thư mục `n8n/`) thành body gửi n8n Public API.
  *
  * Vì sao phải "đóng gói" chứ không gửi nguyên văn:
@@ -56,7 +58,7 @@ export type GoiWorkflow = {
   /** Slug = tên file (không .json) — khoá của map `n8nWorkflowIds` trong Setting. */
   slug: string;
   ten: string;
-  /** history-import chạy TAY một lần lúc go-live — không activate. */
+  /** `false` = cài mà không tự bật: history-import (chạy TAY một lần lúc go-live) và hai lượt quảng cáo trong ngày. */
   tuDongBat: boolean;
 };
 
@@ -65,6 +67,10 @@ const THO: Array<[slug: string, raw: unknown, tuDongBat: boolean]> = [
   ["pancake-nightly", pancakeNightly, true],
   ["meta-ads-nightly", metaAdsNightly, true],
   ["tiktok-business-nightly", tiktokBusinessNightly, true],
+  // Số TẠM của hôm nay, mỗi 15 phút; hai lượt đêm ngay trên vẫn là lượt chốt. Cài mà KHÔNG tự bật: phải chạy tay một lượt,
+  // đo giới hạn gọi của sàn rồi mới bật trong n8n. Đã bật thì cài lại vẫn giữ bật.
+  ["meta-ads-trong-ngay", metaAdsTrongNgay, false],
+  ["tiktok-ads-trong-ngay", tiktokAdsTrongNgay, false],
   ["tiktokshop-nightly", tiktokshopNightly, true],
   // 02:30 — CHỈ ĐỌC token (lượt 02:00 ngay trên mới được refresh: TikTok xoay vòng refresh_token).
   ["tiktokshop-analytics-nightly", tiktokshopAnalyticsNightly, true],

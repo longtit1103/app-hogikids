@@ -52,6 +52,7 @@ vi.mock("@/lib/prisma", () => ({
     expenseCategory: { findMany: async () => [] },
     setting: { findMany: async () => [] },
     syncLog: { findMany: async () => [] },
+    $queryRaw: async () => [], // `docNhatKyDongBoGanNhat`
     rawPancakeWebhookEvent: { groupBy: async () => [], findMany: async () => [] },
   },
 }));

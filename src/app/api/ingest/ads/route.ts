@@ -10,12 +10,14 @@ import { ingestAdsBodySchema } from "@/lib/ingest/ads-schema";
 import { docBodyCoTran } from "@/lib/ingest/doc-body-co-tran";
 import { requireIngestSecret } from "@/lib/ingest/ingest-auth";
 import { giuKhoaGhiChiTieuAds } from "@/lib/ingest/khoa-ghi-chi-tieu-ads";
+import { BUOC_GHI_SO_ADS } from "@/lib/ingest/lich-trong-ngay";
 import { withSyncLog } from "@/lib/ingest/sync-log";
 import { prisma } from "@/lib/prisma";
 import { routeQuaCua } from "@/lib/backup/cong-ghi-toan-cuc";
 
 /**
- * POST /api/ingest/ads — n8n đẩy CHI TIÊU ads mỗi đêm (Meta / TikTok ad-account).
+ * POST /api/ingest/ads — n8n đẩy CHI TIÊU ads (Meta / TikTok ad-account): lượt đêm chốt 7 ngày, lượt trong ngày (`lich`)
+ * ghi số tạm của hôm nay. Cùng khoá `refId` nên lượt đêm ghi đè đúng dòng đó.
  *
  * App là BIÊN TIỀN nên tự nhân VAT (n8n chỉ gửi `spendExVat` + `vatRate`). Khoá `refId`, phép nhân
  * VAT và cách neo ngày nằm ở `prepareAdsExpenseRow`; phép GHI nằm ở `upsertOneAdsExpense` — cả hai
@@ -70,7 +72,7 @@ async function xuLyPost(req: Request): Promise<Response> {
     return Response.json({ ok: false, error: "invalid body", issues: parsed.error.issues }, { status: 400 });
   }
 
-  const { source, rows } = parsed.data;
+  const { source, rows, lich } = parsed.data;
   const kind: SyncKind = source === "META" ? "META_ADS" : "TIKTOK_ADS";
 
   return withSyncLog(kind, async (warnings) => {
@@ -140,5 +142,5 @@ async function xuLyPost(req: Request): Promise<Response> {
           }
         : {}),
     };
-  });
+  }, lich ? { dauNhanDien: { lich, buoc: BUOC_GHI_SO_ADS } } : {});
 }

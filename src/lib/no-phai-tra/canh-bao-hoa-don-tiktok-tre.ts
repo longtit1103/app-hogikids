@@ -13,7 +13,7 @@ import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
  * lên trong im lặng. THUẦN ĐỌC.
  *
  * Luật: nền tảng TIKTOK_ADS đang gắn thẻ (sau M) VÀ có `Expense` ads TikTok (`cardId` null, > 0) ngày D ≥ max(M, mốc
- * gắn) trong 3 ngày gần nhất VÀ không có hoá đơn trừ thẻ nào (`BILL_PAYMENT`/`ADD_BALANCE`, CASH, POSITIVE)
+ * gắn) trong 3 ngày trước hôm nay VÀ không có hoá đơn trừ thẻ nào (`BILL_PAYMENT`/`ADD_BALANCE`, CASH, POSITIVE)
  * `createTime` ≥ D − 2 ngày ⇒ cảnh báo, kèm mốc D − 2. D = ngày chi tiêu MUỘN NHẤT (điều kiện chặt nhất: hoá đơn
  * ≥ D_max − 2 thì cũng ≥ D − 2 với mọi D sớm hơn). Lề 2 ngày phủ độ trễ API hoá đơn 6–11h + lượt kéo đêm.
  *
@@ -79,7 +79,8 @@ export async function docCanhBaoHoaDonTiktok(
   const dauHomNay = dauNgayVn(bayGio);
   const tuCuaSo = new Date(dauHomNay.getTime() - SO_NGAY_GAN_NHAT * MOT_NGAY_MS);
   const tu = tuCuaSo > mocGan ? tuCuaSo : mocGan;
-  const truoc = new Date(dauHomNay.getTime() + MOT_NGAY_MS);
+  // KHÔNG xét hôm nay: chi tiêu hôm nay về trong ngày, còn hoá đơn và tín dụng tặng của nó tới lượt đêm mới có.
+  const truoc = dauHomNay;
   const dieuKienAds = { categoryId: "ads", adsSource: "TIKTOK_ADS", cardId: null, amount: { gt: 0 } } as const;
 
   const muonNhat = await db.expense.findFirst({

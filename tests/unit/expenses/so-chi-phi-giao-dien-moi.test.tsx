@@ -37,6 +37,9 @@ const vn = (s: string) => new Date(`${s}T00:00:00+07:00`);
 const HOM_NAY = new Date("2026-12-15T10:00:00+07:00");
 const thang12 = { from: vn("2026-12-01"), to: vn("2026-12-31") };
 
+/** Thẻ của một kỳ đã trọn: hai vế so lấy ngay từ số của kỳ. */
+const the = (s: ExpenseSummary) => ({ summary: s, soSanh: { so: s, range: thang12, boHomNay: false } });
+
 const summary: ExpenseSummary = {
   total: 55_180_000,
   totalPrev: 52_100_000,
@@ -100,7 +103,7 @@ afterEach(cleanup);
 
 describe("ba thẻ đầu tab", () => {
   it("Tổng chi phí tăng 6% so kỳ trước ⇒ huy hiệu ▲ 6% tông xấu + nhãn đúng khoảng liền trước", () => {
-    render(<ExpenseKpiCards summary={summary} range={thang12} />);
+    render(<ExpenseKpiCards {...the(summary)} />);
     const hh = screen.getAllByText("▲ 6%")[0];
     expect(hh.getAttribute("data-tone")).toBe("xau");
     expect(screen.getAllByText("so 31/10–30/11").length).toBeGreaterThan(0);
@@ -108,41 +111,50 @@ describe("ba thẻ đầu tab", () => {
   });
 
   it("chi phí GIẢM ⇒ tông tốt", () => {
-    render(<ExpenseKpiCards summary={{ ...summary, total: 40_000_000, totalPrev: 50_000_000 }} range={thang12} />);
+    render(<ExpenseKpiCards {...the({ ...summary, total: 40_000_000, totalPrev: 50_000_000 })} />);
     expect(screen.getByText("▼ 20%").getAttribute("data-tone")).toBe("tot");
   });
 
   it("kỳ trước = 0 ⇒ 'mới phát sinh'", () => {
-    render(<ExpenseKpiCards summary={{ ...summary, totalPrev: 0 }} range={thang12} />);
+    render(<ExpenseKpiCards {...the({ ...summary, totalPrev: 0 })} />);
     expect(screen.getByText("mới phát sinh")).toBeTruthy();
   });
 
   it("thẻ Danh mục lớn nhất: 'Quảng cáo · 59,3%'", () => {
-    render(<ExpenseKpiCards summary={summary} range={thang12} />);
+    render(<ExpenseKpiCards {...the(summary)} />);
     expect(screen.getByText("Quảng cáo · 59,3%")).toBeTruthy();
   });
 
   it("không có danh mục nào ⇒ '—'", () => {
-    render(<ExpenseKpiCards summary={{ ...summary, topCategory: null }} range={thang12} />);
+    render(<ExpenseKpiCards {...the({ ...summary, topCategory: null })} />);
     expect(screen.getByText("—")).toBeTruthy();
   });
 
   it("'?' Quảng cáo nêu số tín dụng khi có; null ⇒ câu không có số", () => {
-    render(<ExpenseKpiCards summary={summary} range={thang12} tinDungTiktok={1_200_000} />);
+    render(<ExpenseKpiCards {...the(summary)} tinDungTiktok={1_200_000} />);
     fireEvent.click(screen.getByRole("button", { name: "Giải thích: Quảng cáo" }));
     expect(screen.getByRole("tooltip").textContent).toContain("1.200.000 ₫");
     cleanup();
 
-    render(<ExpenseKpiCards summary={summary} range={thang12} tinDungTiktok={null} />);
+    render(<ExpenseKpiCards {...the(summary)} tinDungTiktok={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Giải thích: Quảng cáo" }));
     const cau = screen.getByRole("tooltip").textContent ?? "";
     expect(cau).toContain("chưa trừ tín dụng TikTok tặng");
     expect(cau).not.toMatch(/\d/);
   });
 
-  it("thiếu prop range ⇒ nhãn chung 'so kỳ trước' (tương thích chữ ký cũ)", () => {
-    render(<ExpenseKpiCards summary={summary} />);
-    expect(screen.getAllByText("so kỳ trước").length).toBeGreaterThan(0);
+  it("kỳ chạm hôm nay ⇒ số to đủ kỳ, huy hiệu so bằng số tới hôm qua và nói rõ", () => {
+    const toiHomQua = { ...summary, total: 40_000_000, totalPrev: 50_000_000 };
+    render(<ExpenseKpiCards summary={summary} soSanh={{ so: toiHomQua, range: { from: vn("2026-12-01"), to: vn("2026-12-27") }, boHomNay: true }} />);
+    expect(screen.getByText("55.180.000 ₫")).toBeTruthy();
+    expect(screen.getByText("▼ 20%")).toBeTruthy();
+    expect(screen.getAllByText("so 04/11–30/11, không tính hôm nay")).toHaveLength(2);
+  });
+
+  it("chỉ xem hôm nay ⇒ không có huy hiệu tăng giảm", () => {
+    const { container } = render(<ExpenseKpiCards summary={summary} soSanh={null} />);
+    expect(container.querySelector("[data-tone]")).toBeNull();
+    expect(screen.getAllByText("Chưa trọn ngày nên chưa so")).toHaveLength(2);
   });
 });
 
@@ -218,7 +230,7 @@ describe("bảng Sổ chi phí", () => {
   it("tổng cộng KPI + tiêu đề bảng có ít nhất 4 nút '?'", () => {
     render(
       <>
-        <ExpenseKpiCards summary={summary} range={thang12} />
+        <ExpenseKpiCards {...the(summary)} />
         <ExpenseTable {...propsBang} rows={[dong()]} />
       </>,
     );

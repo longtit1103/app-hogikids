@@ -23,6 +23,7 @@ import { docTrangThaiSaoLuu } from "@/lib/backup/doc-trang-thai-sao-luu";
 import { docQuyenDocN8n } from "@/lib/n8n/quyen-doc-kho-khoa";
 import { KET_CUC_CAN_XEM } from "@/lib/ingest/webhook-processor";
 import { prisma } from "@/lib/prisma";
+import { docNhatKyDongBoGanNhat } from "@/lib/queries/sync-health";
 import { yeuCauQuyenTrang } from "@/lib/quyen/cong-trang";
 import { coQuyen, laChuShop } from "@/lib/quyen/nguoi-dung-phien";
 import {
@@ -163,7 +164,7 @@ export default async function CaiDatPage() {
         },
       },
     }),
-    prisma.syncLog.findMany({ orderBy: { startedAt: "desc" }, take: 10 }),
+    docNhatKyDongBoGanNhat(),
     // Trạng thái sao lưu đọc RIÊNG dòng BACKUP mới nhất, KHÔNG lấy từ `syncLogs` (take: 10) ở
     // trên — lý do + truy vấn nằm trong `lib/backup/doc-trang-thai-sao-luu.ts` (tách ra khỏi page
     // để test khoá được đường đọc này).

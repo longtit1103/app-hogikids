@@ -10,6 +10,7 @@ import { docDuLieuMotKenh } from "@/lib/kenh/doc-du-lieu-mot-kenh";
 import { docDuLieuSoKenh } from "@/lib/kenh/doc-du-lieu-so-kenh";
 import type { DuLieuMotKenhTheoQuyen, DuLieuSoKenhTheoQuyen, ThamSoMotKenh, ThamSoSoKenh } from "@/lib/kenh/kieu-du-lieu-kenh";
 import { prisma } from "@/lib/prisma";
+import { KEY_NO_PHAI_TRA_TU_NGAY } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
 import { quyenGiaVonCua } from "@/lib/queries/che-gia-von-types";
 import { coQuyen, type NguoiDung } from "@/lib/quyen/nguoi-dung-phien";
 import { calcPnl } from "@/lib/reports/pnl";
@@ -189,6 +190,21 @@ describe("docDuLieuMotKenh — chủ shop", () => {
     expect(du.donHang.dong.every((d) => d.customerName === null)).toBe(true);
     expect(du.chiPhiQuangCao.dong.map((d) => d.amount).sort()).toEqual([200_000, 50_000].sort());
     expect(du.boChuyenKenh.map((k) => k.id)).toEqual(["shopee", "tiktok", "facebook", "direct"]);
+  });
+
+  it("mốc khoá Nhập hàng cho form chi phí quảng cáo: chỉ khi đã bật theo dõi nợ và người xem sửa được chi phí", async () => {
+    const moc = async (nd: NguoiDung) =>
+      (await docDuLieuMotKenh({ ...dauVao(nd), kenhId: "tiktok", thamSo: thamSoB() })).chiPhiQuangCao.mocKhoaSo;
+    const suaChiPhi = nguoiDungGia({ role: "STAFF", quyen: new Set(["kenh:xem", "chi-phi:xem", "chi-phi:sua"]) });
+    expect(await moc(VAI["chủ shop"])).toBeNull();
+    await prisma.setting.create({ data: { key: KEY_NO_PHAI_TRA_TU_NGAY, value: "2026-06-10" } });
+    try {
+      expect(await moc(VAI["chủ shop"])).toBe("2026-06-10");
+      expect(await moc(suaChiPhi), "bản che vẫn có mốc").toBe("2026-06-10");
+      expect(await moc(VAI["nhân viên đủ quyền"]), "không sửa được chi phí thì không đọc mốc").toBeNull();
+    } finally {
+      await prisma.setting.delete({ where: { key: KEY_NO_PHAI_TRA_TU_NGAY } });
+    }
   });
 
   it("người không vào được trang Sản phẩm ⇒ không có link sang đó; vào được ⇒ có, kể cả bản che", async () => {

@@ -27,6 +27,7 @@ export function TrangMotKenh({ du, homNay }: { du: DuLieuMotKenhTheoQuyen; homNa
       isActive={kenh.dangBat}
       categories={chiPhiQuangCao.danhMuc}
       channels={chiPhiQuangCao.kenhDangBat}
+      mocKhoaSo={chiPhiQuangCao.mocKhoaSo}
       className="w-full md:w-auto"
     />
   ) : null;

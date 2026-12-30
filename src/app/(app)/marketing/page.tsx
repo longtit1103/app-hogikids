@@ -3,6 +3,7 @@ import { dungTabKoc } from "@/app/(app)/marketing/dung-tab-koc";
 import { dungTabNguonShop } from "@/app/(app)/marketing/dung-tab-nguon-shop";
 import { dungTabQuangCao } from "@/app/(app)/marketing/dung-tab-quang-cao";
 import { dungTabTongQuan } from "@/app/(app)/marketing/dung-tab-tong-quan";
+import { NhanAdsTrongNgay } from "@/components/ads/nhan-ads-trong-ngay";
 import { ChuyenXemKoc } from "@/components/marketing/chuyen-xem-noi-dung";
 import { MarketingTabNav } from "@/components/marketing/marketing-tab-nav";
 import { hrefDuocPhep } from "@/components/shell/nav-config";
@@ -69,6 +70,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
         </p>
       </div>
       <MarketingTabNav tab={tab} sp={sp} />
+      {tab === "quang-cao" || tab === "tong-quan" ? <NhanAdsTrongNgay ky={range} bayGio={now} /> : null}
       {tab === "koc" ? <ChuyenXemKoc xem={xem} sp={sp} /> : null}
       {noiDung}
     </div>

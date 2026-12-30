@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Huy hiệu % thay đổi so kỳ so sánh (spec trang chủ §4.2). `phanTram` null ⇒ kỳ trước 0 ("Mới", không chia 0).
- * Từ 1.000% hiện "hơn 10 lần", số đủ ở `title` — cùng luật với huy hiệu Tài chính (`chuMucDoi`).
+ * Từ 1.000% hiện "hơn 10 lần", chạm để xem số đủ — cùng luật với huy hiệu Tài chính (`chuMucDoi`).
  * `tangLaTot` false cho Chi phí: tăng là XẤU nên tô đỏ, giảm tô xanh.
  */
 export function HuyHieuThayDoi(props: { phanTram: number | null; tangLaTot: boolean }) {

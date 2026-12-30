@@ -1,3 +1,4 @@
+import { NhanAdsTrongNgay } from "@/components/ads/nhan-ads-trong-ngay";
 import { redirect } from "next/navigation";
 import { Suspense, use } from "react";
 
@@ -64,6 +65,9 @@ const GHI_NHANH_KHI_LOI: DuLieuGhiNhanh = {
   chotThangTruoc: null,
 };
 
+/** Tab có số quảng cáo trong đó: hiện dòng "số tạm" của hôm nay. */
+const TAB_CO_SO_QUANG_CAO: ReadonlySet<TabTaiChinh> = new Set(["tong-quan", "loi-lo", "chi-phi"]);
+
 /** Huy hiệu số việc trên tab Tổng quan — stream riêng, 0 việc thì không hiện. */
 function DemViecCanLam({ viec }: { viec: Promise<ViecCanLam[]> }) {
   const n = use(viec).length;
@@ -129,6 +133,11 @@ export default async function TaiChinhPage({ searchParams }: { searchParams: Pro
           nutGhi={<NutGhiNhanh homNay={now} />}
           chuThichKy={TAB_THEO_THANG.has(ts.tab) ? chuThichKyKhongTronThang(range) : null}
         >
+          {TAB_CO_SO_QUANG_CAO.has(ts.tab) ? (
+            <div className="mb-3 empty:hidden print:hidden">
+              <NhanAdsTrongNgay ky={TAB_THEO_THANG.has(ts.tab) ? ky.tinh : range} bayGio={now} />
+            </div>
+          ) : null}
           <NoiDungTabTaiChinh
             tab={ts.tab}
             quyen={q}

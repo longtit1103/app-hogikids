@@ -91,6 +91,15 @@ describe("POST /api/ingest/webhook/:shop", () => {
     expect(dong?.processedAs).toBe("san-pham-bo-qua");
   });
 
+  it("khách hàng: 200, hộp thư vẫn giữ NGUYÊN XI, kết cục `khach-hang-bo-qua` không kèm ghi chú", async () => {
+    const payload = `{"type":"customers","id":"KH-GIA-1","name":"Khách Thử"}`;
+    const res = await post("shopee", payload);
+
+    expect(res.status).toBe(200);
+    const dong = await prisma.rawPancakeWebhookEvent.findFirst();
+    expect(dong).toMatchObject({ payload, processedAs: "khach-hang-bo-qua", processedNote: null });
+  });
+
   it("ping thử: 200, hộp thư giữ NGUYÊN XI payload, kết cục `ping-thu` (vẫn ĐẾM, thôi tô đỏ)", async () => {
     const res = await post("shopee", `{"test":true}`);
 

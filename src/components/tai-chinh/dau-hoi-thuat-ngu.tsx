@@ -13,6 +13,9 @@
  * - MỖI LÚC MỘT ô: mở cái mới thì cái đang mở đóng.
  * `\n` trong câu = tách đoạn `<p>`. Vùng chạm 44px (nút 18px + `before:-inset-[13px]`). Ô kẹp trong viewport.
  * Không dùng `info-tip.tsx` (hành vi khác, đang dùng ở nơi khác — giữ nguyên).
+ *
+ * Truyền `children` ⇒ chữ đó làm nút thay cho "?" (huy hiệu so kỳ rút gọn): cùng hành vi, giao diện lấy trọn từ
+ * `className`, tên đọc lấy từ chính chữ bên trong.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -52,9 +55,11 @@ export type DauHoiThuatNguProps = {
   /** Tên thuật ngữ cho trình đọc màn hình: "Giải thích: {nhan}". */
   nhan: string;
   className?: string;
+  children?: React.ReactNode;
 };
 
-export function DauHoiThuatNgu({ khoa, noiDung, nhan, className }: DauHoiThuatNguProps) {
+export function DauHoiThuatNgu({ khoa, noiDung, nhan, className, children }: DauHoiThuatNguProps) {
+  const laDauHoi = children === undefined;
   const cau = noiDung ?? (khoa ? TU_DIEN[khoa] : "");
   const id = useId();
   const nutRef = useRef<HTMLButtonElement>(null);
@@ -152,13 +157,15 @@ export function DauHoiThuatNgu({ khoa, noiDung, nhan, className }: DauHoiThuatNg
       <button
         ref={nutRef}
         type="button"
-        aria-label={`Giải thích: ${nhan}`}
+        aria-label={laDauHoi ? `Giải thích: ${nhan}` : undefined}
         aria-expanded={mo}
         aria-describedby={mo ? id : undefined}
         className={cn(
-          "relative ml-1 inline-grid size-[18px] flex-none place-items-center rounded-full border border-[#9a9a9a] bg-white p-0 align-middle text-[11px] leading-none font-semibold text-[#4d4d4d]",
-          "before:absolute before:-inset-[13px] before:content-['']",
-          "hover:border-[#4d4d4d] hover:text-[#1a1a1a] aria-expanded:border-[#4d4d4d] aria-expanded:text-[#1a1a1a]",
+          laDauHoi && [
+            "relative ml-1 inline-grid size-[18px] flex-none place-items-center rounded-full border border-[#9a9a9a] bg-white p-0 align-middle text-[11px] leading-none font-semibold text-[#4d4d4d]",
+            "before:absolute before:-inset-[13px] before:content-['']",
+            "hover:border-[#4d4d4d] hover:text-[#1a1a1a] aria-expanded:border-[#4d4d4d] aria-expanded:text-[#1a1a1a]",
+          ],
           "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
           className,
         )}
@@ -200,7 +207,7 @@ export function DauHoiThuatNgu({ khoa, noiDung, nhan, className }: DauHoiThuatNg
           if (!ghim.current) dong();
         }}
       >
-        ?
+        {laDauHoi ? "?" : children}
       </button>
       {mo &&
         createPortal(
@@ -214,6 +221,8 @@ export function DauHoiThuatNgu({ khoa, noiDung, nhan, className }: DauHoiThuatNg
               visibility: viTri ? "visible" : "hidden",
             }}
             className="fixed z-[95] max-w-[min(300px,calc(100vw-16px))] rounded-[10px] bg-white px-3 py-2.5 text-[13px] leading-[1.45] text-tq-chu shadow-[0_8px_24px_rgba(0,0,0,.16),0_0_0_1px_rgba(0,0,0,.07)] [&_p+p]:mt-2 [&_p+p]:border-t [&_p+p]:border-hairline [&_p+p]:pt-2"
+            // Cổng portal vẫn nổi bọt theo cây React: chạm vào ô giải thích không được bấm luôn hàng chứa nút.
+            onClick={(e) => e.stopPropagation()}
             onPointerEnter={(e) => {
               if (laReChuot(e)) clearTimeout(hgAn.current);
             }}

@@ -58,6 +58,7 @@ vi.mock("@/lib/prisma", () => ({
     expenseCategory: { findMany: async () => [] },
     setting: { findMany: chiChu.settingFindMany },
     syncLog: { findMany: async () => [] },
+    $queryRaw: async () => [], // `docNhatKyDongBoGanNhat`
     rawPancakeWebhookEvent: { groupBy: async () => [], findMany: async () => [] },
   },
 }));
@@ -181,5 +182,28 @@ describe("WebhookEventsSection — dòng giá vốn", () => {
     expect(an).not.toContain("37 mã");
     expect(renderToStaticMarkup(<WebhookEventsSection {...props} hienGiaVon={false} />)).not.toContain("Giá vốn");
     expect(renderToStaticMarkup(<WebhookEventsSection {...props} hienGiaVon />)).toContain("37 mã đang lệch");
+  });
+});
+
+describe("WebhookEventsSection — sự kiện bỏ qua có chủ đích và loại lạ", () => {
+  it("khách hàng ⇒ có nhãn, không báo cần xem; loại lạ ⇒ báo cần xem", async () => {
+    const { WebhookEventsSection } = await vi.importActual<typeof import("@/components/settings/webhook-events-section")>(
+      "@/components/settings/webhook-events-section",
+    );
+    const props = {
+      canXem: [],
+      vaTonKho: { muc: "ok" as const, mocLuc: new Date(2026, 9, 1), gioTruoc: 1 },
+      lechGiaVon: { muc: "khop" as const, soLech: 0, mocLuc: new Date(2026, 9, 1), gioTruoc: 1 },
+      tenShop: {},
+    };
+    const khach = { processedAs: "khach-hang-bo-qua", soLuong: 1 };
+    const chiKhach = renderToStaticMarkup(<WebhookEventsSection {...props} demTheoKetCuc={[khach]} />);
+    expect(chiKhach).toContain("Khách hàng (bỏ qua — lấy từ API): 1");
+    expect(chiKhach).toContain("Mọi sự kiện đều được nhận diện");
+
+    const coLoaiLa = renderToStaticMarkup(
+      <WebhookEventsSection {...props} demTheoKetCuc={[khach, { processedAs: "khong-nhan-dien", soLuong: 1 }]} />,
+    );
+    expect(coLoaiLa).toContain("1 sự kiện cần xem");
   });
 });

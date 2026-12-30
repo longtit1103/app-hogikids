@@ -53,6 +53,8 @@ describe("xếp từng mã", () => {
   it("theo tên: cỡ trong cùng sản phẩm đi từ nhỏ tới lớn, không theo tốc độ bán", () => {
     const co = DS.slice(0, 3).map((d, i) => ({ ...d, ten: "Áo", nhan: ["10-11T", "2-3T", "5-6T"][i], tocDo: i }));
     expect(xepMa(co, "ten", "tang").map((d) => d.nhan)).toEqual(["2-3T", "5-6T", "10-11T"]);
+    const chu = DS.slice(0, 4).map((d, i) => ({ ...d, ten: "Áo", nhan: ["Đỏ / XL", "Đỏ / L", "Đỏ / S", "Đỏ / M"][i], tocDo: i }));
+    expect(xepMa(chu, "ten", "tang").map((d) => d.nhan)).toEqual(["Đỏ / S", "Đỏ / M", "Đỏ / L", "Đỏ / XL"]);
   });
   it("không đổi mảng đầu vào", () => {
     const truoc = id(DS);

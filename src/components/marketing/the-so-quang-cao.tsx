@@ -60,10 +60,13 @@ const CAC_THE: readonly MoTaThe[] = [
 
 export function TheSoQuangCao({
   nay,
+  naySo = null,
   truoc,
   ghiChu,
 }: {
   nay: TongQuangCao;
+  /** Số của kỳ này dùng để SO khi khác số in ra (kỳ có hôm nay: chỉ tính tới hôm qua). `null` = so bằng chính `nay`. */
+  naySo?: TongQuangCao | null;
   /** `null` = không so được: vẫn hiện số kỳ này, bỏ mọi huy hiệu. */
   truoc: TongQuangCao | null;
   /** Câu nói đang so với kỳ nào, hoặc vì sao không so. */
@@ -82,7 +85,7 @@ export function TheSoQuangCao({
               nhan={the.nhan}
               hoi={the.hoi}
               cau={soNay === null ? undefined : the.cau}
-              huyHieu={huyHieuNeuCo(soNay, truoc?.[the.khoa] ?? null, the.tangLaTot)}
+              huyHieu={huyHieuNeuCo((naySo ?? nay)[the.khoa], truoc?.[the.khoa] ?? null, the.tangLaTot)}
             >
               {soNay !== null && the.sanBao ? <SoSanBao>{so}</SoSanBao> : so}
             </TheSoMarketing>

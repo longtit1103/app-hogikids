@@ -78,6 +78,11 @@ const SAN_PHAM =
   `{"type":"products","id":"158ef5f1-6083-4b60-b5e0-c4fe95a07327","name":"Áo Sơ Mi",` +
   `"variations":[{"id":"V-1","display_id":"SP000463","retail_price":241000}]}`;
 
+/** Khách hàng webhook — dữ liệu BỊA; chỉ `type` là chắc chắn, phần còn lại theo tài liệu Pancake. */
+const KHACH_HANG =
+  `{"type":"customers","event_type":"update","id":"KH-GIA-1","name":"Khách Thử",` +
+  `"phone_numbers":["SDT-GIA"],"order_count":2,"updated_at":"2026-07-01T12:00:00.000000"}`;
+
 const VARIATION_ID = "ea8b07f0-6d00-44fc-974f-fe96702a4071";
 
 async function taoVariant(pancakeId: string, stock: number): Promise<void> {
@@ -432,6 +437,43 @@ describe("xuLySuKienWebhook — loại cố ý bỏ qua và loại lạ", () => 
     expect(kq.processedAs).toBe("san-pham-bo-qua");
     expect(await prisma.rawPancakeProduct.count()).toBe(0);
     expect(await prisma.variant.count()).toBe(0);
+  });
+
+  it("khách hàng → BỎ QUA có kết cục, không tô đỏ: không land, không ghi Silver, không lộ tên khách", async () => {
+    const kq = await xuLySuKienWebhook({ shopId: SHOP_SHOPEE, payload: KHACH_HANG });
+
+    expect(kq).toEqual({ processedAs: "khach-hang-bo-qua" });
+    expect(KET_CUC_CAN_XEM).not.toContain(kq.processedAs);
+    expect(await prisma.rawPancakeCustomer.count()).toBe(0);
+    expect(await prisma.rawPancakeOrder.count()).toBe(0);
+    expect(await prisma.order.count()).toBe(0);
+  });
+
+  it("đơn hàng và tồn kho có kèm thông tin khách → vẫn đi đúng nhánh của mình", async () => {
+    const don = DON_TIKTOK_DU_FIELD("KH-DON-1", 15000, "2026-07-01T12:00:00.000000").replace(
+      `"customer":{"name":"Chị Hoa"}`,
+      `"customer":{"name":"Khách Thử"},"customers":[{"name":"Khách Thử"}]`,
+    );
+    expect(don).toContain(`"customers":[`);
+    expect((await xuLySuKienWebhook({ shopId: SHOP_TIKTOK, payload: don })).processedAs).toBe("don-hang");
+
+    await taoVariant(VARIATION_ID, 7);
+    const ton = TON_KHO(VARIATION_ID, 2).replace(/}$/, `,"customers":[{"name":"Khách Thử"}]}`);
+    expect((await xuLySuKienWebhook({ shopId: SHOP_TIKTOK, payload: ton })).processedAs).toBe("ton-kho-bo-qua");
+  });
+
+  // Chỉ `type` đúng bằng "customers" mới được bỏ qua; gần giống vẫn phải ĐỎ.
+  it.each([
+    `{"type":"customer","id":"X"}`,
+    `{"type":"customers_merged","id":"X"}`,
+    `{"event_type":"customers","id":"X"}`,
+    `{"customers":[{"id":"X"}]}`,
+    `{"id":"X","name":"Khách Thử","phone_numbers":["SDT-GIA"]}`,
+  ])("gần giống khách hàng nhưng KHÔNG phải → vẫn ĐỎ: %s", async (payload) => {
+    const kq = await xuLySuKienWebhook({ shopId: SHOP_SHOPEE, payload });
+
+    expect(kq.processedAs).toBe("khong-nhan-dien");
+    expect(KET_CUC_CAN_XEM).toContain(kq.processedAs);
   });
 
   it("type LẠ → `khong-nhan-dien` kèm ghi chú để còn vào fix (không nuốt im lặng)", async () => {

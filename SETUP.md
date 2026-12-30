@@ -85,7 +85,7 @@ Chạy app (`npm run dev` hoặc docker) → đăng nhập → **/cai-dat › K�
    npx tsx scripts/nap-duong-dan-webhook-n8n.ts --nguon=ngau-nhien            # lượt thử, chỉ đọc
    npx tsx scripts/nap-duong-dan-webhook-n8n.ts --nguon=ngau-nhien --apply    # ghi 3 path vào Setting
    ```
-   Rồi bấm **Cài / cập nhật workflows**. Nút này tự đẩy 10 workflow vào n8n, tạo
+   Rồi bấm **Cài / cập nhật workflows**. Nút này tự đẩy 12 workflow vào n8n, tạo
    credential, bật lịch chạy, rồi tự kiểm chứng end-to-end (kích một lượt đồng bộ thử). Thiếu path trong
    `Setting` thì nút từ chối chạy (không gửi gì lên n8n).
 3. Khối Pancake hiện **3 URL webhook** — dán vào cài đặt webhook của từng shop trong Pancake POS

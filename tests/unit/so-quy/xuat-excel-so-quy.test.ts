@@ -146,8 +146,8 @@ describe("buildSoQuySheetRows — dòng Đầu kỳ · Tổng · Cuối kỳ", (
     expect(dongTong?.Chi).toBe(300_000);
   });
 
-  it("dòng CUỐI (không lệch) là Cuối kỳ, Số dư = cuoiKy của thẻ (không tự cộng)", () => {
-    const cuoiCung = rows.at(-1)!;
+  it("dòng Cuối kỳ (không lệch) đứng ngay trước câu giải thích, Số dư = cuoiKy của thẻ (không tự cộng)", () => {
+    const cuoiCung = rows.at(-2)!;
     expect(cuoiCung["Diễn giải"]).toBe("Cuối kỳ");
     expect(cuoiCung["Số dư"]).toBe(1_500_000);
   });
@@ -212,5 +212,30 @@ describe("buildSoQuySheetRows — lệch đối chiếu", () => {
     expect(String(canhBao["Diễn giải"])).toContain("1.400.000");
     // Dòng "Cuối kỳ" vẫn phải đứng NGAY TRƯỚC dòng cảnh báo (cảnh báo là dòng thêm ở cuối, không thay).
     expect(rows.at(-2)!["Diễn giải"]).toBe("Cuối kỳ");
+  });
+});
+
+describe("buildSoQuySheetRows — câu giải thích thứ tự trong ngày", () => {
+  // Tiền vào 15:00 đứng trước tiền ra 08:00 cùng ngày: cột giờ không tăng dần là cố ý.
+  const d = coSo({
+    dong: [
+      dong({ key: "a", ngay: vn("2026-09-05T15:00:00"), nguon: "GHI_TAY", thu: 800_000, chi: 0, soDu: 1_800_000 }),
+      dong({ key: "b", ngay: vn("2026-09-05T08:00:00"), nguon: "CHI_PHI", thu: 0, chi: 300_000, soDu: 1_500_000 }),
+    ],
+  });
+  const rows = buildSoQuySheetRows(d, false);
+  const cau = "Số dư sau dòng: mỗi ngày cộng hết tiền vào rồi mới trừ tiền ra, nên giờ trong ngày không xếp tăng dần.";
+
+  it("đúng một dòng, đứng sau 'Cuối kỳ', chỉ có ô Diễn giải; không đổi thứ tự dòng tiền", () => {
+    expect(rows.filter((r) => r["Diễn giải"] === cau)).toHaveLength(1);
+    expect(rows.at(-1)).toStrictEqual({ "Diễn giải": cau });
+    expect(rows.at(-2)!["Diễn giải"]).toBe("Cuối kỳ");
+    expect(rows.slice(1, 3).map((r) => r.Ngày)).toEqual(["05/09/2026 15:00", "05/09/2026 08:00"]);
+  });
+
+  it("lệch đối chiếu ⇒ cảnh báo vẫn là dòng cuối", () => {
+    const lech = buildSoQuySheetRows(coSo({ dong: d.dong, lechDoiChieu: { cuoiKyThe: 1, cuoiKyTuDong: 2 } }), false);
+    expect(lech.at(-2)!["Diễn giải"]).toBe(cau);
+    expect(String(lech.at(-1)!["Diễn giải"])).toContain("CẢNH BÁO");
   });
 });

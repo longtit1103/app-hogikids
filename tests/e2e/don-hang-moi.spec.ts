@@ -330,6 +330,83 @@ test.describe("biểu đồ đơn trên màn cảm ứng", () => {
   });
 });
 
+test.describe("biểu đồ đơn chạm ở đáy màn điện thoại", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  /** Cuộn để mép của khung vẽ nằm đúng `y` trong khung nhìn. */
+  async function datKhungVe(page: Page, mep: "top" | "bottom", y: number) {
+    await page.getByTestId("vung-ve-bieu-do-don").evaluate(
+      (el, d) => window.scrollBy(0, el.getBoundingClientRect()[d.mep] - d.y),
+      { mep, y },
+    );
+  }
+
+  // `mep`/`y`: đặt mép khung vẽ ở đâu; `y` âm = tính từ đỉnh thanh menu đáy.
+  for (const { ten, anh, mep, y } of [
+    { ten: "khung vẽ chỉ ló một phần trên thanh menu đáy", anh: "lap-lo", mep: "top", y: -70 },
+    { ten: "khung vẽ sát thanh menu đáy", anh: "sat-day", mep: "bottom", y: -2 },
+    // 110 px: không đủ chỗ đặt ô phía trên, mà vẫn dưới băng cảnh báo dính đầu trang (nếu DB đang có lỗi đồng bộ).
+    { ten: "khung vẽ sát đỉnh màn", anh: "sat-dinh", mep: "top", y: 110 },
+  ] as const) {
+    test(`${ten} ⇒ ô chi tiết thấy trọn, không đè cột đang chạm`, async ({ page }) => {
+      await dangNhapChuShop(page);
+      await page.goto(`/don-hang?q=${MA}`);
+      // Đoạn "Hợp lệ" (đáy cột) của cột đầu: đủ cao để chạm trúng.
+      const cot = page.getByTestId("vung-ve-bieu-do-don").locator(".recharts-bar-rectangle path").first();
+      await expect(cot).toBeVisible();
+      const dinhThanh = (await page.locator('[data-slot="bottom-tab-bar"]').boundingBox())!.y;
+      await datKhungVe(page, mep, y < 0 ? dinhThanh + y : y);
+
+      const o = (await cot.boundingBox())!;
+      const diem = { x: o.x + o.width / 2, y: o.y + Math.min(20, o.height / 2) };
+      expect(await cot.evaluate((c, d) => document.elementFromPoint(d.x, d.y) === c, diem), "điểm chạm phải trúng cột").toBe(true);
+      await page.touchscreen.tap(diem.x, diem.y);
+
+      const chiTiet = page.getByTestId("o-chi-tiet-bieu-do-don");
+      await expect(chiTiet).toBeVisible();
+      await expect(chiTiet, "đúng cột vừa chạm").toContainText("25 đơn");
+      if (process.env.THU_MUC_ANH) await page.screenshot({ path: `${process.env.THU_MUC_ANH}/viec3-${anh}.png` });
+      const h = (await chiTiet.boundingBox())!;
+      expect(h.y, "không cụt mép trên").toBeGreaterThanOrEqual(0);
+      expect(h.y + h.height, "không nằm sau thanh menu đáy").toBeLessThanOrEqual(dinhThanh);
+      expect(h.x, "không cụt mép trái").toBeGreaterThanOrEqual(0);
+      expect(h.x + h.width, "không cụt mép phải").toBeLessThanOrEqual(375);
+      // Đỉnh cột = đoạn cao nhất trong các đoạn xếp chồng cùng hoành độ.
+      const dinhCot = await page.getByTestId("vung-ve-bieu-do-don").locator(".recharts-bar-rectangle path").evaluateAll(
+        (ds, x) => Math.min(...ds.map((d) => d.getBoundingClientRect()).filter((r) => r.left <= x && r.right >= x).map((r) => r.top)),
+        diem.x,
+      );
+      const cheCot = h.x < o.x + o.width && h.x + h.width > o.x && h.y < o.y + o.height && h.y + h.height > dinhCot;
+      expect(cheCot, "không đè cột đang chạm").toBe(false);
+
+      // Ô phủ lên nút Hoàn/Hủy hoặc tab trạng thái: chạm khắp ô không được bấm trúng nút bên dưới.
+      const diaChi = page.url();
+      for (const tyLe of [0.1, 0.5, 0.9]) {
+        await page.touchscreen.tap(h.x + h.width * tyLe, h.y + h.height / 2);
+        await page.touchscreen.tap(h.x + h.width * tyLe, h.y + h.height * tyLe);
+      }
+      await expect(page.getByRole("group", { name: "Loại đơn trên biểu đồ" }).getByRole("button", { name: "Tất cả" })).toHaveAttribute("aria-pressed", "true");
+      expect(page.url()).toBe(diaChi);
+      await expect(chiTiet).toBeVisible();
+    });
+  }
+
+  test("màn thấp (xoay ngang) ⇒ ô chi tiết đặt về phía rộng hơn, không nằm sau thanh menu đáy", async ({ page }) => {
+    await page.setViewportSize({ width: 667, height: 375 });
+    await dangNhapChuShop(page);
+    await page.goto(`/don-hang?q=${MA}`);
+    const cot = page.getByTestId("vung-ve-bieu-do-don").locator(".recharts-bar-rectangle path").first();
+    await expect(cot).toBeVisible();
+    const dinhThanh = (await page.locator('[data-slot="bottom-tab-bar"]').boundingBox())!.y;
+    await datKhungVe(page, "top", 125);
+    const o = (await cot.boundingBox())!;
+    await page.touchscreen.tap(o.x + o.width / 2, o.y + o.height / 2);
+    const h = (await page.getByTestId("o-chi-tiet-bieu-do-don").boundingBox())!;
+    expect(h.y).toBeGreaterThanOrEqual(0);
+    expect(h.y + h.height).toBeLessThanOrEqual(dinhThanh);
+  });
+});
+
 test("người không quyền giá vốn: 1440 còn 7 cột, không cột Lãi đơn", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await dangNhapVoi(page, EMAIL_XEM, MAT_KHAU);

@@ -1,5 +1,6 @@
 import { chuanHoaSearchParams, type SearchParamsTho } from "@/lib/chuan-hoa-search-params";
 
+import { NhanAdsTrongNgay } from "@/components/ads/nhan-ads-trong-ngay";
 import { ChuaSyncEmptyState } from "@/components/dashboard/chua-sync-empty-state";
 import { hrefDuocPhep } from "@/components/shell/nav-config";
 import { BanChay } from "@/components/trang-chu/ban-chay";
@@ -78,6 +79,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <p data-testid="nhan-ky-so-sanh" className="text-[13px] text-tq-chu-phu md:-mt-3 md:text-sm">
         so với {du.theVaBieuDo.nhanKySoSanh}
       </p>
+      {/* Chỉ người thấy chi phí / lãi mới cần biết phần quảng cáo còn là số tạm. */}
+      {du.theVaBieuDo.coQuyenGiaVon ? <NhanAdsTrongNgay ky={range} bayGio={new Date()} /> : null}
 
       <ChiSoProvider coQuyenGiaVon={du.theVaBieuDo.coQuyenGiaVon}>
         <HangTheSo du={du.theVaBieuDo} />

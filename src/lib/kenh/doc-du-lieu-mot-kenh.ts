@@ -7,7 +7,7 @@
  * mỗi kỳ). GHI DB: sinh chi phí định kỳ trước khi đọc. Thiếu quyền giá vốn ⇒ bản che: không gọi lãi đơn, không
  * select giá vốn sản phẩm.
  */
-import { endOfDay } from "date-fns";
+import { endOfDay, format } from "date-fns";
 import { redirect } from "next/navigation";
 
 import { serializeDateRange } from "@/lib/date-range";
@@ -24,6 +24,7 @@ import { bangSanPhamKenh, bangSanPhamKenhChe } from "@/lib/kenh/san-pham-kenh-tu
 import { ORDER_STATUS_META } from "@/lib/orders/order-status-meta";
 import { veTrangCuoiNeuVuot } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
+import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
 import { getOrderListPage, ORDER_PAGE_SIZE } from "@/lib/queries/orders";
 import { hoanHuyTach } from "@/lib/reports/hoan-huy-tach";
 import { hrefSanPham, TRANG_THAI_MAC_DINH } from "@/lib/san-pham/tham-so-san-pham";
@@ -38,7 +39,7 @@ export const docDuLieuMotKenh: DocDuLieuMotKenh = async ({ rangeGoc, now, quyen,
   const ky = giaiKyTrangKenh(rangeGoc, now, thamSo.ky, nhanKy);
   await sinhChiPhiDinhKyChoKy(ky);
 
-  const [soNay, soTruoc, hoanHuy, trangDon, demTrangThai, dongAds, danhMuc] = await Promise.all([
+  const [soNay, soTruoc, hoanHuy, trangDon, demTrangThai, dongAds, danhMuc, mocM] = await Promise.all([
     docSoLieuKenh(ky.kyTinh),
     docSoLieuKenh(ky.kySoSanh),
     hoanHuyTach(ky.kyTinh, { channelId: kenhId }),
@@ -57,6 +58,8 @@ export const docDuLieuMotKenh: DocDuLieuMotKenh = async ({ rangeGoc, now, quyen,
       include: { category: true, channel: true },
     }),
     prisma.expenseCategory.findMany({ where: { isHidden: false }, select: { id: true, name: true } }),
+    // Cùng luật Sổ chi phí: chỉ người sửa được chi phí mới có form cần mốc này.
+    quyenThaoTac.suaChiPhi ? docMocM() : Promise.resolve(null),
   ]);
 
   // `?trang=` vượt trang cuối ⇒ về trang cuối, giữ bộ lọc (chỉ tab Đơn hàng dùng `trang`; tab này là mặc định nên
@@ -98,6 +101,7 @@ export const docDuLieuMotKenh: DocDuLieuMotKenh = async ({ rangeGoc, now, quyen,
       dong: dongAds.map(sangExpenseRow),
       danhMuc,
       kenhDangBat: kenhDangBat.map((k) => ({ id: k.id, name: k.ten, color: k.mau })),
+      mocKhoaSo: mocM && format(mocM, "yyyy-MM-dd"),
     },
     nay,
     truoc,

@@ -129,12 +129,15 @@ const FILE_CAM = [
  *   bảng đơn — không chạm `lib/no-phai-tra`/sổ quỹ; con số hiện cạnh bảng, không vào `PnlBreakdown`.
  * - `docCanhBaoTinDungTiktokTre` chỉ sinh một CÂU cảnh báo độ tươi ảnh chụp tín dụng TikTok — không số nào vào
  *   `PnlBreakdown`.
+ *
+ * Loader một kênh đọc `docMocM`: chỉ một NGÀY, để form chi phí ẩn danh mục server sẽ từ chối — không số tiền nào.
  */
 const NGOAI_LE_IMPORT: Record<string, readonly string[]> = {
   "src/lib/tai-chinh/doc-du-lieu-lai-lo.ts": [
     'import { sumGmv } from "@/lib/reports/cash-flow";',
     'import { docCanhBaoTinDungTiktokTre } from "@/lib/no-phai-tra/canh-bao-tin-dung-tiktok-tre";',
   ],
+  "src/lib/kenh/doc-du-lieu-mot-kenh.ts": ['import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";'],
 };
 
 /** Nội dung file sau khi gỡ đúng các câu import được miễn (mỗi câu một lần). */
@@ -205,7 +208,7 @@ describe("khoản tiền khác (CashMovement) không rò rỉ vào P&L", () => {
 
   it("ngoại lệ import hẹp: mỗi câu còn NGUYÊN VĂN đúng một lần trong file P&L được miễn", () => {
     for (const [file, cacCau] of Object.entries(NGOAI_LE_IMPORT)) {
-      expect(FILE_CAM).toContain(file);
+      expect(moiFile.map((x) => x.file)).toContain(file);
       const noiDung = readFileSync(path.join(GOC, file), "utf8");
       for (const cau of cacCau) expect(noiDung.split(cau).length - 1, `${file}: ${cau}`).toBe(1);
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { MAU_CHU_PHU, MAU_KY_TRUOC, MAU_TRANG_THAI } from "@/components/trang-chu/mau-trang-chu";
@@ -15,6 +15,7 @@ import {
   type NhomDon,
   type SoDonTheoNhom,
 } from "@/lib/orders/cot-bieu-do-don-hang";
+import { cn } from "@/lib/utils";
 
 const TIEU_DE: Record<DonViCot, string> = { ngay: "Đơn theo ngày", tuan: "Đơn theo tuần", thang: "Đơn theo tháng" };
 const TEN_COT: Record<DonViCot, string> = { ngay: "Ngày", tuan: "Tuần", thang: "Tháng" };
@@ -39,13 +40,56 @@ const soVaTiLe = (so: number, tong: number) =>
 
 type DiemVe = CotDon & { truc: string };
 
+/** Chiều cao ước lượng (rộng rãi) của ô chi tiết: tiêu đề + ba nhóm + tổng. */
+const CAO_O_CHI_TIET = 128;
+const KHOANG_HO = 4;
+
+/** Chỗ đặt ô chi tiết trên điện thoại: `y` so với mép trên khung vẽ; `tren` ⇒ `y` là ĐÁY ô. */
+type ChoDatO = { y: number; tren: boolean };
+
+/**
+ * Màn có thanh menu đáy: đặt ô chi tiết HẲN ngoài khung vẽ — phía trên (không che cột, không lọt sau thanh đáy); chỉ
+ * khi phía trên thiếu chỗ và phía dưới (tính tới thanh đáy) rộng hơn mới đặt phía dưới. Màn máy tính (thanh đáy ẩn) ⇒
+ * `null`, để Recharts tự đặt.
+ */
+function choDatOChiTiet(khungVe: HTMLElement): ChoDatO | null {
+  const thanhDay = document.querySelector('[data-slot="bottom-tab-bar"]');
+  const day = thanhDay?.getBoundingClientRect();
+  if (!day || day.height === 0) return null;
+  const khung = khungVe.getBoundingClientRect();
+  // PWA iPhone: thân trang đệm đúng bằng vùng thanh trạng thái đè lên nội dung.
+  const mepTren = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+  const choTren = khung.top - KHOANG_HO - mepTren;
+  return choTren >= CAO_O_CHI_TIET || choTren >= day.top - KHOANG_HO - khung.bottom
+    ? { y: -KHOANG_HO, tren: true }
+    : { y: khung.height + KHOANG_HO, tren: false };
+}
+
+/** Ô nằm ngoài khung vẽ thì phủ lên nút thật: ô tự nhận chạm và không chuyển tiếp cho biểu đồ (kẻo ô đóng giữa cú chạm). */
+const chan = (e: SyntheticEvent) => e.stopPropagation();
+const CHAN_CHAM = { onTouchStart: chan, onTouchMove: chan, onTouchEnd: chan, onMouseMove: chan, onMouseDown: chan, onClick: chan };
+
 /** Ô chi tiết của một cột: luôn đủ ba nhóm + tổng, kể cả khi biểu đồ chỉ đang vẽ Hoàn hoặc Hủy. */
-export function OChiTietCot(props: { active?: boolean; payload?: ReadonlyArray<{ payload?: CotDon }>; donVi: DonViCot }) {
+export function OChiTietCot(props: {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: CotDon }>;
+  donVi: DonViCot;
+  /** Vị trí tự đặt trên điện thoại; `null`/thiếu = Recharts đặt trong khung vẽ. */
+  choDat?: ChoDatO | null;
+}) {
   const cot = props.payload?.[0]?.payload;
   if (!props.active || !cot) return null;
   const tong = tongNhom(cot);
   return (
-    <div data-testid="o-chi-tiet-bieu-do-don" className="rounded-lg bg-tq-the px-3 py-2 text-[12px] shadow-tq-the">
+    <div
+      data-testid="o-chi-tiet-bieu-do-don"
+      className={cn(
+        "rounded-lg bg-tq-the px-3 py-2 text-[12px] shadow-tq-the",
+        props.choDat && "pointer-events-auto",
+        props.choDat?.tren && "-translate-y-full",
+      )}
+      {...(props.choDat ? CHAN_CHAM : {})}
+    >
       <div className="mb-1 font-semibold text-tq-chu-dam">{nhanCot(cot, props.donVi)}</div>
       {NHOM.map((n) => (
         <div key={n.khoa} className="flex items-center justify-between gap-4 text-tq-chu">
@@ -71,6 +115,10 @@ export function OChiTietCot(props: { active?: boolean; payload?: ReadonlyArray<{
  */
 export function BieuDoDonHang({ du }: { du: DuBieuDo | null }) {
   const [cheDo, setCheDo] = useState<CheDo>("tatCa");
+  const [choDat, setChoDat] = useState<ChoDatO | null>(null);
+  // Tính lại ở mỗi lượt chạm / rê vì vị trí khung vẽ trong màn đổi theo cuộn trang. KHÔNG tính ở `focus`: đổi state
+  // đúng lúc đó làm Recharts giữ cột đầu (cột nó tự chọn khi được focus) thay vì cột vừa chạm.
+  const datCho = (e: SyntheticEvent<HTMLElement>) => setChoDat(choDatOChiTiet(e.currentTarget));
   const tong = tongCacCot(du?.cot ?? []);
   const tongDon = tongNhom(tong);
 
@@ -121,7 +169,12 @@ export function BieuDoDonHang({ du }: { du: DuBieuDo | null }) {
         ))}
       </ul>
 
-      <div className="h-[140px] w-full md:h-[200px]" data-testid="vung-ve-bieu-do-don">
+      <div
+        className="h-[140px] w-full md:h-[200px]"
+        data-testid="vung-ve-bieu-do-don"
+        onPointerDownCapture={datCho}
+        onPointerEnter={datCho}
+      >
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={diem} margin={{ top: 6, right: 4, bottom: 0, left: 0 }} barCategoryGap="20%">
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={MAU_KY_TRUOC} />
@@ -134,7 +187,14 @@ export function BieuDoDonHang({ du }: { du: DuBieuDo | null }) {
               tick={{ fontSize: 11, fill: MAU_CHU_PHU }}
               tickFormatter={(v: number) => formatSoDem(v)}
             />
-            <Tooltip content={<OChiTietCot donVi={donVi} />} cursor={{ fill: "rgba(0,0,0,0.05)" }} isAnimationActive={false} />
+            <Tooltip
+              content={<OChiTietCot donVi={donVi} choDat={choDat} />}
+              position={choDat ? { y: choDat.y } : undefined}
+              // Trên băng cảnh báo dính đầu trang (z-20), dưới thanh menu đáy (z-40).
+              wrapperStyle={{ zIndex: 30 }}
+              cursor={{ fill: "rgba(0,0,0,0.05)" }}
+              isAnimationActive={false}
+            />
             {dangVe.map((n) => (
               <Bar key={n.khoa} dataKey={n.khoa} name={n.nhan} stackId="don" fill={n.mau} maxBarSize={36} isAnimationActive={false} />
             ))}

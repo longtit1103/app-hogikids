@@ -25,6 +25,7 @@ export function AddChannelAdsButton({
   categories,
   channels,
   className,
+  mocKhoaSo,
 }: {
   channelId: string;
   channelName: string;
@@ -33,6 +34,8 @@ export function AddChannelAdsButton({
   channels: { id: string; name: string; color: string }[];
   /** Điện thoại: trang đầu kênh cho nút này full rộng + cao ≥ 44px (`w-full min-h-11 md:w-auto md:min-h-0`). */
   className?: string;
+  /** Xem `ExpenseFormModalProps.mocKhoaSo`. */
+  mocKhoaSo: string | null;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -53,6 +56,7 @@ export function AddChannelAdsButton({
         onOpenChange={setOpen}
         categories={categories}
         channels={channels}
+        mocKhoaSo={mocKhoaSo}
         preset={{
           categoryId: "ads",
           channelId,

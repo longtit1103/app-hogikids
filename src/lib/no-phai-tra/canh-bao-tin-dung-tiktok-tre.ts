@@ -9,7 +9,7 @@ import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
  * `tiktok-business-nightly`, Business Center mất quyền finance nên n8n bỏ qua BC, ảnh chụp bị bỏ…) thì P&L NGỪNG trừ
  * tín dụng mới trong im lặng — chi phí ads cao hơn thật. Hàm này bắt đúng ca đó để tab Lãi/Lỗ nói ra. THUẦN ĐỌC.
  *
- * Luật: có `Expense` ads TIKTOK_ADS (> 0, mọi thẻ) ngày trong 3 ngày gần nhất (giờ VN) VÀ có Business Center mà lần
+ * Luật: có `Expense` ads TIKTOK_ADS (> 0, mọi thẻ) ngày trong 3 ngày trước hôm nay (giờ VN) VÀ có Business Center mà lần
  * land ảnh chụp mới nhất CỦA NÓ (`max(fetchedAt)` theo `shopId` = bc_id) cũ hơn 48 giờ (trừ BC nghỉ hẳn — dưới) — hoặc
  * bảng chưa có ảnh chụp nào ⇒ cảnh báo. Lượt kéo đêm chạy mỗi ngày (cửa sổ 7 ngày) nên 48 giờ = lỡ ít nhất một lượt trọn. Không chạy ads
  * TikTok gần đây ⇒ không báo (tín dụng không có gì để trừ).
@@ -112,7 +112,8 @@ export async function docCanhBaoTinDungTiktokTre(
 ): Promise<CanhBaoTinDungTiktokTre | null> {
   const dauHomNay = dauNgayVn(bayGio);
   const tu = new Date(dauHomNay.getTime() - SO_NGAY_GAN_NHAT * MOT_NGAY_MS);
-  const truoc = new Date(dauHomNay.getTime() + MOT_NGAY_MS);
+  // KHÔNG xét hôm nay: chi tiêu hôm nay về trong ngày, còn ảnh chụp tín dụng của nó tới lượt đêm mới có.
+  const truoc = dauHomNay;
   const [chiTieu, theoBc] = await Promise.all([
     db.expense.findMany({
       where: { categoryId: "ads", adsSource: "TIKTOK_ADS", amount: { gt: 0 }, date: { gte: tu, lt: truoc } },

@@ -374,7 +374,8 @@ export async function provisionN8n(opts: { xacNhanDoiHaTang?: boolean } = {}): P
 
       // Workflow đang active mà vừa bị PUT: n8n có versioning — bản ĐANG CHẠY có thể vẫn là bản
       // cũ. deactivate→activate ép nạp bản mới + đăng ký lại webhook. Với bản mới tạo chỉ cần activate.
-      if (wf.tuDongBat) {
+      // Workflow không tự bật mà người dùng ĐÃ bật tay thì vẫn phải nạp lại bản mới, không để n8n chạy bản cũ.
+      if (wf.tuDongBat || docLai.active) {
         if (dong.hanhDong === "cap-nhat" && docLai.active) await deactivateWorkflow(client, id);
         await activateWorkflow(client, id);
         dong.active = true;

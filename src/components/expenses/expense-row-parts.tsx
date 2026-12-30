@@ -100,7 +100,7 @@ export function NgayDong({ row, homNay }: { row: ExpenseRow; homNay: Date }) {
 const NUT_ICON = "inline-grid size-11 place-items-center rounded-md text-muted-foreground xl:size-8";
 
 /**
- * Thao tác của một dòng. Dòng Ads API: "Xem log" + nút xoá đã khoá (số ads tự về mỗi đêm, không xoá tay).
+ * Thao tác của một dòng. Dòng Ads API: "Xem log" + nút xoá đã khoá (số ads tự về, chốt mỗi đêm, không xoá tay).
  * Dòng khác: Sửa/Xóa theo `choPhepSua`; chủ shop + dòng ngày < M đủ tư cách còn lối "Sửa số tiền (trước ngày bật)".
  */
 export function ThaoTacDong({
@@ -128,7 +128,7 @@ export function ThaoTacDong({
           type="button"
           disabled
           aria-label="Xóa (khóa)"
-          title="Số ads tự về mỗi đêm từ Meta/TikTok — không xóa tay"
+          title="Số ads tự về từ Meta/TikTok, chốt mỗi đêm — không xóa tay"
           className={cn(NUT_ICON, "cursor-not-allowed opacity-50")}
         >
           <Trash2 className="size-4" />

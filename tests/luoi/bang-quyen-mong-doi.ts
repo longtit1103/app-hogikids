@@ -164,6 +164,7 @@ export const BANG_QUYEN_MONG_DOI: Readonly<Record<string, CongMongDoiCoKieu>> = 
   "src/app/api/san-pham/chi-tiet/route.ts#GET": "san-pham:xem",
   "src/app/api/san-pham/chua-co-ma/route.ts#GET": "san-pham:xem",
   "src/app/api/san-pham/dien-nhanh/route.ts#GET": "san-pham:sua",
+  "src/app/api/moc-du-lieu/route.ts#GET": "CHI_DANG_NHAP",
 
   // ── Chỉ-test, CHỈ có trong bản build e2e cổng ghi (`E2E_CONG_GHI_BUILD=1`; build thường Next bỏ qua đuôi
   // `.e2e.*`) — gác bằng cổng chủ shop như code thật. Luật riêng: `tests/luoi/file-chi-build-e2e.test.ts`.

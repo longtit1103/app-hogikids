@@ -106,11 +106,11 @@ describe("ADS_TOPUP theo cardId — thẻ Quỹ = dòng chạy = Excel = tab Dò
 
     // Excel dựng từ chính dòng chạy ⇒ cùng số: 1 dòng chi + Tổng chi 10tr + cuối kỳ 40tr.
     const rows = buildSoQuySheetRows(r, false);
-    const dongGiua = rows.slice(1, -2);
+    const dongGiua = rows.slice(1, -3);
     expect(dongGiua).toHaveLength(1);
     expect(dongGiua[0].Chi).toBe(NAP_BANK);
-    expect(rows.at(-2)).toMatchObject({ "Diễn giải": "Tổng", Thu: 0, Chi: NAP_BANK });
-    expect(rows.at(-1)!["Số dư"]).toBe(GOP_VON - NAP_BANK);
+    expect(rows.at(-3)).toMatchObject({ "Diễn giải": "Tổng", Thu: 0, Chi: NAP_BANK });
+    expect(rows.at(-2)!["Số dư"]).toBe(GOP_VON - NAP_BANK);
   });
 
   it("getCashMovementSummary (tab Dòng tiền): OUT = 10tr, ADS_TOPUP chỉ mang phần ngân hàng", async () => {

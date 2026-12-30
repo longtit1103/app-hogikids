@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { LICH_TRONG_NGAY } from "./lich-trong-ngay";
+
 /**
  * Body POST /api/ingest/ads — CHỈ chi tiêu quảng cáo (Meta Ads spend + TikTok ad-account spend).
  * TUYỆT ĐỐI không kéo GMV/đơn TikTok Shop (double-count — doanh thu chỉ từ Pancake).
@@ -12,6 +14,8 @@ import { z } from "zod";
  */
 export const ingestAdsBodySchema = z.object({
   source: z.enum(["META", "TIKTOK_ADS"]),
+  /** Có ⇒ lượt kéo TRONG NGÀY (số tạm); vắng ⇒ lượt đêm. Chỉ đổi cách ghi nhật ký, không đổi cách ghi tiền. */
+  lich: z.literal(LICH_TRONG_NGAY).optional(),
   rows: z
     .array(
       z.object({

@@ -1,5 +1,5 @@
 /** Dựng tab Quảng cáo: tỷ trọng GMV Max, hàng số tổng so kỳ trước, rồi bảng chiến dịch. Không đọc lợi nhuận. SERVER-ONLY. */
-import { endOfDay, startOfDay } from "date-fns";
+import { endOfDay, startOfDay, subDays } from "date-fns";
 
 import { kySoPheu } from "@/app/(app)/marketing/ky-so-pheu";
 import { ChuThichNguon } from "@/components/marketing/chu-thich-nguon";
@@ -15,25 +15,30 @@ import { boLoiChoSuspense } from "@/lib/tai-chinh/bo-loi-cho-suspense";
 import { nhanKySoSanh } from "@/lib/trang-chu/so-sanh-ky";
 
 /**
- * Kỳ trước để so. Chi quảng cáo về Sổ vào ban đêm cho ngày hôm qua, nên khi kỳ có hôm nay mà sổ hôm nay còn trống thì kỳ
- * trước cũng bớt một ngày — không thì ngày nào cũng "giảm". Đọc hỏng thì mất huy hiệu, không kéo theo số của kỳ đang xem.
+ * Hai vế để so kỳ. Số quảng cáo của HÔM NAY chưa trọn ngày (số tạm, hoặc chưa về), nên kỳ có hôm nay thì vế này chỉ tính
+ * tới hôm qua và kỳ trước cũng bớt một ngày — so ngày dở với ngày trọn thì ngày nào cũng "giảm". Thẻ vẫn in đủ số tới hôm
+ * nay. Đọc hỏng thì mất huy hiệu, không kéo theo số của kỳ đang xem.
  */
 async function docKyTruocQuangCao(rangeGoc: DateRange, range: DateRange, now: Date) {
-  const homNay = { from: startOfDay(now), to: endOfDay(now) };
-  const chuaVe = range.to >= homNay.from && (await quangCaoTheoChienDich(homNay)).tongChiTieu === 0;
-  const ky = kySoPheu(rangeGoc, range, now, chuaVe ? 1 : 0);
-  if (!ky) return { truoc: null, chuaCoNgayNao: true, ghiChu: "Chi quảng cáo hôm nay về Sổ chi phí vào ban đêm nên chưa có số để so." };
+  const coHomNay = range.to >= startOfDay(now);
+  const ky = kySoPheu(rangeGoc, range, now, coHomNay ? 1 : 0);
+  if (!ky) return { naySo: null, truoc: null, chuaCoNgayNao: true, ghiChu: "Chi quảng cáo hôm nay chưa trọn ngày nên chưa so với kỳ trước." };
+  const [truoc, naySo] = await Promise.all([
+    quangCaoTheoChienDich(ky.ky),
+    coHomNay ? quangCaoTheoChienDich({ from: range.from, to: endOfDay(subDays(now, 1)) }) : null,
+  ]);
   return {
-    truoc: tongQuangCao(await quangCaoTheoChienDich(ky.ky)),
+    naySo: naySo === null ? null : tongQuangCao(naySo),
+    truoc: tongQuangCao(truoc),
     chuaCoNgayNao: false,
     ghiChu:
       ky.soNgayRutGon === null
         ? `So với ${nhanKySoSanh(rangeGoc, now)}.`
-        : `So với ${ky.soNgayRutGon} ngày đầu của kỳ trước, vì chi quảng cáo hôm nay chưa về.`,
+        : `So với ${ky.soNgayRutGon} ngày đầu của kỳ trước, không tính hôm nay vì chưa trọn ngày.`,
   };
 }
 
-const KHONG_SO_DUOC = { truoc: null, chuaCoNgayNao: false, ghiChu: "Chưa tải được số kỳ trước để so." };
+const KHONG_SO_DUOC = { naySo: null, truoc: null, chuaCoNgayNao: false, ghiChu: "Chưa tải được số kỳ trước để so." };
 
 export async function dungTabQuangCao({ hrefDuocPhep, rangeGoc, range, now }: {
   hrefDuocPhep: readonly string[];
@@ -59,7 +64,13 @@ export async function dungTabQuangCao({ hrefDuocPhep, rangeGoc, range, now }: {
           sản phẩm đang chạy.
         </p>
       )}
-      <TheSoQuangCao nay={kyTruoc.chuaCoNgayNao ? { ...tong, chi: null } : tong} truoc={kyTruoc.truoc} ghiChu={kyTruoc.ghiChu} />
+      <TheSoQuangCao
+        // Chỉ xem hôm nay mà sổ chưa có đồng nào: "—", vì 0 đ đọc như đã biết là không chi.
+        nay={kyTruoc.chuaCoNgayNao && tong.chi === 0 ? { ...tong, chi: null } : tong}
+        naySo={kyTruoc.naySo}
+        truoc={kyTruoc.truoc}
+        ghiChu={kyTruoc.ghiChu}
+      />
       <QuangCaoChienDichSection dulieu={nay} itemTheoChienDich={await gmvMaxTheoSanPham(range, chiGmvMax)} hrefDuocPhep={hrefDuocPhep} />
       <ChuThichNguon nguon={["TIKTOK_ADS"]} />
     </>

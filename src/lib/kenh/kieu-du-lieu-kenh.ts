@@ -296,6 +296,8 @@ export type TabChiPhiQuangCao = {
   dong: ExpenseRow[];
   danhMuc: { id: string; name: string }[];
   kenhDangBat: { id: string; name: string; color: string }[];
+  /** Mốc bật theo dõi nợ (`yyyy-MM-dd`) cho form chi phí; null = chưa bật, hoặc người xem không sửa được chi phí. */
+  mocKhoaSo: string | null;
 };
 
 // ─── Trang so các kênh (A) ───────────────────────────────────────────────────────────────────────────────

@@ -423,7 +423,7 @@ export function ExpenseFormModal({
           )}
 
           {categoryId === "ads" && mocM === null && (
-            // Ads trả bằng thẻ tín dụng đã vào sổ theo từng ngày chạy (tự về mỗi đêm / import) — ghi thêm
+            // Ads trả bằng thẻ tín dụng đã vào sổ theo từng ngày chạy (tự về / import) — ghi thêm
             // khoản THANH TOÁN SAO KÊ thẻ ở đây là chi phí quảng cáo bị tính HAI LẦN (lãi hụt, quỹ tụt đôi).
             <p className="rounded-lg bg-warning/10 px-2.5 py-2 text-xs text-warning" data-testid="expense-canh-bao-the-tin-dung">
               KHÔNG ghi khoản thanh toán sao kê thẻ tín dụng ở đây — chi phí quảng cáo đã được ghi theo từng

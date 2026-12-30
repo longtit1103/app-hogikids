@@ -76,6 +76,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     expense: { findMany: async () => [] },
     expenseCategory: { findMany: async () => [] },
+    setting: { findUnique: async () => null },
   },
 }));
 vi.mock("@/lib/reports/pnl", async (goc) => ({

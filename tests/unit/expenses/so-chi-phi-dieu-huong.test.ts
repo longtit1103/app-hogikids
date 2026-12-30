@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   hrefSoChiPhi,
   khoangKyTruoc,
+  kyDaTronNgay,
   laChuaToiNgay,
   nhanKySoSanh,
   nhanNgayChi,
@@ -74,5 +75,23 @@ describe("ngày của dòng", () => {
   it("nhãn: cùng năm dd/MM, khác năm dd/MM/yyyy", () => {
     expect(nhanNgayChi(vn("2026-12-14"), homNay)).toBe("14/12");
     expect(nhanNgayChi(vn("2025-12-14"), homNay)).toBe("14/12/2025");
+  });
+});
+
+describe("kyDaTronNgay — phần kỳ được đem so", () => {
+  const now = new Date("2026-12-28T14:00:00+07:00");
+  it("kỳ đã qua: giữ nguyên chính nó", () => {
+    const t11 = { from: vn("2026-11-01"), to: vn("2026-11-30") };
+    expect(kyDaTronNgay(t11, now)).toBe(t11);
+  });
+  it("tháng này (kỳ kéo tới cuối tháng): cắt tới hết hôm qua", () => {
+    expect(kyDaTronNgay({ from: vn("2026-12-01"), to: vn("2026-12-31") }, now)).toEqual({
+      from: vn("2026-12-01"),
+      to: new Date("2026-12-27T23:59:59.999+07:00"),
+    });
+  });
+  it("chỉ hôm nay, hoặc kỳ chưa tới: không so", () => {
+    expect(kyDaTronNgay({ from: vn("2026-12-28"), to: vn("2026-12-28") }, now)).toBeNull();
+    expect(kyDaTronNgay({ from: vn("2027-01-01"), to: vn("2027-01-31") }, now)).toBeNull();
   });
 });

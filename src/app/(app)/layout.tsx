@@ -1,6 +1,7 @@
 import { ShellChrome } from "@/components/shell/shell-chrome";
 import { hrefDuocPhep } from "@/components/shell/nav-config";
 import { DateRangeProvider } from "@/components/shell/date-range-provider";
+import { TuLamMoiKhiCoDuLieuMoi } from "@/components/shell/tu-lam-moi-khi-co-du-lieu-moi";
 import { docDauLuiBan } from "@/lib/backup/dau-lui-ban";
 import { docTrangThaiSaoLuu } from "@/lib/backup/doc-trang-thai-sao-luu";
 import { saoLuuCanBaoDong } from "@/lib/backup/trang-thai-sao-luu";
@@ -9,6 +10,7 @@ import { canhBaoTrungMocBanner } from "@/lib/bronze/dem-trung-moc-phien-ban-bang
 import { chuanHoaLuaChonDaLuu } from "@/lib/date-range-cookie";
 import { docLuaChonDaLuu } from "@/lib/date-range-cookie-server";
 import { clampRangeEndToNow, resolveRangePreset } from "@/lib/date-range";
+import { docMocDuLieu } from "@/lib/lam-moi/doc-moc-du-lieu";
 import { boQuaLoiCanhBao, docTinHieuNhacViec } from "@/lib/nhac-viec/doc-tin-hieu-nhac-viec";
 import { getRecentDataErrorKinds, getTrungMocBronzeTien } from "@/lib/queries/sync-health";
 import { coQuyen, laChuShop } from "@/lib/quyen/nguoi-dung-phien";
@@ -44,6 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     trangThaiSaoLuu,
     tinHieu,
     dangLuiBanTu,
+    mocLucDung,
   ] = await Promise.all([
     docShopProfile().catch(boQuaLoiCanhBao("shopProfile", { shopName: "HogiKids", shopPhone: null, shopLogoPath: null })),
     // Hàm đếm nằm SAU cổng `coGiaVon`: số đỏ lọc theo `costPrice = 0` nên chính con số là thông tin giá vốn — thiếu quyền
@@ -75,6 +78,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // Dấu lùi bản phân quyền: việc của người vận hành máy chủ (chủ shop) ⇒ chỉ OWNER đọc — 1 dòng
     // `Setting` theo khoá chính.
     laChuShop(nd) ? docDauLuiBan().catch(boQuaLoiCanhBao("dauLuiBan", null)) : Promise.resolve(null),
+    // Mốc dữ liệu lúc dựng khung: trang đang mở so với nó để biết khi nào cần tự đổi số.
+    docMocDuLieu().catch(boQuaLoiCanhBao("mocDuLieu", null)),
   ]);
 
   return (
@@ -98,6 +103,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         // Dòng dải vàng đã có trong "Việc cần làm" của người xem ⇒ ẩn trên `/tai-chinh` (thuần, theo quyền — không truy vấn).
         anNhacTaiTaiChinh={[...loaiNhacCoTrongViecCanLam(quyenTaiChinh(nd))]}
       >
+        <TuLamMoiKhiCoDuLieuMoi mocLucDung={mocLucDung} />
         {children}
       </ShellChrome>
     </DateRangeProvider>

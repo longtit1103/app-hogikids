@@ -125,8 +125,8 @@ describe("dongGoiWorkflow", () => {
     expect(p2).toBe("abcdefabcdefabcdefabcdefabcdefab");
   });
 
-  it("history-import là workflow duy nhất KHÔNG tự bật (chạy tay một lần lúc go-live)", () => {
+  it("chỉ history-import và hai lượt quảng cáo trong ngày KHÔNG tự bật (đo giới hạn gọi xong mới bật tay)", () => {
     const khongBat = DANH_SACH_WORKFLOW.filter((w) => !w.tuDongBat).map((w) => w.slug);
-    expect(khongBat).toEqual(["history-import"]);
+    expect(khongBat).toEqual(["meta-ads-trong-ngay", "tiktok-ads-trong-ngay", "history-import"]);
   });
 });

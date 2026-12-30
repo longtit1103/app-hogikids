@@ -184,7 +184,8 @@ export function goiYNhap(sp: SanPhamDauVao, chiMuc: ChiMucBan): GoiYNhap {
     sku: m.sku,
     nhan: m.nhan,
     ton: m.ton,
-    canThem: Math.max(0, Math.ceil(tocDoBanMa(chiMuc, m.variantId) * 30 - m.ton)),
+    // Lấy thẳng số bán 30 ngày: đi vòng "÷ 30 × 30" lệch dấu phẩy động (31 thành 31,000…04) rồi làm tròn lên là dư 1 cái.
+    canThem: Math.max(0, soLuong30Ma(chiMuc, m.variantId) - m.ton),
   }));
   return { tong: dong.reduce((a, d) => a + d.canThem, 0), dong };
 }

@@ -43,7 +43,7 @@ const TU_DIEN_GOC = {
   "ln-gop": "Lợi nhuận gộp là tiền lời trên hàng hoá: tiền hàng thực nhận từ sàn trừ tiền vốn của số hàng đã bán — CHƯA trừ quảng cáo, ship, mặt bằng… Ví dụ: một đơn thực nhận 100.000 ₫, hàng vốn 55.000 ₫ ⇒ lợi nhuận gộp 45.000 ₫. Số % đi kèm: cứ 100.000 ₫ doanh thu thì lời gộp bao nhiêu (40% = 40.000 ₫).",
   "thu-nhap-tc": "Lãi sổ tiết kiệm sinh lãi, ghi trọn vào tháng tất toán sổ.",
   "cp-van-hanh": "Chi phí chạy shop trong kỳ: quảng cáo (đã trừ tín dụng TikTok tặng), ship, đóng gói, hoàn/bom, phí sàn đơn hoàn/hủy, mặt bằng, lãi vay, khác. Không gồm tiền nhập hàng.",
-  "quang-cao": "Chi tiêu quảng cáo theo ngày chạy (Meta, TikTok…), tự về mỗi đêm; ở Lãi/Lỗ đã trừ phần TikTok tặng.",
+  "quang-cao": "Chi tiêu quảng cáo theo ngày chạy (Meta, TikTok…), tự về trong ngày, chốt mỗi đêm; ở Lãi/Lỗ đã trừ phần TikTok tặng.",
   "meta-ads": "Chi tiêu quảng cáo Facebook/Instagram theo ngày chạy.",
   "tiktok-ads": "Chi tiêu quảng cáo TikTok theo ngày chạy, gồm VAT.",
   "tin-dung-tiktok": "Tiền quảng cáo TikTok tặng (trả thay) — không phải tiền shop bỏ ra nên được cộng lại.",
@@ -87,7 +87,7 @@ const TU_DIEN_GOC = {
   "no-ncc": "Tiền hàng đã nhận mà chưa trả hết cho nhà cung cấp, theo từng phiếu nhập.",
   "tuoi-no": "Số ngày từ ngày phiếu nhập tới hôm nay.",
   "tong-chi-phi": "Tổng các khoản ghi trong Sổ chi phí của tháng. Khác Chi phí vận hành ở Lãi/Lỗ vì quảng cáo ở đây chưa trừ tín dụng TikTok tặng, và phí sàn đơn hoàn/hủy không nằm trong sổ.",
-  "nguon-cp": "Ads API: tự về mỗi đêm từ Meta/TikTok. Định kỳ: app tự ghi theo mẫu hằng tháng. Nhập tay: tự ghi. Kỳ vay: sinh ra khi duyệt kỳ trả nợ.",
+  "nguon-cp": "Ads API: tự về trong ngày từ Meta/TikTok, chốt mỗi đêm. Định kỳ: app tự ghi theo mẫu hằng tháng. Nhập tay: tự ghi. Kỳ vay: sinh ra khi duyệt kỳ trả nợ.",
   "kenh": "Kênh bán mà khoản chi thuộc về (Shopee, TikTok, bán tại shop). Dấu — là chi chung, không chia kênh.",
   "du-no-the-uoc-tinh": "Dư nợ ước tính = chi gắn thẻ − đã trả, cộng dồn từ lúc bắt đầu theo dõi thẻ. Thẻ chưa có sao kê nào làm mốc nên số có thể lệch ngân hàng — chốt sao kê để app tính lại từ đúng số ngân hàng.",
 } as const;
@@ -116,7 +116,7 @@ export const CAU_DU_BAO_THAN_TRONG =
 
 /** "?" cạnh dòng Quảng cáo của Sổ chi phí: sổ ghi đủ chi tiêu, tín dụng TikTok tặng chỉ trừ ở Lãi/Lỗ. */
 export function cauQuangCaoChuaTruTinDung(tinDung: number): string {
-  return `Số ads tự về mỗi đêm từ Meta/TikTok, chưa trừ tín dụng TikTok tặng ${formatVnd(tinDung)} (đã trừ ở Lãi/Lỗ).`;
+  return `Số ads tự về từ Meta/TikTok, chốt mỗi đêm, chưa trừ tín dụng TikTok tặng ${formatVnd(tinDung)} (đã trừ ở Lãi/Lỗ).`;
 }
 
 /** "?" của ô Chênh lệch dự kiến (khối Dự kiến tháng). */

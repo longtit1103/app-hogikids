@@ -1,6 +1,7 @@
 import type { SyncKind } from "@/generated/prisma/client";
 
 import { demTongTrungMocBangTien, type TrungMocTheoBang } from "@/lib/bronze/dem-trung-moc-phien-ban-bang-tien";
+import { LA_LUOT_TRONG_NGAY, LICH_TRONG_NGAY } from "@/lib/ingest/lich-trong-ngay";
 import { prisma } from "@/lib/prisma";
 
 /** Mọi kind đồng bộ có thể sinh SyncLog. Thứ tự này cũng là thứ tự render cảnh báo. */
@@ -54,6 +55,18 @@ export const DATA_SYNC_KINDS: SyncKind[] = ALL_SYNC_KINDS.filter(
 export const ERROR_WINDOW_HOURS = 48;
 
 /**
+ * Id các dòng ERROR của lượt quảng cáo TRONG NGÀY — ba hàm đọc lỗi dưới đây đều trừ chúng ra, để băng đỏ và khối cảnh báo
+ * ở Cài đặt luôn nói cùng một điều. Lượt đó có nhãn "số tạm" riêng (`tinh-trang-ads-trong-ngay.ts`); lượt đêm hỏng vẫn báo đỏ.
+ */
+async function idLoiTrongNgay(since: Date): Promise<string[]> {
+  const dong = await prisma.syncLog.findMany({
+    where: { status: "ERROR", startedAt: { gte: since }, kind: { in: DATA_SYNC_KINDS }, ...LA_LUOT_TRONG_NGAY },
+    select: { id: true },
+  });
+  return dong.map((d) => d.id);
+}
+
+/**
  * Kind ẢNH HƯỞNG SỐ LIỆU nào có BẤT KỲ log ERROR nào trong `ERROR_WINDOW_HOURS` gần đây → cảnh báo đỏ.
  *
  * Luật cũ ("2 log gần nhất của kind đều ERROR") KHÔNG BAO GIỜ bật: mỗi lần chạy một
@@ -69,12 +82,28 @@ export const ERROR_WINDOW_HOURS = 48;
 export async function getRecentDataErrorKinds(): Promise<SyncKind[]> {
   const since = new Date(Date.now() - ERROR_WINDOW_HOURS * 60 * 60 * 1000);
   const rows = await prisma.syncLog.findMany({
-    where: { status: "ERROR", startedAt: { gte: since }, kind: { in: DATA_SYNC_KINDS } },
+    where: {
+      status: "ERROR",
+      startedAt: { gte: since },
+      kind: { in: DATA_SYNC_KINDS },
+      id: { notIn: await idLoiTrongNgay(since) },
+    },
     distinct: ["kind"],
     select: { kind: true },
   });
   const found = new Set(rows.map((r) => r.kind));
   return DATA_SYNC_KINDS.filter((k) => found.has(k));
+}
+
+/**
+ * 10 dòng nhật ký mới nhất cho bảng ở Cài đặt, KHÔNG gồm lượt quảng cáo trong ngày: vài trăm dòng mỗi ngày của nó đẩy trôi mọi
+ * dòng khác. SQL thô vì `IS DISTINCT FROM` giữ được dòng `stats` rỗng, còn phủ định JSON của Prisma thì làm rơi chúng.
+ */
+export async function docNhatKyDongBoGanNhat() {
+  const ids = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "SyncLog" WHERE "stats"->>'lich' IS DISTINCT FROM ${LICH_TRONG_NGAY}
+    ORDER BY "startedAt" DESC LIMIT 10`;
+  return prisma.syncLog.findMany({ where: { id: { in: ids.map((d) => d.id) } }, orderBy: { startedAt: "desc" } });
 }
 
 /** `stats.mode` của dòng do workflow n8n báo lượt hỏng (`POST /api/ingest/loi-luot-n8n`). */
@@ -97,6 +126,7 @@ export async function getLoiLuotN8nGanNhat(): Promise<Map<SyncKind, LoiLuotN8n>>
       startedAt: { gte: since },
       kind: { in: DATA_SYNC_KINDS },
       stats: { path: ["mode"], equals: MODE_LOI_LUOT_N8N },
+      id: { notIn: await idLoiTrongNgay(since) },
     },
     orderBy: [{ startedAt: "desc" }, { id: "desc" }],
     distinct: ["kind"],
@@ -116,16 +146,17 @@ export type LoiDongBoGanNhat = { caLuot: LoiLuotN8n | null; dong: LoiLuotN8n | n
 export async function getLoiDongBoGanNhat(): Promise<Map<SyncKind, LoiDongBoGanNhat>> {
   const since = new Date(Date.now() - ERROR_WINDOW_HOURS * 60 * 60 * 1000);
   const trongCuaSo = { status: "ERROR" as const, startedAt: { gte: since }, kind: { in: DATA_SYNC_KINDS } };
-  const [caLuot, idLoiLuot] = await Promise.all([
+  const [caLuot, idLoiLuot, idTrongNgay] = await Promise.all([
     getLoiLuotN8nGanNhat(),
     // Lọc DƯƠNG rồi trừ theo id: phủ định trên JSON ra NULL ở dòng thiếu `mode`, làm rơi cả dòng lỗi thường.
     prisma.syncLog.findMany({
       where: { ...trongCuaSo, stats: { path: ["mode"], equals: MODE_LOI_LUOT_N8N } },
       select: { id: true },
     }),
+    idLoiTrongNgay(since),
   ]);
   const dong = await prisma.syncLog.findMany({
-    where: { ...trongCuaSo, error: { not: "" }, id: { notIn: idLoiLuot.map((d) => d.id) } },
+    where: { ...trongCuaSo, error: { not: "" }, id: { notIn: [...idLoiLuot.map((d) => d.id), ...idTrongNgay] } },
     orderBy: [{ startedAt: "desc" }, { id: "desc" }],
     distinct: ["kind"],
     select: { kind: true, startedAt: true, error: true },

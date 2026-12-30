@@ -18,7 +18,7 @@ import { xuLyTonKho } from "./webhook-stock";
  * Bộ xử lý webhook Pancake pha 2 — chạy SAU khi hộp thư đã ghi (hộp thư là bất biến: nhận là ghi,
  * xử lý hỏng thì payload vẫn còn, nightly API vét bù).
  *
- * PHẠM VI: **ĐƠN HÀNG + TỒN KHO.** Sản phẩm (`products`) và mọi loại khác được nhận diện, ĐẾM rồi
+ * PHẠM VI: **ĐƠN HÀNG + TỒN KHO.** Sản phẩm (`products`), khách hàng (`customers`) được nhận diện, ĐẾM rồi
  * bỏ qua — nguồn của chúng vẫn là lượt API nightly 03:00 (lịch 30' đã gỡ 2026-07-28, PR #60;
  * `pancake-sync-now` chỉ còn được gọi tay qua nút "Đồng bộ ngay"). Cố ý hẹp: webhook chỉ làm TƯƠI
  * trong ngày, API mới là chuẩn; thêm nhánh nào cũng phải chứng minh bằng số đo trước (user chốt
@@ -47,6 +47,7 @@ export type KetCucXuLy =
   | "ton-kho-chua-cau-hinh" // chưa điền Warehouse ID — đã lộ ở khối Khóa kết nối, không tô đỏ từng sự kiện
   | "ton-kho-can-xem" // kho lạ / payload sai shape / giá trị vô lý — PHẢI hiện lên panel
   | "san-pham-bo-qua" // products webhook THIẾU giá vốn+tồn — land sẽ phá dữ liệu, cố ý bỏ
+  | "khach-hang-bo-qua" // customers — app không dùng khách qua webhook, nguồn là lượt API đêm
   | "bronze-only" // chế độ BRONZE_ONLY: không được đụng Silver, bỏ qua có ghi chú
   | "truoc-pha-2" // dòng nhận TRƯỚC khi pha 2 sống (hộp thư chỉ lưu) + dòng nạp bù — không xử lý
   | "ping-thu" // ping kiểm tra đường truyền, không phải sự kiện nghiệp vụ — KHÔNG tô đỏ
@@ -129,6 +130,9 @@ export async function xuLySuKienWebhook(args: {
       // costPrice=0 vĩnh viễn (APP-OWNED không cho sync sửa lại). Nguồn products giữ API nightly (03:00).
       return { processedAs: "san-pham-bo-qua" };
     }
+
+    // CHỈ dựa vào `type`: đơn hàng cũng mang thông tin khách nên không được đoán theo field khách.
+    if (type === "customers") return { processedAs: "khach-hang-bo-qua" };
 
     // Ping kiểm tra đường truyền — KHÔNG phải sự kiện nghiệp vụ. Đặt SAU mọi nhánh thật ở trên để
     // cổng này không bao giờ che được một nhánh nghiệp vụ (payload có `type` không lọt tới đây).

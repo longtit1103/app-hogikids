@@ -1,3 +1,4 @@
+import { NhanAdsTrongNgay } from "@/components/ads/nhan-ads-trong-ngay";
 import { ChannelNotFoundToast } from "@/components/kenh/channel-not-found-toast";
 import { TrangSoKenh } from "@/components/kenh/so-kenh/trang-so-kenh";
 import { chuanHoaSearchParams } from "@/lib/chuan-hoa-search-params";
@@ -39,6 +40,9 @@ export default async function KenhPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <ChannelNotFoundToast />
+      <div className="mb-3 empty:hidden">
+        <NhanAdsTrongNgay ky={rangeGoc} bayGio={now} />
+      </div>
       <TrangSoKenh du={du} homNay={now} />
     </>
   );

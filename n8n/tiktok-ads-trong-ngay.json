@@ -1,0 +1,114 @@
+{
+  "name": "hogikids-tiktok-ads-trong-ngay",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "5,20,35,50 7-23 * * *"
+            }
+          ]
+        }
+      },
+      "id": "tiktok-ads-trong-ngay-lich",
+      "name": "Mỗi 15 phút, 07:05–23:50",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select key, value from app.\"SettingN8n\"\nwhere key in ('n8nAppUrl', 'n8nIngestSecret', 'tiktokBusinessAppSecret', 'tiktokBusinessToken', 'tiktokBusinessAppId', 'tiktokShopShopId')",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        540,
+        300
+      ],
+      "id": "tiktok-ads-trong-ngay-khoa",
+      "name": "Lấy khoá từ bảng Setting",
+      "credentials": {
+        "postgres": {
+          "id": "id-credential-cua-instance-goc",
+          "name": "hogikids-config-ro (bảng Setting)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// tiktok-ads-trong-ngay — chi tiêu TikTok của HÔM NAY (đấu giá + GMV Max, MỌI tài khoản quảng cáo), mỗi 15 phút\n// (07:05–23:50). SỐ TẠM: lượt 01:15 (`tiktok-business-nightly`) kéo lại đúng ngày này, cùng khoá `refId`, ghi đè số chốt.\n// KHÔNG kéo số theo sản phẩm, KHÔNG kéo tín dụng tặng, KHÔNG lưu hoá đơn và KHÔNG gửi dấu lượt hoá đơn: những thứ đó\n// thuộc lượt đêm, gửi dở dang từ đây là làm sai cổng chốt sao kê thẻ. Hoá đơn ở đây chỉ ĐỌC để đo VAT.\nconst WORKFLOW = \"tiktok-ads-trong-ngay\";\nconst KIND = \"TIKTOK_ADS\";\nconst LICH = \"trong-ngay\";\nconst KHOA_CAN_CHE = [\"n8nIngestSecret\", \"tiktokBusinessAppSecret\", \"tiktokBusinessToken\"];\n// Ba hằng VAT PHẢI bằng `tiktok-business-nightly` (test chặn lệch): khác nhau là số đổi giữa ngày và đêm.\nconst VAT_MAC_DINH = 0.10;\nconst VAT_TRAN_DUOI = 0.03;\nconst VAT_TRAN_TREN = 0.20;\nconst THIEU_QUYEN_FINANCE = /finance|no access to .*bc|not authorized/i;\nconst KHOA = Object.fromEntries($input.all().map((i) => [i.json.key, i.json.value]));\nconst http = this.helpers.httpRequest;\nconst log = (m) => console.log(\"[\" + WORKFLOW + \"] \" + m);\nconst sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nconst DAY = 86400000;\nconst CHUNK = 500; // /api/ingest/ads chặn tối đa 2000 dòng mỗi lần POST\n\n// Ngày theo GIỜ VN, không theo múi giờ container n8n. en-CA cho đúng dạng \"YYYY-MM-DD\".\nconst vnFmt = new Intl.DateTimeFormat(\"en-CA\", { timeZone: \"Asia/Ho_Chi_Minh\", year: \"numeric\", month: \"2-digit\", day: \"2-digit\" });\nconst vnDate = (ms) => vnFmt.format(new Date(ms));\nconst now = Date.now();\nconst homNay = vnDate(now);\n\n/** Che khoá trong mọi câu ném ra, gửi về app hay ghi log: lỗi của n8n mang cả query string và bearer. */\nfunction cheKhoa(cau) {\n  let s = String(cau);\n  const khoa = KHOA_CAN_CHE.map((k) => String(KHOA[k] || \"\").trim()).concat(khoaThem)\n    .filter((k) => k.length >= 6)\n    .sort((a, b) => b.length - a.length);\n  for (const k of khoa) s = s.split(k).join(\"***\").split(encodeURIComponent(k)).join(\"***\");\n  return s;\n}\nconst khoaThem = []; // khoá chỉ biết lúc chạy (token đọc từ kho token)\nconst cauLoi = (e) => cheKhoa((e && e.message) || String(e));\n\nconst guiApp = (duong, body) =>\n  http({\n    method: \"POST\",\n    url: KHOA.n8nAppUrl + duong,\n    headers: { Authorization: \"Bearer \" + KHOA.n8nIngestSecret },\n    body: body,\n    json: true,\n    timeout: 60000,\n  });\n\n/** GET trả TEXT THÔ (kho thô phải giữ đúng bản gốc). Hỏng thì thử lại MỘT lần; vẫn hỏng thì thôi, 15 phút sau có lượt khác. */\nasync function layText(o) {\n  for (let lan = 0; ; lan++) {\n    try {\n      const text = await http(Object.assign({ method: \"GET\", json: false, encoding: \"text\", timeout: 60000 }, o));\n      if (typeof text !== \"string\") throw new Error(\"n8n trả object, không phải TEXT thô\");\n      return text;\n    } catch (e) {\n      if (lan >= 1) throw e;\n      log(\"gọi sàn hỏng, thử lại sau 5 giây: \" + cauLoi(e));\n      await sleep(5000);\n    }\n  }\n}\n\n/**\n * Lưu bản gốc MỖI GIỜ MỘT LẦN (lượt đầu của giờ); tiền thì vẫn ghi sổ ở mọi lượt. Phải lưu vì tab Quảng cáo ghép chi tiêu với\n * số đơn, lượt xem theo từng ngày, thiếu bản thô của hôm nay là mất chỉ số cả kỳ. Không lưu mỗi lượt vì kho thô giữ MỌI bản\n * khác nội dung: 68 bản mỗi chiến dịch mỗi ngày làm các câu đọc cả bảng chậm dần.\n * Hỏng thì chỉ ghi log: tiền đã đi đường riêng, giờ sau và lượt đêm lưu lại.\n */\nconst LUU_BAN_THO = new Date(now).getUTCMinutes() < 15; // múi giờ VN lệch chẵn giờ nên phút UTC = phút VN\nasync function luuBanTho(stream, shopId, text, chupLuc) {\n  if (!LUU_BAN_THO) return;\n  try {\n    await guiApp(\"/api/ingest/raw\", { stream: stream, shopId: shopId, payload: text, chupLuc: chupLuc, lich: LICH });\n  } catch (e) {\n    log(\"CẢNH BÁO: không lưu được bản thô: \" + cauLoi(e));\n  }\n}\n\n/** Ghi sổ. KHÔNG có dòng nào vẫn gửi một lần rỗng: app cần dấu \"lượt này đã chạy\" để biết số còn tươi. */\nasync function ghiSo(source, rows) {\n  const la = rows.filter((r) => r.date !== homNay || !r.campaignId);\n  if (la.length) throw new Error(la.length + \" dòng thiếu mã chiến dịch hoặc không phải của hôm nay (\" + homNay + \") ⇒ DỪNG.\");\n  let daGhi = 0;\n  for (let i = 0; i === 0 || i < rows.length; i += CHUNK) {\n    const r = await guiApp(\"/api/ingest/ads\", { source: source, lich: LICH, rows: rows.slice(i, i + CHUNK) });\n    daGhi += (r && r.stats && Number(r.stats.rowsUpserted)) || 0;\n  }\n  log(source + \" \" + homNay + \": \" + rows.length + \" dòng, app ghi \" + daGhi);\n  return daGhi;\n}\n\n/** GET TikTok: trả { text, data }. TikTok trả HTTP 200 kèm `code` khác 0 khi lỗi ⇒ phải soi `code`. */\nasync function tiktok(duong, qs) {\n  const text = await layText({\n    url: \"https://business-api.tiktok.com/open_api/v1.3\" + duong,\n    headers: { \"Access-Token\": KHOA.tiktokBusinessToken },\n    qs: qs,\n  });\n  const j = JSON.parse(text);\n  if (Number(j.code) !== 0) throw new Error(\"TikTok \" + duong + \" lỗi mã \" + j.code + \": \" + (j.message || \"không rõ\"));\n  return { text: text, data: j.data || {} };\n}\n\nconst soTrang = (data) => Number((data.page_info && data.page_info.total_page) || 1);\nfunction chanTrang(duong, trang) {\n  if (trang > 50) throw new Error(\"TikTok \" + duong + \": quá 50 trang, nghi phân trang không dừng ⇒ DỪNG.\");\n}\n\n/**\n * Tỉ lệ VAT đo từ hoá đơn 7 ngày trước hôm nay, cùng phép tính với lượt đêm (`tinhVat`). Lượt đêm chốt ngày này chạy vào hôm\n * sau nên cửa sổ của nó trượt thêm một ngày: tỉ lệ có thể lệch rất nhẹ, số chốt ghi đè. Không có hoá đơn nào ⇒ mặc định 10%.\n */\nasync function doVat() {\n  const tu = vnDate(now - 7 * DAY);\n  const den = vnDate(now - DAY);\n  const bc = (await tiktok(\"/bc/get/\", { page_size: 50 })).data;\n  if (soTrang(bc) > 1) throw new Error(\"TikTok /bc/get/ có nhiều trang, đang bỏ sót Business Center ⇒ DỪNG.\");\n  const ids = (bc.list || []).map((b) => b && b.bc_info && b.bc_info.bc_id).filter(Boolean).map(String);\n  if (!ids.length) throw new Error(\"TikTok không trả Business Center nào.\");\n  const hoaDon = [];\n  for (const id of ids) {\n    try {\n      for (let trang = 1; ; trang++) {\n        chanTrang(\"hoá đơn\", trang);\n        const { data } = await tiktok(\"/bc/account/transaction/get/\", {\n          bc_id: id,\n          filtering: JSON.stringify({ start_time: vnDate(now - 8 * DAY) + \" 00:00:00\", end_time: homNay + \" 00:00:00\" }),\n          page: trang,\n          page_size: 50,\n        });\n        hoaDon.push(...(data.transaction_list || data.list || []));\n        if (trang >= soTrang(data)) break;\n      }\n    } catch (e) {\n      if (!THIEU_QUYEN_FINANCE.test(String(e && e.message))) throw e;\n      log(\"BỎ QUA hoá đơn BC \" + id + \" vì thiếu quyền finance.\");\n    }\n  }\n  const trongKy = hoaDon.filter((t) => {\n    const d = String(t.create_time || \"\").slice(0, 10);\n    return d >= tu && d <= den;\n  });\n  let goc = 0;\n  let thue = 0;\n  for (const t of trongKy) {\n    if (!/BILL|PAYMENT/i.test(String(t.transaction_type))) continue;\n    goc += Math.abs(Number(t.subtotal || 0));\n    thue += Math.abs(Number(t.tax_amount || 0));\n  }\n  if (!goc) {\n    if (trongKy.length) throw new Error(\"TikTok có hoá đơn trong kỳ nhưng không cái nào là BILL/PAYMENT, nghi đổi tên loại ⇒ DỪNG.\");\n    return VAT_MAC_DINH;\n  }\n  const tiLe = thue / goc;\n  if (!(tiLe >= VAT_TRAN_DUOI && tiLe <= VAT_TRAN_TREN)) {\n    throw new Error(\"Tỉ lệ VAT đo được \" + (tiLe * 100).toFixed(2) + \"% ngoài dải 3–20% ⇒ DỪNG.\");\n  }\n  return tiLe;\n}\n\n/** Chi tiêu hôm nay của một tài khoản ở một loại báo cáo. Giữ CẢ dòng 0: chiến dịch bị hạ về 0 thì sổ phải hạ theo. */\nasync function keoBaoCao(adv, duong, them, tenChi, adType, vatRate) {\n  const rows = [];\n  for (let trang = 1; ; trang++) {\n    chanTrang(duong, trang);\n    const chupLuc = new Date().toISOString(); // lấy TRƯỚC lời GET: app so mốc này để bản chụp cũ về trễ không đè bản mới\n    const { text, data } = await tiktok(duong, Object.assign({\n      advertiser_id: adv,\n      report_type: \"BASIC\",\n      dimensions: JSON.stringify([\"campaign_id\", \"stat_time_day\"]),\n      start_date: homNay,\n      end_date: homNay,\n      page: trang,\n      page_size: 1000,\n    }, them));\n    const list = data.list || [];\n    for (const x of list) {\n      const chi = Number((x.metrics || {})[tenChi] || 0);\n      if (!isFinite(chi)) throw new Error(\"TikTok trả chi tiêu không phải số ở \" + duong);\n      rows.push({\n        date: String((x.dimensions || {}).stat_time_day || \"\").slice(0, 10),\n        campaignId: String((x.dimensions || {}).campaign_id || \"\"),\n        campaignName: (x.metrics || {}).campaign_name || \"\",\n        adType: adType, // app tách khoá: một chiến dịch có thể chạy cả hai loại cùng ngày\n        spendExVat: Math.round(chi), // CHƯA VAT — app nhân\n        vatRate: vatRate,\n      });\n    }\n    if (list.length) await luuBanTho(\"tiktokbusiness/report\", adv, text, chupLuc);\n    if (trang >= soTrang(data)) return rows;\n  }\n}\n\ntry {\n  const thieu = [\"n8nAppUrl\", \"n8nIngestSecret\", \"tiktokBusinessAppSecret\", \"tiktokBusinessToken\", \"tiktokBusinessAppId\", \"tiktokShopShopId\"]\n    .filter((k) => !KHOA[k]);\n  if (thieu.length) throw new Error('THIẾU KHOÁ trong bảng app.\"Setting\": ' + thieu.join(\", \"));\n\n  const vatRate = await doVat();\n  const ds = (await tiktok(\"/oauth2/advertiser/get/\", { app_id: KHOA.tiktokBusinessAppId, secret: KHOA.tiktokBusinessAppSecret })).data.list || [];\n  if (!ds.length) throw new Error(\"TikTok không trả tài khoản quảng cáo nào.\");\n\n  const rows = [];\n  const hong = [];\n  for (const a of ds) {\n    const adv = String(a.advertiser_id);\n    try {\n      const tt = ((await tiktok(\"/advertiser/info/\", {\n        advertiser_ids: JSON.stringify([adv]),\n        fields: JSON.stringify([\"advertiser_id\", \"currency\"]),\n      })).data.list || [])[0] || {};\n      if (tt.currency !== \"VND\") throw new Error(\"SAI TIỀN TỆ: '\" + tt.currency + \"', không phải VND ⇒ bỏ tài khoản này.\");\n      const dauGia = await keoBaoCao(adv, \"/report/integrated/get/\", {\n        data_level: \"AUCTION_CAMPAIGN\",\n        metrics: JSON.stringify([\"campaign_name\", \"spend\"]),\n      }, \"spend\", \"auction\", vatRate);\n      const gmvMax = await keoBaoCao(adv, \"/gmv_max/report/get/\", {\n        metrics: JSON.stringify([\"campaign_name\", \"cost\", \"orders\", \"gross_revenue\", \"roi\"]),\n        store_ids: JSON.stringify([KHOA.tiktokShopShopId]),\n      }, \"cost\", \"gmv_max\", vatRate);\n      rows.push(...dauGia, ...gmvMax);\n    } catch (e) {\n      hong.push((a.advertiser_name || adv) + \": \" + cauLoi(e));\n    }\n  }\n  // Ghi phần thu được TRƯỚC, kêu lỗi SAU: một tài khoản hỏng không làm mất số của tài khoản khác.\n  const daGhi = await ghiSo(\"TIKTOK_ADS\", rows);\n  if (hong.length) throw new Error(\"Hỏng \" + hong.length + \"/\" + ds.length + \" tài khoản quảng cáo (phần còn lại đã ghi):\\n- \" + hong.join(\"\\n- \"));\n  return [{ json: { ngay: homNay, vat: vatRate, taiKhoan: ds.length, dong: rows.length, daGhi: daGhi } }];\n} catch (e) {\n  // Báo app rồi ném tiếp (execution vẫn đỏ). Dấu `lich` làm app KHÔNG bật băng đỏ 48 giờ, chỉ đổi dòng \"số tạm\".\n  const cau = cauLoi(e);\n  try {\n    await guiApp(\"/api/ingest/loi-luot-n8n\", Object.assign(\n      { kind: KIND, workflow: WORKFLOW, lich: LICH, loi: cau.slice(0, 3500) },\n      $execution.id != null ? { luotId: String($execution.id) } : {},\n    ));\n  } catch (loiGui) {\n    log(\"CẢNH BÁO: báo lỗi lượt về app hỏng: \" + cauLoi(loiGui));\n  }\n  throw new Error(cau);\n}\n"
+      },
+      "id": "tiktok-ads-trong-ngay-keo",
+      "name": "Kéo chi tiêu TikTok hôm nay",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "tiktok-ads-trong-ngay-tay",
+      "name": "Chạy tay",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        300,
+        440
+      ]
+    }
+  ],
+  "connections": {
+    "Mỗi 15 phút, 07:05–23:50": {
+      "main": [
+        [
+          {
+            "node": "Lấy khoá từ bảng Setting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chạy tay": {
+      "main": [
+        [
+          {
+            "node": "Lấy khoá từ bảng Setting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy khoá từ bảng Setting": {
+      "main": [
+        [
+          {
+            "node": "Kéo chi tiêu TikTok hôm nay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 840,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  }
+}

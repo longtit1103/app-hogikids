@@ -14,6 +14,7 @@ import { transformFromRaw, type TransformStats } from "@/lib/bronze/transform-fr
 import { BANG_LAN_THAY } from "@/lib/bronze/transform-raw-helpers";
 import { docBodyCoTran } from "@/lib/ingest/doc-body-co-tran";
 import { requireIngestSecret } from "@/lib/ingest/ingest-auth";
+import { LICH_TRONG_NGAY } from "@/lib/ingest/lich-trong-ngay";
 import { withSyncLog } from "@/lib/ingest/sync-log";
 import { layCauHinhShop, shopIdsChoVai } from "@/lib/ket-noi/cau-hinh-shop";
 import { LUOT_ID_HOP_LE } from "@/lib/no-phai-tra/dau-luot-hoa-don-tiktok";
@@ -60,6 +61,9 @@ import { prisma } from "@/lib/prisma";
  */
 const MAX_PAYLOAD_LENGTH = 10_000_000;
 
+/** Báo cáo chi tiêu quảng cáo — hai stream DUY NHẤT có lượt kéo trong ngày. */
+const STREAM_ADS_TRONG_NGAY: ReadonlySet<string> = new Set(["meta/report", "tiktokbusiness/report"]);
+
 /** Cửa sổ cho transaction land 1 trang (1 truy vấn đếm + 1 INSERT nhiều dòng). */
 const TIMEOUT_LAND_TRANG_MS = 60_000;
 
@@ -89,7 +93,7 @@ async function xuLyPost(req: Request): Promise<Response> {
     );
   }
 
-  let body: { stream?: string; shopId?: string; payload?: string; ngay?: string; chupLuc?: unknown; luotId?: unknown };
+  let body: { stream?: string; shopId?: string; payload?: string; ngay?: string; chupLuc?: unknown; luotId?: unknown; lich?: unknown };
   try {
     const parsed: unknown = JSON.parse(doc.text);
     // `null`/mảng/số là JSON hợp lệ nhưng không phải vỏ request — trước đây lọt tới bước
@@ -140,6 +144,13 @@ async function xuLyPost(req: Request): Promise<Response> {
   }
   const luotId = typeof luotIdTho === "string" ? luotIdTho : undefined;
 
+  // `lich` — dấu lượt kéo quảng cáo TRONG NGÀY, chỉ hai báo cáo chi tiêu nhận (`lich-trong-ngay.ts`): dấu này tắt băng đỏ
+  // của lượt, nên stream khác mang nó là che lỗi thật ⇒ 400.
+  const { lich } = body;
+  if (lich !== undefined && (lich !== LICH_TRONG_NGAY || !STREAM_ADS_TRONG_NGAY.has(stream))) {
+    return Response.json({ ok: false, error: "lich không hợp lệ cho stream này" }, { status: 400 });
+  }
+
   // `chupLuc` — tuỳ chọn, mọi stream: lúc n8n BẮT ĐẦU GET trang này. Chỉ bảng có cột lần thấy (`BANG_LAN_THAY`) dùng nó
   // (`mocChup`); stream khác nhận rồi bỏ qua, để n8n gửi đồng loạt. Sai khuôn / ngoài cửa sổ ⇒ 400 fail-closed như
   // `ngay`, TRƯỚC khi mở SyncLog: mốc tương lai nằm trong kho thô là ghim bản đó lên đầu khoá mãi mãi.
@@ -175,7 +186,7 @@ async function xuLyPost(req: Request): Promise<Response> {
 
   // Bước đang chạy — `dauKhiLoi` đọc lúc ném để dòng ERROR nói hỏng ở đâu (xem đầu file).
   let buoc: "chuan-bi" | "land" | "transform" | "doi-soat" = "chuan-bi";
-  const dauNhanDien = { stream, shopId, mode: "dang-xu-ly", ...(luotId !== undefined ? { luotId } : {}) };
+  const dauNhanDien = { stream, shopId, mode: "dang-xu-ly", ...(lich !== undefined ? { lich: LICH_TRONG_NGAY } : {}), ...(luotId !== undefined ? { luotId } : {}) };
   const dauKhiLoi = () => ({ mode: `loi-${buoc}` });
 
   return withSyncLog(kind, async (warnings, syncLogId) => {

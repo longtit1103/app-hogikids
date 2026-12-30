@@ -44,6 +44,7 @@ export function ChannelAdsExpensesTab({
   choPhepSua,
   adsTinDungTang = 0,
   nutGhi,
+  mocKhoaSo,
 }: {
   rows: ExpenseRow[];
   categories: { id: string; name: string }[];
@@ -56,6 +57,8 @@ export function ChannelAdsExpensesTab({
   adsTinDungTang?: number;
   /** Nút "+ Ghi chi phí quảng cáo" ở trạng thái trống (null/vắng khi không có quyền `chi-phi:sua`). */
   nutGhi?: React.ReactNode;
+  /** Xem `ExpenseFormModalProps.mocKhoaSo`. */
+  mocKhoaSo: string | null;
 }) {
   const [editingRow, setEditingRow] = useState<ExpenseRow | null>(null);
   const [deletingRow, setDeletingRow] = useState<ExpenseRow | null>(null);
@@ -73,7 +76,7 @@ export function ChannelAdsExpensesTab({
           <button
             type="button"
             disabled
-            title="Số ads tự về mỗi đêm từ Meta/TikTok — không xóa tay"
+            title="Số ads tự về từ Meta/TikTok, chốt mỗi đêm — không xóa tay"
             className="grid min-h-11 min-w-11 cursor-not-allowed place-items-center text-muted-foreground opacity-50 md:min-h-0 md:min-w-0"
           >
             <Trash2 className="size-4" />
@@ -174,6 +177,7 @@ export function ChannelAdsExpensesTab({
         categories={categories}
         channels={channels}
         expense={editingRow ?? undefined}
+        mocKhoaSo={mocKhoaSo}
       />
       <ExpenseDeleteDialog
         open={Boolean(deletingRow)}

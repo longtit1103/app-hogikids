@@ -30,6 +30,7 @@ const NHAN_KET_CUC: Record<string, string> = {
   "ton-kho-chua-cau-hinh": "Tồn kho — chưa điền Warehouse ID (xem khối Khóa kết nối)",
   "ton-kho-can-xem": "TỒN KHO CẦN XEM",
   "san-pham-bo-qua": "Sản phẩm (bỏ qua — lấy từ API)",
+  "khach-hang-bo-qua": "Khách hàng (bỏ qua — lấy từ API)",
   "bronze-only": "BRONZE_ONLY (tạm dừng Silver)",
   "truoc-pha-2": "Nhận trước khi app xử lý webhook (chỉ lưu)",
   "ping-thu": "Ping thử đường truyền (không phải sự kiện Pancake)",

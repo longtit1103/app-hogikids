@@ -12,7 +12,8 @@ import { NGUON_LABEL } from "@/lib/so-quy/nhan-nguon-dong-quy";
  * 0". Dòng đầu "Đầu kỳ" neo ĐÚNG `dauKy` của thẻ Quỹ (không tự cộng lại từ các dòng — cùng bất biến với
  * bảng trên màn). Dòng cuối dùng ĐÚNG nhãn màn hình qua `nhanCuoiKySoQuy` (`the`, `laThangHienTai`) —
  * tháng hiện tại còn khoản ghi ngày sau hôm nay thì cả màn lẫn file cùng in "Cuối kỳ (dự kiến hết
- * tháng)", không lệch nhãn giữa hai nơi. Có `lechDoiChieu` ⇒ thêm một dòng cảnh báo ở cuối sheet để
+ * tháng)", không lệch nhãn giữa hai nơi. Có dòng phát sinh ⇒ thêm một câu giải thích thứ tự trong ngày sau "Cuối kỳ"
+ * (cùng lời với ghi chú trên màn, `so-quy-gop.tsx`); chỉ có ô "Diễn giải" nên không lọt vào phép cộng. Có `lechDoiChieu` ⇒ thêm một dòng cảnh báo ở cuối sheet để
  * người đọc file ngoài app cũng thấy lệch.
  */
 
@@ -57,6 +58,10 @@ export function buildSoQuySheetRows(
     { Ngày: "", Nguồn: "", "Diễn giải": "Tổng", Thu: d.tongThu, Chi: d.tongChi, "Số dư": "" },
     { Ngày: "", Nguồn: "", "Diễn giải": nhanCuoiKy, Thu: "", Chi: "", "Số dư": d.cuoiKy },
   ];
+
+  if (d.dong.length > 0) {
+    rows.push({ "Diễn giải": "Số dư sau dòng: mỗi ngày cộng hết tiền vào rồi mới trừ tiền ra, nên giờ trong ngày không xếp tăng dần." });
+  }
 
   if (d.lechDoiChieu) {
     const { cuoiKyThe, cuoiKyTuDong } = d.lechDoiChieu;

@@ -200,7 +200,7 @@ export function cheDuLieuMotKenh(n: NguonCheMotKenh): DuLieuMotKenhChe {
     hoanHuy: chepHoanHuy(n.hoanHuy),
     phiSanTungKhoan: doiKhoi(n.phiSanTungKhoan, (ds) => ds.map(chepPhiSan)),
     // Chi phí quảng cáo: cùng dòng Sổ chi phí như bản che hôm nay (quảng cáo là số được xem).
-    chiPhiQuangCao: { dong: [...n.chiPhiQuangCao.dong], danhMuc: [...n.chiPhiQuangCao.danhMuc], kenhDangBat: [...n.chiPhiQuangCao.kenhDangBat] },
+    chiPhiQuangCao: { dong: [...n.chiPhiQuangCao.dong], danhMuc: [...n.chiPhiQuangCao.danhMuc], kenhDangBat: [...n.chiPhiQuangCao.kenhDangBat], mocKhoaSo: n.chiPhiQuangCao.mocKhoaSo },
     nay: cheDongKenh(n.nay),
     truoc: cheDongKenh(n.truoc),
     chuoiNgay: doiKhoi(n.chuoiNgay, (ds) => ds.map(cheDiemNgay)),

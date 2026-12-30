@@ -18,6 +18,7 @@ import {
   getRecurringExpenseList,
   sumPlatformFeeEst,
 } from "@/lib/expenses/expense-queries";
+import { kyDaTronNgay } from "@/lib/expenses/so-chi-phi-dieu-huong";
 import { docTrangThaiPhieuNhap } from "@/lib/nhap-hang/doc-trang-thai-phieu-nhap";
 import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
 import { veTrangCuoiNeuVuot } from "@/lib/pagination";
@@ -112,8 +113,12 @@ export async function ExpenseLedgerTab({
     new Set(categoriesAll.map((c) => c.id)),
   );
 
-  const [summary, platformFeeEst, expensesPage, validOrderCount, recurringList] = await Promise.all([
+  const now = new Date();
+  const kySo = kyDaTronNgay(range, now);
+  const [summary, tongSoSanh, platformFeeEst, expensesPage, validOrderCount, recurringList] = await Promise.all([
     getExpenseSummary(range),
+    // Kỳ chạm hôm nay: hai vế so kỳ đọc riêng, chỉ tính tới hôm qua. Kỳ đã trọn thì dùng luôn `summary`.
+    kySo === null || kySo === range ? null : getExpenseSummary(kySo),
     sumPlatformFeeEst(range),
     getExpensesPage({
       range,
@@ -156,7 +161,11 @@ export async function ExpenseLedgerTab({
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
-      <ExpenseKpiCards summary={summary} range={range} tinDungTiktok={tinDungTiktok} />
+      <ExpenseKpiCards
+        summary={summary}
+        soSanh={kySo === null ? null : { so: tongSoSanh ?? summary, range: kySo, boHomNay: kySo !== range }}
+        tinDungTiktok={tinDungTiktok}
+      />
 
       {isEmpty ? (
         <div className="flex flex-col items-center gap-4 rounded-xl border border-hairline bg-white px-6 py-14 text-center">
@@ -190,7 +199,7 @@ export async function ExpenseLedgerTab({
             theTinDung={theTinDung}
             mocM={mocNoPhaiTra}
             laChuShop={laChuShop}
-            homNay={new Date()}
+            homNay={now}
             hanhDong={
               <>
                 {nutThem}
