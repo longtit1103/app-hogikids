@@ -148,7 +148,8 @@ export async function chayNodeMeta(c: CauHinhChay = {}) {
     insights: goi.filter((g) => g.url.includes("graph.facebook.com")),
     raw: loc("/api/ingest/raw"),
     ads: loc("/api/ingest/ads"),
-    bao: loc("/api/ingest/loi-luot-n8n"),
-    cauBao: loc("/api/ingest/loi-luot-n8n").map((g) => String(g.body?.loi)),
+    bao: loc("/api/ingest/loi-luot-n8n").filter((g) => g.body?.xong !== true),
+    xong: loc("/api/ingest/loi-luot-n8n").filter((g) => g.body?.xong === true),
+    cauBao: loc("/api/ingest/loi-luot-n8n").filter((g) => g.body?.xong !== true).map((g) => String(g.body?.loi)),
   };
 }

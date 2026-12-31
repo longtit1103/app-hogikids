@@ -16,7 +16,7 @@ type YeuCau = {
   method: string;
   url: string;
   qs?: Record<string, unknown>;
-  body?: { stream?: string; payload?: string; loi?: string };
+  body?: { stream?: string; payload?: string; loi?: string; xong?: boolean; };
 };
 type Hong = (r: YeuCau, lan: number) => void | Promise<void>;
 
@@ -125,7 +125,7 @@ async function chayLuot(hong: Hong, tuyChon: { conGio?: number; statement?: stri
     matMs: xongLuc - BAT_DAU.getTime(),
     dem: (duoi: string, method?: string) => yeuCau.filter((r) => la(r, duoi) && (!method || r.method === method)).length,
     daLand: (stream: string) => yeuCau.filter((r) => la(r, "/api/ingest/raw") && r.body?.stream === stream).length,
-    baoApp: yeuCau.filter((r) => la(r, "/api/ingest/loi-luot-n8n")).map((r) => String(r.body?.loi)),
+    baoApp: yeuCau.filter((r) => la(r, "/api/ingest/loi-luot-n8n") && r.body?.xong !== true).map((r) => String(r.body?.loi)),
   };
 }
 

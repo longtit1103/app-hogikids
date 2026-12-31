@@ -19,7 +19,7 @@ type YeuCau = {
   json?: boolean;
   body?: {
     stream?: string;
-    loi?: string;
+    loi?: string; xong?: boolean;
     giaiDoan?: string;
     ketQua?: string;
     soTrangDaGet?: number;
@@ -101,7 +101,7 @@ function duLieu(r: YeuCau): unknown {
   return { page_info: { total_page: 1 } };
 }
 
-async function chayLuot(hong: Hong, tra?: (r: YeuCau) => unknown) {
+async function chayLuot(hong: Hong, tra?: (r: YeuCau) => unknown, khoaThem: Record<string, string> = {}) {
   vi.useFakeTimers({ now: BAT_DAU });
   const nhatKy: string[] = [];
   vi.spyOn(console, "log").mockImplementation((m: string) => void nhatKy.push(m));
@@ -118,7 +118,7 @@ async function chayLuot(hong: Hong, tra?: (r: YeuCau) => unknown) {
   const ket = (
     new AsyncFunction("$input", "$execution", JS).call(
       { helpers: { httpRequest } },
-      { all: () => Object.entries(KHOA).map(([key, value]) => ({ json: { key, value } })) },
+      { all: () => Object.entries({ ...KHOA, ...khoaThem }).map(([key, value]) => ({ json: { key, value } })) },
       { mode: "production", id: "1" },
     ) as Promise<unknown>
   )
@@ -140,7 +140,8 @@ async function chayLuot(hong: Hong, tra?: (r: YeuCau) => unknown) {
     dem: (duoi: string, adv?: string) => yeuCau.filter((r) => la(r, duoi) && (!adv || cuaAdv(r, adv))).length,
     chiPhi: yeuCau.filter((r) => la(r, GHI_CHI_PHI)).flatMap((r) => r.body!.rows!.map((d) => d.campaignId)),
     dau: yeuCau.filter((r) => la(r, "/api/ingest/luot-hoa-don-tiktok")).map((r) => [r.body?.giaiDoan, r.body?.ketQua]),
-    baoApp: yeuCau.filter((r) => la(r, "/api/ingest/loi-luot-n8n")).map((r) => String(r.body?.loi)),
+    xong: yeuCau.filter((r) => la(r, "/api/ingest/loi-luot-n8n") && r.body?.xong === true).map((r) => r.body),
+    baoApp: yeuCau.filter((r) => la(r, "/api/ingest/loi-luot-n8n") && r.body?.xong !== true).map((r) => String(r.body?.loi)),
   };
 }
 
@@ -319,5 +320,42 @@ describe("tiktok-business-nightly: các lỗi khác giữ luật cũ", () => {
     expect(kq.loi).not.toBeNull();
     expect(kq.dem(duoi)).toBe(1);
     expect(kq.baoApp).toHaveLength(1);
+  });
+});
+
+describe("tiktok-business-nightly: báo lượt xong", () => {
+  it("lượt sạch ⇒ báo xong một lần; kéo ít ngày hơn lượt đêm hoặc lượt hỏng ⇒ không báo", async () => {
+    const sach = await chayLuot(() => {});
+    expect(sach.loi).toBeNull();
+    expect(sach.xong).toEqual([{ kind: "TIKTOK_ADS", workflow: "tiktok-business-nightly", luotId: "1", xong: true, phuNgay: 7 }]);
+
+    const ngan = await chayLuot(() => {}, undefined, { tiktokBusinessManualDays: "2" });
+    expect(ngan.loi).toBeNull();
+    expect(ngan.xong).toEqual([]);
+
+    const hong = await chayLuot(() => {}, (r) => (la(r, DS_ADV) ? { code: 40105, message: "token chết" } : undefined));
+    expect(hong.loi).not.toBeNull();
+    expect(hong.xong).toEqual([]);
+  });
+
+  it("bỏ qua BC thiếu quyền finance (hoá đơn hay tín dụng), hoặc bản thô không lưu được ⇒ lượt xanh nhưng KHÔNG báo xong", async () => {
+    const thieuQuyen = { code: 40001, message: "No finance permission" };
+    for (const duoi of [HOA_DON, TIN_DUNG]) {
+      const kq = await chayLuot(() => {}, (r) => (la(r, duoi) ? thieuQuyen : undefined));
+      expect(kq.loi, duoi).toBeNull();
+      expect(kq.xong, duoi).toEqual([]);
+    }
+    const banTho = await chayLuot((r) => {
+      if (la(r, "/api/ingest/raw") && r.body?.stream === "tiktokbusiness/report") throw new Error("502");
+    });
+    expect(banTho.loi).toBeNull();
+    expect(banTho.xong).toEqual([]);
+  });
+
+  it("kéo bù hoá đơn lùi 20 ngày ⇒ báo phủ 20 ngày, đêm thường 7 ngày sau đó không tắt được", async () => {
+    const tuNgay = new Date(BAT_DAU.getTime() + 7 * 3_600_000 - 20 * 86_400_000).toISOString().slice(0, 10);
+    const kq = await chayLuot(() => {}, undefined, { tiktokBusinessHoaDonTuNgay: tuNgay });
+    expect(kq.loi).toBeNull();
+    expect((kq.xong[0] as { phuNgay: number }).phuNgay).toBe(20);
   });
 });

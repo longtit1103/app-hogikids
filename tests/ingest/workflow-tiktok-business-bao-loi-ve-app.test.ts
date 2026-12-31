@@ -47,7 +47,7 @@ type Http = (opts: { method: string; url: string; headers?: Record<string, strin
 type BaoLoi = (http: Http, khoa: Record<string, string>, luotId: string | undefined, e: unknown) => Promise<boolean>;
 
 const baoLoiLuotVeApp = new Function(
-  `"use strict";\n${catHang("TRAN_CAU_LOI_BAO_APP")}\n${catHam("baoLoiLuotVeApp")}\nreturn baoLoiLuotVeApp;`,
+  `"use strict";\nlet PHU_NGAY;\n${catHang("TRAN_CAU_LOI_BAO_APP")}\n${catHam("baoLoiLuotVeApp")}\nreturn baoLoiLuotVeApp;`,
 )() as BaoLoi;
 
 const KHOA_APP = { n8nAppUrl: "https://app.test", n8nIngestSecret: "bi-mat" };
@@ -125,7 +125,7 @@ const KHOA_DU = {
 
 /** Lời gọi tới route báo lỗi trong danh sách lời gọi http giả. */
 const goiBaoLoi = (http: ReturnType<typeof vi.fn<Http>>) =>
-  http.mock.calls.map(([o]) => o).filter((o) => o.url.endsWith("/api/ingest/loi-luot-n8n"));
+  http.mock.calls.map(([o]) => o).filter((o) => o.url.endsWith("/api/ingest/loi-luot-n8n") && (o.body as { xong?: boolean }).xong !== true);
 
 describe("cả node Code — mọi lỗi của lượt đi qua lối báo về app rồi ném tiếp", () => {
   it("lỗi ĐẦU lượt (thiếu khoá token trong Setting) ⇒ báo app đúng câu, execution vẫn đỏ", async () => {

@@ -39,6 +39,7 @@ function formatStats(stats: unknown): string {
   }
   // Chế độ chỉ-land: người xem PHẢI thấy vì sao đơn không tăng, nếu không sẽ tưởng đồng bộ hỏng.
   if (s.mode === "bronze-only") parts.push("chỉ Bronze — chưa dựng Silver");
+  if (s.mode === "luot-xong-n8n") parts.push("chạy xong trọn lượt");
   if (typeof s.file === "string") parts.push(s.file);
   // Mã trạng thái LẠ → đơn bị loại như CANCELLED, có thể mất doanh thu → HIỆN NỔI BẬT (không chìm
   // trong "N cảnh báo"). Nội dung cảnh báo chi tiết xem qua <SyncWarnings/>.

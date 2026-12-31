@@ -326,7 +326,7 @@ function dungSanKhau(
     "landRaw",
     "tokenErr",
     "log",
-    `"use strict";\n${nguon}\nreturn keoItemGmvMax;`
+    `"use strict";\nconst thieuPhan = [];\n${nguon}\nreturn keoItemGmvMax;`
   ) as (...a: unknown[]) => SanKhau["keoItem"];
 
   const keoItem = tao(
@@ -567,7 +567,7 @@ function dungSanKhauReport(
     "landRaw",
     "tokenErr",
     "log",
-    `"use strict";\n${nguon}\nreturn keoReport;`
+    `"use strict";\nconst thieuPhan = [];\n${nguon}\nreturn keoReport;`
   ) as (...a: unknown[]) => SanKhauReport["keoReport"];
   const keoReport = tao(
     "2026-08-24",

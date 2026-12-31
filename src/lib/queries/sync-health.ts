@@ -3,6 +3,9 @@ import type { SyncKind } from "@/generated/prisma/client";
 import { demTongTrungMocBangTien, type TrungMocTheoBang } from "@/lib/bronze/dem-trung-moc-phien-ban-bang-tien";
 import { LA_LUOT_TRONG_NGAY, LICH_TRONG_NGAY } from "@/lib/ingest/lich-trong-ngay";
 import { prisma } from "@/lib/prisma";
+import { idLoiLuotDaChayLai, MODE_LOI_LUOT_N8N } from "@/lib/queries/loi-luot-da-chay-lai";
+
+export { MODE_LOI_LUOT_N8N };
 
 /** Mọi kind đồng bộ có thể sinh SyncLog. Thứ tự này cũng là thứ tự render cảnh báo. */
 export const ALL_SYNC_KINDS: SyncKind[] = [
@@ -55,19 +58,25 @@ export const DATA_SYNC_KINDS: SyncKind[] = ALL_SYNC_KINDS.filter(
 export const ERROR_WINDOW_HOURS = 48;
 
 /**
- * Id các dòng ERROR của lượt quảng cáo TRONG NGÀY — ba hàm đọc lỗi dưới đây đều trừ chúng ra, để băng đỏ và khối cảnh báo
- * ở Cài đặt luôn nói cùng một điều. Lượt đó có nhãn "số tạm" riêng (`tinh-trang-ads-trong-ngay.ts`); lượt đêm hỏng vẫn báo đỏ.
+ * Id các dòng ERROR không báo đỏ — ba hàm đọc lỗi dưới đây đều trừ chúng ra, để băng đỏ và khối cảnh báo ở Cài đặt luôn nói
+ * cùng một điều. Gồm hai loại:
+ * - lượt quảng cáo TRONG NGÀY: có nhãn "số tạm" riêng (`tinh-trang-ads-trong-ngay.ts`), lượt đêm hỏng vẫn báo đỏ;
+ * - lượt n8n hỏng mà lượt sau của cùng workflow đã chạy trọn (`loi-luot-da-chay-lai.ts`).
  */
-async function idLoiTrongNgay(since: Date): Promise<string[]> {
-  const dong = await prisma.syncLog.findMany({
-    where: { status: "ERROR", startedAt: { gte: since }, kind: { in: DATA_SYNC_KINDS }, ...LA_LUOT_TRONG_NGAY },
-    select: { id: true },
-  });
-  return dong.map((d) => d.id);
+async function idLoiKhongBaoDo(since: Date): Promise<string[]> {
+  const [trongNgay, daChayLai] = await Promise.all([
+    prisma.syncLog.findMany({
+      where: { status: "ERROR", startedAt: { gte: since }, kind: { in: DATA_SYNC_KINDS }, ...LA_LUOT_TRONG_NGAY },
+      select: { id: true },
+    }),
+    idLoiLuotDaChayLai(since, DATA_SYNC_KINDS),
+  ]);
+  return [...trongNgay.map((d) => d.id), ...daChayLai];
 }
 
 /**
- * Kind ẢNH HƯỞNG SỐ LIỆU nào có BẤT KỲ log ERROR nào trong `ERROR_WINDOW_HOURS` gần đây → cảnh báo đỏ.
+ * Kind ẢNH HƯỞNG SỐ LIỆU nào có BẤT KỲ log ERROR nào trong `ERROR_WINDOW_HOURS` gần đây → cảnh báo đỏ (trừ các dòng ở
+ * `idLoiKhongBaoDo`: lượt hỏng mà lượt sau đã chạy trọn thì tắt ngay).
  *
  * Luật cũ ("2 log gần nhất của kind đều ERROR") KHÔNG BAO GIỜ bật: mỗi lần chạy một
  * kind đẻ NHIỀU SyncLog (mỗi trang/POST một dòng). Khi chỉ trang cuối lỗi mà các trang
@@ -86,7 +95,7 @@ export async function getRecentDataErrorKinds(): Promise<SyncKind[]> {
       status: "ERROR",
       startedAt: { gte: since },
       kind: { in: DATA_SYNC_KINDS },
-      id: { notIn: await idLoiTrongNgay(since) },
+      id: { notIn: await idLoiKhongBaoDo(since) },
     },
     distinct: ["kind"],
     select: { kind: true },
@@ -106,9 +115,6 @@ export async function docNhatKyDongBoGanNhat() {
   return prisma.syncLog.findMany({ where: { id: { in: ids.map((d) => d.id) } }, orderBy: { startedAt: "desc" } });
 }
 
-/** `stats.mode` của dòng do workflow n8n báo lượt hỏng (`POST /api/ingest/loi-luot-n8n`). */
-export const MODE_LOI_LUOT_N8N = "loi-luot-n8n";
-
 export type LoiLuotN8n = { luc: Date; error: string | null };
 
 /**
@@ -126,7 +132,7 @@ export async function getLoiLuotN8nGanNhat(): Promise<Map<SyncKind, LoiLuotN8n>>
       startedAt: { gte: since },
       kind: { in: DATA_SYNC_KINDS },
       stats: { path: ["mode"], equals: MODE_LOI_LUOT_N8N },
-      id: { notIn: await idLoiTrongNgay(since) },
+      id: { notIn: await idLoiKhongBaoDo(since) },
     },
     orderBy: [{ startedAt: "desc" }, { id: "desc" }],
     distinct: ["kind"],
@@ -146,17 +152,17 @@ export type LoiDongBoGanNhat = { caLuot: LoiLuotN8n | null; dong: LoiLuotN8n | n
 export async function getLoiDongBoGanNhat(): Promise<Map<SyncKind, LoiDongBoGanNhat>> {
   const since = new Date(Date.now() - ERROR_WINDOW_HOURS * 60 * 60 * 1000);
   const trongCuaSo = { status: "ERROR" as const, startedAt: { gte: since }, kind: { in: DATA_SYNC_KINDS } };
-  const [caLuot, idLoiLuot, idTrongNgay] = await Promise.all([
+  const [caLuot, idLoiLuot, idKhongBaoDo] = await Promise.all([
     getLoiLuotN8nGanNhat(),
     // Lọc DƯƠNG rồi trừ theo id: phủ định trên JSON ra NULL ở dòng thiếu `mode`, làm rơi cả dòng lỗi thường.
     prisma.syncLog.findMany({
       where: { ...trongCuaSo, stats: { path: ["mode"], equals: MODE_LOI_LUOT_N8N } },
       select: { id: true },
     }),
-    idLoiTrongNgay(since),
+    idLoiKhongBaoDo(since),
   ]);
   const dong = await prisma.syncLog.findMany({
-    where: { ...trongCuaSo, error: { not: "" }, id: { notIn: [...idLoiLuot.map((d) => d.id), ...idTrongNgay] } },
+    where: { ...trongCuaSo, error: { not: "" }, id: { notIn: [...idLoiLuot.map((d) => d.id), ...idKhongBaoDo] } },
     orderBy: [{ startedAt: "desc" }, { id: "desc" }],
     distinct: ["kind"],
     select: { kind: true, startedAt: true, error: true },

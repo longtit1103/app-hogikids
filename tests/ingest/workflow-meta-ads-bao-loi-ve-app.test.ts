@@ -314,11 +314,21 @@ describe("dữ liệu đã ghi đủ mà lượt vẫn đỏ", () => {
     expect(kq.cauBao[0]).not.toMatch(/TOKEN META CÒN/);
   });
 
-  it("lượt tốt ⇒ không gọi route báo lỗi", async () => {
+  it("lượt tốt ⇒ không báo lỗi, báo XONG đúng một lần", async () => {
     const kq = await chayNodeMeta({ insights: () => TRANG });
     expect(kq.loi).toBeNull();
     expect(kq.bao).toEqual([]);
     expect(kq.choMs).toEqual([]);
+    expect(kq.xong.map((g) => g.body)).toEqual([{ kind: "META_ADS", workflow: "meta-ads-nightly", luotId: "200123", xong: true, phuNgay: 7 }]);
+  });
+
+  it("lượt chạy tay kéo ÍT ngày hơn lượt đêm ⇒ không báo xong; lượt hỏng ⇒ không báo xong", async () => {
+    const ngan = await chayNodeMeta({ khoa: { ...KHOA_META, metaAdsManualDays: "3" }, insights: () => TRANG });
+    expect(ngan.loi).toBeNull();
+    expect(ngan.xong).toEqual([]);
+    const hong = await chayNodeMeta({ khoToken: () => ({ status: 503, than: {} }) });
+    expect(hong.bao).toHaveLength(1);
+    expect(hong.xong).toEqual([]);
   });
 });
 

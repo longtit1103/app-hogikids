@@ -62,8 +62,14 @@ const jsCua = (tep: string) =>
     }
   ).nodes.find((n) => n.type === "n8n-nodes-base.code")!.parameters.jsCode!;
 
-async function chayNode(tep: string, khoa: Record<string, string>, traLoi: TraLoi, id: string | undefined = "214706") {
-  vi.useFakeTimers({ now: BAY_GIO });
+async function chayNode(
+  tep: string,
+  khoa: Record<string, string>,
+  traLoi: TraLoi,
+  id: string | undefined = "214706",
+  bayGio: Date = BAY_GIO,
+) {
+  vi.useFakeTimers({ now: bayGio });
   vi.spyOn(console, "log").mockImplementation(() => {});
   const yeuCau: YeuCau[] = [];
   const httpRequest = async (r: YeuCau) => {
@@ -84,8 +90,10 @@ async function chayNode(tep: string, khoa: Record<string, string>, traLoi: TraLo
   );
   await vi.runAllTimersAsync();
   const loi = await ket;
-  const bao = yeuCau.filter((r) => r.url === `${APP}/api/ingest/loi-luot-n8n`);
-  return { loi, bao, yeuCau, cauBao: bao.map((b) => String(b.body?.loi)) };
+  const veApp = yeuCau.filter((r) => r.url === `${APP}/api/ingest/loi-luot-n8n`);
+  const bao = veApp.filter((r) => r.body?.xong !== true);
+  const xong = veApp.filter((r) => r.body?.xong === true);
+  return { loi, bao, xong, yeuCau, cauBao: bao.map((b) => String(b.body?.loi)) };
 }
 
 const TOKEN_CON_HAN = { ...TOKEN_CU, accessTokenExpireAt: GIAY + 6 * 86400, savedAt: GIAY };
@@ -103,9 +111,9 @@ const pancakeSach: TraLoi = (r) =>
   r.url.startsWith(APP) ? { ok: true, stats: { landed: 0 } } : '{"data":[],"total_pages":1,"success":true}';
 
 const LUOT = [
-  { tep: "tiktokshop-nightly", kind: "TIKTOK_SHOP", khoa: KHOA_TIKTOK, thieu: "tiktokShopCipher", sach: tiktokSach },
-  { tep: "tiktokshop-analytics-nightly", kind: "TIKTOK_SHOP_ANALYTICS", khoa: KHOA_TIKTOK, thieu: "tiktokShopCipher", sach: tiktokSach },
-  { tep: "pancake-nightly", kind: "PANCAKE", khoa: KHOA_PANCAKE, thieu: "pancakeApiKeyKho", sach: pancakeSach },
+  { tep: "tiktokshop-nightly", kind: "TIKTOK_SHOP", khoa: KHOA_TIKTOK, thieu: "tiktokShopCipher", sach: tiktokSach, phu: 7 },
+  { tep: "tiktokshop-analytics-nightly", kind: "TIKTOK_SHOP_ANALYTICS", khoa: KHOA_TIKTOK, thieu: "tiktokShopCipher", sach: tiktokSach, phu: 3 },
+  { tep: "pancake-nightly", kind: "PANCAKE", khoa: KHOA_PANCAKE, thieu: "pancakeApiKeyKho", sach: pancakeSach, phu: 3 },
 ] as const;
 
 const boKhoa = (khoa: Record<string, string>, ten: string) =>
@@ -123,9 +131,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe.each(LUOT)("$tep — lượt hỏng thì app biết", ({ tep, kind, khoa, thieu, sach }) => {
-  it("lượt sạch ⇒ xanh và KHÔNG báo gì về app", async () => {
-    const { loi, bao } = await chayNode(tep, khoa, sach);
+describe.each(LUOT)("$tep — lượt hỏng thì app biết", ({ tep, kind, khoa, thieu, sach, phu }) => {
+  it("lượt sạch ⇒ xanh, không báo lỗi, báo XONG đúng một lần và là lời gọi CUỐI CÙNG", async () => {
+    const { loi, bao, xong, yeuCau } = await chayNode(tep, khoa, sach);
+    expect(loi).toBeNull();
+    expect(bao).toHaveLength(0);
+    expect(xong).toHaveLength(1);
+    expect(xong[0]).toMatchObject({ headers: { Authorization: `Bearer ${KHOA_BI_MAT.n8nIngestSecret}` } });
+    expect(xong[0].body).toEqual({ kind, workflow: tep, luotId: "214706", xong: true, phuNgay: phu });
+    expect(yeuCau.at(-1)).toBe(xong[0]);
+  });
+
+  it("lượt hỏng ⇒ KHÔNG báo xong (báo là tắt oan băng đỏ)", async () => {
+    const { loi, bao, xong } = await chayNode(tep, khoa, (r) => {
+      if (r.url.startsWith(APP)) return sach(r);
+      throw new Error("nguồn từ chối");
+    });
+    expect(loi).not.toBeNull();
+    expect(bao).toHaveLength(1);
+    expect(xong).toHaveLength(0);
+  });
+
+  it("app không nhận lời báo xong ⇒ lượt vẫn xanh, không biến thành lỗi", async () => {
+    const { loi, bao } = await chayNode(tep, khoa, (r) => {
+      if (r.url.endsWith("/loi-luot-n8n")) throw new Error("400 app cũ");
+      return sach(r);
+    });
     expect(loi).toBeNull();
     expect(bao).toHaveLength(0);
   });
@@ -177,6 +208,52 @@ describe.each(LUOT)("$tep — lượt hỏng thì app biết", ({ tep, kind, kho
     expect(cauBao[0]).not.toContain("khoa-la-0013");
     expect(cauBao[0]).not.toContain(KHOA_BI_MAT.n8nIngestSecret.slice(0, 12));
     expect(cauBao[0]).toMatch(/xem đủ trong n8n/);
+  });
+});
+
+describe("số ngày phủ đi kèm lời báo", () => {
+  const CHU_NHAT = new Date("2026-12-27T03:00:00+07:00");
+
+  it("Pancake Chủ nhật sạch ⇒ báo xong phủ 45 ngày", async () => {
+    const { xong } = await chayNode("pancake-nightly", KHOA_PANCAKE, pancakeSach, "1", CHU_NHAT);
+    expect(xong.map((x) => x.body?.phuNgay)).toEqual([45]);
+  });
+
+  it("Pancake Chủ nhật hỏng lưới 45 ngày ⇒ báo hỏng phủ 45; chỉ hỏng phần khác ⇒ 3", async () => {
+    const luoi = await chayNode("pancake-nightly", KHOA_PANCAKE, (r) => {
+      if (r.url.includes("/orders") && !r.url.startsWith(APP) && !JSON.stringify(r).includes("updated_at")) throw new Error("500");
+      return pancakeSach(r);
+    }, "1", CHU_NHAT);
+    expect(luoi.bao.map((x) => x.body?.phuNgay)).toEqual([45]);
+    const khac = await chayNode("pancake-nightly", KHOA_PANCAKE, (r) => {
+      if (r.url.includes("/customers") && !r.url.startsWith(APP)) throw new Error("500");
+      return pancakeSach(r);
+    }, "1", CHU_NHAT);
+    expect(khac.bao.map((x) => x.body?.phuNgay)).toEqual([3]);
+    const thieuKhoa = await chayNode("pancake-nightly", boKhoa(KHOA_PANCAKE, "pancakeApiKeyKho"), pancakeSach, "1", CHU_NHAT);
+    expect(thieuKhoa.bao.map((x) => x.body?.phuNgay)).toEqual([45]);
+  });
+
+  it("chỉ số TikTok: sàn chốt số chậm 3 ngày ⇒ lượt chỉ kéo một ngày, không gối đêm trước ⇒ không báo xong", async () => {
+    const { loi, xong } = await chayNode("tiktokshop-analytics-nightly", KHOA_TIKTOK, (r) => {
+      const t = tiktokSach(r);
+      return typeof t === "string" ? t.replaceAll("2026-12-24", "2026-12-23") : t;
+    });
+    expect(loi).toBeNull();
+    expect(xong).toHaveLength(0);
+  });
+});
+
+describe("lượt chạy tay kéo ÍT ngày hơn lượt đêm ⇒ không báo xong", () => {
+  it.each([
+    ["tiktokshop-nightly", "tiktokShopManualDays", "2", 0],
+    ["tiktokshop-nightly", "tiktokShopManualDays", "7", 1],
+    ["tiktokshop-analytics-nightly", "tiktokShopAnalyticsManualDays", "1", 0],
+    ["tiktokshop-analytics-nightly", "tiktokShopAffiliateManualDays", "5", 0],
+  ])("%s với %s=%s ⇒ %i lời báo xong", async (tep, key, ngay, soLan) => {
+    const { loi, xong } = await chayNode(tep, { ...KHOA_TIKTOK, [key]: ngay }, tiktokSach);
+    expect(loi).toBeNull();
+    expect(xong).toHaveLength(soLan);
   });
 });
 

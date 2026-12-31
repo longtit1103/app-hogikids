@@ -725,9 +725,9 @@ describe("P3 — key riêng tiktokShopAffiliateManualDays cho khối (5) affilia
     const chay = boChuThich(nodeCode());
     expect(chay).toContain("const soNgay = soNgayEp > 0 ? soNgayEp : CONFIG.nightlyDays;");
     expect(chay).toContain("const tuNgay = congNgay(denNgay, -(soNgay - 1));");
-    // Đúng 4 lần: 1 khai báo + 1 đưa vào cuaSoAffiliate + 2 trong khối CANH_BAO nhắc xoá key (điều kiện +
-    // thông điệp). Xuất hiện thêm ở chỗ khác = có stream analytics đang lén dùng cửa sổ 365 ngày.
-    expect(chay.split("soNgayEpAffiliate").length - 1).toBe(4);
+    // Đúng 8 lần: 1 khai báo + 1 đưa vào cuaSoAffiliate + 2 trong khối CANH_BAO nhắc xoá key (điều kiện +
+    // thông điệp) + 2 ở điều kiện báo lượt xong + 2 ở số ngày phủ gửi về app. Xuất hiện thêm ở chỗ khác = có stream analytics đang lén dùng cửa sổ 365 ngày.
+    expect(chay.split("soNgayEpAffiliate").length - 1).toBe(8);
     expect(chay).not.toMatch(/const soNgay = [^\n]*soNgayEpAffiliate/);
     expect(chay).not.toMatch(/const tuNgay = [^\n]*soNgayEpAffiliate/);
     expect(chay).toContain("cuaSoAffiliate(soNgayEpAffiliate, CONFIG.nightlyDaysAffiliate, denNgay)");
@@ -800,10 +800,10 @@ describe("P3 — key riêng tiktokShopAffiliateManualDays cho khối (5) affilia
     expect(chay).toContain("cuaSoAffiliate(soNgayEpAffiliate, CONFIG.nightlyDaysAffiliate, denNgay)");
     expect(chay).not.toMatch(/cuaSoAffiliate\(soNgayEpAffiliate,\s*tuNgay/);
     expect(catHam(nodeCode(), "cuaSoAffiliate").startsWith("function cuaSoAffiliate(soNgayAff, macDinhNgay, den)")).toBe(true);
-    // (c) nightlyDaysAffiliate xuất hiện đúng 4 lần: khai báo trong CONFIG + lời gọi ở khối (5) + chuỗi `mode` in ra
-    // output + thông điệp THROW của cổng cửa sổ rỗng. Thêm lần thứ 5 = có stream analytics đang lén dùng; analytics
+    // (c) nightlyDaysAffiliate xuất hiện đúng 6 lần: khai báo trong CONFIG + lời gọi ở khối (5) + chuỗi `mode` in ra
+    // output + thông điệp THROW của cổng cửa sổ rỗng + điều kiện báo lượt xong + số ngày phủ gửi về app. Thêm lần thứ 7 = có stream analytics đang lén dùng; analytics
     // vẫn phải đi qua CONFIG.nightlyDays (hai regex dưới chặn thẳng dòng tính soNgay/tuNgay).
-    expect(chay.split("nightlyDaysAffiliate").length - 1).toBe(4);
+    expect(chay.split("nightlyDaysAffiliate").length - 1).toBe(6);
     expect(chay).toContain("const soNgay = soNgayEp > 0 ? soNgayEp : CONFIG.nightlyDays;");
     expect(chay).not.toMatch(/const soNgay = [^\n]*nightlyDaysAffiliate/);
     expect(chay).not.toMatch(/const tuNgay = [^\n]*(nightlyDaysAffiliate|soNgayEpAffiliate)/);

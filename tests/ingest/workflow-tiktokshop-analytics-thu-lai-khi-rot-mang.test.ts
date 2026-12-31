@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  *  - chỉ thử lại request ĐỌC TikTok; lỗi quyền, lỗi app thì dừng ngay như trước.
  */
 
-type YeuCau = { method: string; url: string; body?: { stream?: string; loi?: string } };
+type YeuCau = { method: string; url: string; body?: { stream?: string; loi?: string; xong?: boolean; } };
 type Log = { level: string; message: string };
 
 const APP = "http://app.test";
@@ -100,7 +100,7 @@ async function chayLuot(hong: (r: YeuCau, lan: number) => void | Promise<void>, 
     logs,
     matMs: xongLuc - BAT_DAU.getTime(),
     dem: (duoi: string) => yeuCau.filter((r) => la(r, duoi)).length,
-    baoApp: yeuCau.filter((r) => la(r, "/api/ingest/loi-luot-n8n")).map((r) => String(r.body?.loi)),
+    baoApp: yeuCau.filter((r) => la(r, "/api/ingest/loi-luot-n8n") && r.body?.xong !== true).map((r) => String(r.body?.loi)),
   };
 }
 
