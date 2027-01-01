@@ -1,10 +1,11 @@
 /**
  * Href + nhãn kỳ của tab Sổ chi phí. Thuần.
  */
-import { differenceInCalendarDays, endOfDay, startOfDay, subDays } from "date-fns";
+import { endOfDay, startOfDay, subDays } from "date-fns";
 
 import type { DateRange } from "@/lib/date-range";
 import { formatNgayVn } from "@/lib/dinh-dang-ngay-gio-vn";
+import { khoangKyTruoc } from "@/lib/expenses/khoang-ky-truoc";
 import { hrefTaiChinh, type SearchParamsTho } from "@/lib/tai-chinh/tham-so-tai-chinh";
 
 /**
@@ -20,15 +21,6 @@ export function hrefSoChiPhi(sp: SearchParamsTho, thayDoi: Record<string, string
 }
 
 /**
- * Khoảng kỳ liền trước, cùng độ dài — ĐÚNG phép của `getExpenseSummary` (lùi `số ngày của kỳ` ngày), để nhãn
- * huy hiệu "so …" ghi khoảng mà con số thật sự được so.
- */
-export function khoangKyTruoc(range: DateRange): DateRange {
-  const soNgay = differenceInCalendarDays(range.to, range.from) + 1;
-  return { from: subDays(range.from, soNgay), to: subDays(endOfDay(range.to), soNgay) };
-}
-
-/**
  * Phần kỳ đem so với kỳ trước. Chi phí HÔM NAY chưa trọn ngày (quảng cáo là số tạm), so ngày dở với ngày trọn thì lúc nào
  * cũng "giảm" ⇒ kỳ chạm hôm nay chỉ so tới hết hôm qua. Chưa có ngày nào trọn (chỉ xem hôm nay) ⇒ `null`, không so.
  */
@@ -39,7 +31,9 @@ export function kyDaTronNgay(range: DateRange, now: Date): DateRange | null {
   return { from: range.from, to: endOfDay(subDays(dauHomNay, 1)) };
 }
 
-/** "so 30/10–30/11". */
+export { khoangKyTruoc };
+
+/** "so 01/11–30/11". */
 export function nhanKySoSanh(range: DateRange): string {
   const truoc = khoangKyTruoc(range);
   return `so ${formatNgayVn(truoc.from, "dd/MM")}–${formatNgayVn(truoc.to, "dd/MM")}`;

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { getExpenseSummary, getExpensesPage, sumPlatformFeeEst } from "@/lib/expenses/expense-queries";
+import { nhanKySoSanh } from "@/lib/expenses/so-chi-phi-dieu-huong";
 import { prisma } from "@/lib/prisma";
 import { seedReference, truncateBusinessTables } from "./helpers/test-db";
 
@@ -62,11 +63,50 @@ describe("getExpenseSummary", () => {
     expect(summary.breakdown.some((b) => b.categoryId === "shipping")).toBe(false); // 0đ → loại
   });
 
-  it("kỳ trước = lùi đúng độ dài kỳ; kỳ này không có dữ liệu kỳ trước → totalPrev 0", async () => {
+  it("kỳ này không có dữ liệu kỳ trước → totalPrev 0", async () => {
     await seedExpensesAndOrders();
     const summary = await getExpenseSummary(RANGE);
     expect(summary.totalPrev).toBe(0); // tháng 5/2026 không có chi phí
     expect(summary.adsTotalPrev).toBe(0);
+  });
+});
+
+/**
+ * Số "kỳ trước" phải lấy ĐÚNG khoảng ghi trên nhãn. Mỗi mốc biên một số tiền riêng để lệch một ngày là lộ.
+ */
+describe("getExpenseSummary — khoảng kỳ trước khớp nhãn", () => {
+  const vn = (s: string, gio = "00:00:00") => new Date(`${s}T${gio}+07:00`);
+
+  async function ghi(ngay: Date, amount: number, categoryId = "fixed"): Promise<void> {
+    await prisma.expense.create({
+      data: { date: ngay, categoryId, description: "mốc", amount, source: "MANUAL" },
+    });
+  }
+
+  it("01–04/01 ⇒ 'so 01/12–04/12': đúng 01/12 00:00 tới 04/12 cuối ngày", async () => {
+    await ghi(vn("2026-11-30", "23:59:59"), 1);
+    await ghi(vn("2026-12-01"), 10);
+    await ghi(vn("2026-12-04", "23:59:59"), 100, "ads");
+    await ghi(vn("2026-12-05"), 1_000);
+    await ghi(vn("2026-12-31"), 10_000, "ads");
+    const ky = { from: vn("2027-01-01"), to: vn("2027-01-04") };
+
+    expect(nhanKySoSanh(ky)).toBe("so 01/12–04/12");
+    const s = await getExpenseSummary(ky);
+    expect(s.totalPrev).toBe(110);
+    expect(s.adsTotalPrev).toBe(100);
+  });
+
+  it("trọn tháng 2 ⇒ 'so 01/01–31/01': lấy đủ tháng 1, không dính 31/12", async () => {
+    await ghi(vn("2026-12-31", "23:59:59"), 1);
+    await ghi(vn("2027-01-01"), 10);
+    await ghi(vn("2027-01-31", "23:59:59"), 100, "ads");
+    const ky = { from: vn("2027-02-01"), to: vn("2027-02-28") };
+
+    expect(nhanKySoSanh(ky)).toBe("so 01/01–31/01");
+    const s = await getExpenseSummary(ky);
+    expect(s.totalPrev).toBe(110);
+    expect(s.adsTotalPrev).toBe(100);
   });
 });
 

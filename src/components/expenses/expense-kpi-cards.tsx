@@ -12,8 +12,9 @@ import { cn } from "@/lib/utils";
 /**
  * Ba thẻ đầu tab Sổ chi phí — thuần hiển thị (server component). Cả ba số đều là chi phí nên chiều tốt/xấu
  * giống nhau: khoản PHÌNH RA (▲) là xấu, co lại (▼) là tốt (`huyHieuSoSanh(-số, -kỳ trước, false)`).
- * So với khoảng liền trước cùng độ dài (`getExpenseSummary`), kỳ chạm hôm nay chỉ so phần đã trọn ngày
- * (`kyDaTronNgay`); nhãn "so dd/MM–dd/MM" ghi đúng khoảng đó. Dưới 768 số tiền rút gọn "55,2 tr" (spec §7).
+ * So với `khoangKyTruoc` (kỳ bắt đầu ngày 01 ⇒ tháng trước, còn lại ⇒ liền trước cùng số ngày), kỳ chạm hôm
+ * nay chỉ so phần đã trọn ngày (`kyDaTronNgay`); nhãn "so dd/MM–dd/MM" ghi đúng khoảng đó. Dưới 768 số tiền rút
+ * gọn "55,2 tr" (spec §7).
  */
 
 const CAU_QUANG_CAO_KHONG_SO = "Số ads tự về từ Meta/TikTok, chốt mỗi đêm, chưa trừ tín dụng TikTok tặng (đã trừ ở Lãi/Lỗ).";

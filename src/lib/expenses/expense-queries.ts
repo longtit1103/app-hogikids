@@ -1,8 +1,9 @@
 import { Prisma } from "@/generated/prisma/client";
-import { differenceInCalendarDays, endOfDay, subDays } from "date-fns";
+import { endOfDay } from "date-fns";
 
 import { type DateRange } from "@/lib/date-range";
 import { EXPENSE_PAGE_SIZE } from "@/lib/expenses/expense-page-size";
+import { khoangKyTruoc } from "@/lib/expenses/khoang-ky-truoc";
 import { dieuKienChiPhiTruQuy } from "@/lib/no-phai-tra/dieu-kien-chi-phi-tru-quy";
 import type { NguCanhLoc } from "@/lib/no-phai-tra/the-cua-dong-chi";
 import { prisma } from "@/lib/prisma";
@@ -29,11 +30,11 @@ export type ExpenseSummary = {
 };
 
 /**
- * Tổng hợp chi phí sổ trong kỳ + so kỳ liền trước cùng độ dài.
+ * Tổng hợp chi phí sổ trong kỳ + so kỳ trước.
  *  - `total`/`breakdown`: gộp mọi danh mục (KHÔNG gồm phí sàn — phí sàn là số
  *    Pancake trên Order, không phải Expense).
  *  - `adsTotal`: danh mục "ads" mọi nguồn (ADS_API + IMPORT + MANUAL).
- *  - kỳ trước = lùi đúng (differenceInCalendarDays(to, from) + 1) ngày.
+ *  - kỳ trước = `khoangKyTruoc` (theo tháng nếu kỳ bắt đầu ngày 01, còn lại cùng số ngày liền trước).
  *
  * `opts.chiTienThat` (tab Dòng tiền — TIỀN THẬT ra): mọi tổng chỉ gồm phần TRỪ QUỸ, cùng bộ lọc Sổ quỹ
  * (`dieuKienChiPhiTruQuy`) — bỏ khoản thẻ/ví ads đã gánh sau mốc M. Không truyền (tab Sổ chi phí) ⇒ mọi
@@ -45,9 +46,7 @@ export async function getExpenseSummary(
 ): Promise<ExpenseSummary> {
   const from = range.from;
   const to = endOfDay(range.to);
-  const spanDays = differenceInCalendarDays(range.to, range.from) + 1;
-  const prevFrom = subDays(from, spanDays);
-  const prevTo = subDays(to, spanDays);
+  const { from: prevFrom, to: prevTo } = khoangKyTruoc(range);
 
   const ctx = opts?.chiTienThat;
   /** where của khoảng [gte, lte]: Sổ chi phí = mọi dòng; tiền thật = phần trừ quỹ. */

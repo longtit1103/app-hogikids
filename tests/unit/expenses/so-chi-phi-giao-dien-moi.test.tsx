@@ -102,11 +102,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ba thẻ đầu tab", () => {
-  it("Tổng chi phí tăng 6% so kỳ trước ⇒ huy hiệu ▲ 6% tông xấu + nhãn đúng khoảng liền trước", () => {
+  it("Tổng chi phí tăng 6% so kỳ trước ⇒ huy hiệu ▲ 6% tông xấu + nhãn đúng cả tháng trước", () => {
     render(<ExpenseKpiCards {...the(summary)} />);
     const hh = screen.getAllByText("▲ 6%")[0];
     expect(hh.getAttribute("data-tone")).toBe("xau");
-    expect(screen.getAllByText("so 31/10–30/11").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("so 01/11–30/11").length).toBeGreaterThan(0);
     expect(screen.getByText("55.180.000 ₫")).toBeTruthy();
   });
 
@@ -148,7 +148,7 @@ describe("ba thẻ đầu tab", () => {
     render(<ExpenseKpiCards summary={summary} soSanh={{ so: toiHomQua, range: { from: vn("2026-12-01"), to: vn("2026-12-27") }, boHomNay: true }} />);
     expect(screen.getByText("55.180.000 ₫")).toBeTruthy();
     expect(screen.getByText("▼ 20%")).toBeTruthy();
-    expect(screen.getAllByText("so 04/11–30/11, không tính hôm nay")).toHaveLength(2);
+    expect(screen.getAllByText("so 01/11–27/11, không tính hôm nay")).toHaveLength(2);
   });
 
   it("chỉ xem hôm nay ⇒ không có huy hiệu tăng giảm", () => {

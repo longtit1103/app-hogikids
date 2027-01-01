@@ -11,7 +11,7 @@ import { seedReference, truncateBusinessTables } from "../../helpers/test-db";
  * tab Dòng tiền (chỉ phần TRỪ QUỸ — cùng bộ lọc Sổ quỹ). Kỳ T11/2026, M = 01/11, META→thẻ A từ 01/11.
  *
  * Fixture (triệu): T11 — ads META ADS_API 1 (02/11, thẻ A gánh) · other không thẻ 3 · other cardId A 0,5 ·
- * purchase 2. Kỳ trước (02/10–31/10, cùng 30 ngày) — ads META 0,4 (31/10) · other cardId A 0,2 (20/10,
+ * purchase 2. Kỳ trước (T11 trọn tháng ⇒ trọn T10) — ads META 0,4 (31/10) · other cardId A 0,2 (20/10,
  * trước M nên vẫn là tiền quỹ).
  * Tính tay — không opts: total 6,5 · ads 1 · prev 0,6 · adsPrev 0,4.
  *            chiTienThat: total 5 (3 + 2) · ads 0 · prev 0,6 · adsPrev 0,4 · không có dòng breakdown ads.

@@ -33,7 +33,7 @@ const LOP_NUT_THEM = "h-11 bg-tq-chu-dam px-3.5 text-white hover:bg-tq-chu md:h-
  * Tab "Sổ chi phí" của trang Tài chính — nguyên hành vi `/chi-phi` cũ (CRUD + import ads + lọc). Async server
  * component: nhận `range` chung của bộ chọn kỳ trên thanh đầu (đã resolve ở page) + các bộ lọc riêng, tự backfill
  * chi phí định kỳ + truy vấn rồi dựng 3 thẻ / thanh tỉ lệ danh mục / bảng / khối định kỳ. Số + phép so kỳ
- * (khoảng liền trước cùng độ dài) lấy nguyên từ `expense-queries`.
+ * (`khoangKyTruoc`) lấy nguyên từ `expense-queries`.
  */
 export async function ExpenseLedgerTab({
   sp: spTho,
