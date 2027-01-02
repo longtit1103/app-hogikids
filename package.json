@@ -30,7 +30,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "iron-session": "^9.1.1",
-    "lucide-react": "^1.96.0",
+    "lucide-react": "^1.97.0",
     "next": "16.5.3",
     "pg": "^8.16.3",
     "prisma": "^7.10.1",
@@ -39,9 +39,9 @@
     "recharts": "^3.11.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "tw-animate-css": "^1.5.0",
-    "unpdf": "^3.1.0",
+    "unpdf": "^3.1.1",
     "xlsx": "file:./third-party/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
@@ -58,7 +58,7 @@
     "jsdom": "^29.1.1",
     "tailwindcss": "^4",
     "typescript": "^6.0.3",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
