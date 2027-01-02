@@ -25,6 +25,11 @@ import { daBatNoPhaiTra, khoaChiaSeBatNoPhaiTra, LoiChuaBat } from "@/lib/no-pha
 import { khoaVaKiemCacTheConMo, LoiHoSoNo } from "@/lib/no-phai-tra/ho-so-dong-tien-no";
 import { chanSoChiPhiDaKhoa, laNgayTruocMocM, LoiSoChiPhiDaKhoa } from "@/lib/no-phai-tra/chan-so-chi-phi-da-khoa";
 import { ngayTienMoiSchema } from "@/lib/no-phai-tra/ngay-tien-moi-schema";
+import {
+  khoaDuongNapTheShopeeAds,
+  kiemTheKhiCoHoSoViShopeeAds,
+  laNapShopeeAdsBangThe,
+} from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";
 import { chanDongTienTruocM, LoiDongTienTruocM } from "@/lib/no-phai-tra/chan-dong-tien-truoc-m";
 import { congAction, kiemThemQuyen } from "@/lib/quyen/cong-action";
 import { coQuyen, type NguoiDung } from "@/lib/quyen/nguoi-dung-phien";
@@ -80,16 +85,21 @@ const baseExpenseFields = {
 };
 
 /**
- * Quảng cáo KHÔNG gắn thẻ tay (quyết định 08/10, spec §5.6): ads trả thẻ đi theo NỀN TẢNG gắn thẻ
+ * Quảng cáo Meta/TikTok KHÔNG gắn thẻ tay (quyết định 08/10, spec §5.6): ads trả thẻ đi theo NỀN TẢNG gắn thẻ
  * (`GanNenTangThe`) — một nguồn sự thật cho cả quỹ lẫn nợ thẻ. Cho gắn tay nữa là hai đường cho cùng một
  * khoản ads, và dòng ads TikTok ghi tay mang thẻ lúc TikTok chưa gắn làm quỹ phồng đúng phần ví (review
  * P2 GHI NHẬN 3). Ads ghi tay muốn trả thẻ ⇒ gắn nền tảng của nó vào thẻ.
+ *
+ * NGOẠI LỆ Shopee Ads (chủ shop duyệt 02/01/2027): Shopee có hai đường nạp, trừ ví bán hàng (máy ghi từ file ví) và nạp
+ * bằng thẻ (không nguồn máy nào báo). Nền tảng này KHÔNG gắn được vào thẻ (`NEN_TANG_GAN_THE`) vì gắn là mọi lần nạp,
+ * kể cả lần trừ ví, đều thành nợ thẻ ⇒ từng lần nạp thẻ phải ghi tay kèm thẻ. Đường thứ hai có thể trùng là "Nạp ví
+ * quảng cáo" bằng thẻ khi có hồ sơ ví trả trước: hai đường loại trừ nhau ở `shopee-ads-mot-duong-nap-the.ts`.
  */
-function chanTheChoAds(d: { categoryId: string; cardId?: string | null }): boolean {
-  return !(d.categoryId === "ads" && d.cardId != null);
+function chanTheChoAds(d: { categoryId: string; adsSource?: string | null; cardId?: string | null }): boolean {
+  return d.categoryId !== "ads" || d.cardId == null || d.adsSource === "SHOPEE_ADS";
 }
 const LOI_THE_CHO_ADS = {
-  message: "Quảng cáo trả thẻ đi theo nền tảng gắn thẻ (Sổ quỹ → Thẻ tín dụng) — không chọn thẻ ở khoản chi",
+  message: "Quảng cáo Meta/TikTok trả thẻ đi theo nền tảng gắn thẻ (Sổ quỹ → Thẻ tín dụng) — không chọn thẻ ở khoản chi",
   path: ["cardId"],
 };
 
@@ -348,6 +358,11 @@ export async function createExpense(input: unknown): Promise<ActionResult> {
           // CÂU ĐẦU, VÔ ĐIỀU KIỆN: khoá SHARED với bước bật, TRƯỚC khoá thẻ bên dưới.
           await khoaChiaSeBatNoPhaiTra(tx);
           await chanSoChiPhiDaKhoa(tx, { loai: "TAO", dong: { categoryId: data.categoryId, date: data.date } });
+          const napThe = { ...data, adsSource: data.adsSource ?? null, cardId: data.cardId ?? null };
+          if (laNapShopeeAdsBangThe(napThe)) {
+            await khoaDuongNapTheShopeeAds(tx);
+            await kiemTheKhiCoHoSoViShopeeAds(tx, null, napThe);
+          }
           // Trừ vào thẻ: khoá thẻ rồi mới đọc "còn mở" — lượt đóng thẻ song song không lọt dòng vào thẻ đã đóng.
           await khoaVaKiemCacTheConMo(tx, [], { cardId: data.cardId ?? null, date: data.date });
           const row = await tx.expense.create({
@@ -478,8 +493,9 @@ export async function updateExpense(id: string, input: unknown): Promise<ActionR
     // CHECK `Expense_card_chi_manual`: chỉ khoản chi NHẬP TAY gắn được thẻ (định kỳ/import thì không).
     const quyenThe = await kiemQuyenGanThe(nguoiDung, cardIdMoi !== existing.cardId);
     if (quyenThe) return quyenThe;
-    // Form không gửi ô thẻ mà dòng đang trừ thẻ, rồi đổi danh mục sang ads — zod không thấy thẻ nên kiểm lại.
-    if (!chanTheChoAds({ categoryId: data.categoryId, cardId: cardIdMoi })) {
+    // Form không gửi ô thẻ mà dòng đang trừ thẻ, rồi đổi danh mục sang ads (hay đổi Shopee Ads sang Meta/TikTok) — zod
+    // không thấy thẻ nên kiểm lại, theo nguồn ads MỚI.
+    if (!chanTheChoAds({ categoryId: data.categoryId, adsSource: data.adsSource, cardId: cardIdMoi })) {
       return { ok: false, field: "cardId", error: LOI_THE_CHO_ADS.message };
     }
     if (cardIdMoi !== null && existing.source !== "MANUAL") {
@@ -502,6 +518,9 @@ export async function updateExpense(id: string, input: unknown): Promise<ActionR
         // Vô điều kiện vì mọi lượt sửa dòng < M (hay dời dòng về < M) đổi quỹ cuối M−1 mà bước bật chốt, và danh
         // mục / ngày / số tiền CŨ đọc ngoài transaction có thể đã đổi.
         await khoaChiaSeBatNoPhaiTra(tx);
+        // Dòng sẽ là lần nạp Shopee Ads bằng thẻ: loại trừ với lượt dựng hồ sơ ví, trước mọi khoá dòng.
+        const napThe = { ...data, adsSource: data.adsSource ?? null, cardId: cardIdMoi };
+        if (laNapShopeeAdsBangThe(napThe)) await khoaDuongNapTheShopeeAds(tx);
         // Dòng lãi kỳ: khoá khoản vay NGAY sau khoá chung, TRƯỚC thẻ (thứ tự toàn app: khoá chung → `Loan` →
         // hồ sơ nợ) — dòng nhập gốc đi cặp đọc + sửa dưới đây phải đứng yên tới lúc commit. `refId` bất biến.
         if (kyVay !== null) await khoaKhoanVay(tx, kyVay.loanId);
@@ -511,7 +530,7 @@ export async function updateExpense(id: string, input: unknown): Promise<ActionR
         // tiền); câu ghi bên dưới còn rào đúng danh mục vừa đọc.
         const hienTai = await tx.expense.findUnique({
           where: { id },
-          select: { categoryId: true, date: true, amount: true, cardId: true },
+          select: { categoryId: true, date: true, amount: true, cardId: true, adsSource: true },
         });
         if (hienTai === null) {
           throw new LoiHoSoNo("Khoản chi vừa được sửa ở nơi khác — tải lại trang rồi sửa lại", "id", "KHONG_TIM_THAY_HO_SO");
@@ -522,6 +541,8 @@ export async function updateExpense(id: string, input: unknown): Promise<ActionR
           cu: hienTai,
           moi: { categoryId: data.categoryId, date: data.date, amount: data.amount, cardId: cardIdMoi },
         });
+        // Xét trên dòng cũ vừa đọc SAU khoá: chỉ dòng đã có thẻ sẵn mới được giữ thẻ khi có hồ sơ ví.
+        await kiemTheKhiCoHoSoViShopeeAds(tx, hienTai, napThe);
         // Gắn / gỡ / đổi thẻ đổi dư nợ của CẢ thẻ cũ lẫn thẻ mới ⇒ khoá cả hai (thứ tự id), cả hai phải mở.
         // Thẻ MỚI còn phải qua cửa sổ neo đầu tiên (spec §5.8) — ngày ≤ neo thì khoản chi rơi khỏi cả quỹ lẫn nợ.
         await khoaVaKiemCacTheConMo(tx, [existing.cardId], { cardId: cardIdMoi, date: data.date });

@@ -97,7 +97,7 @@ export type UpsertStats = {
    */
   settlementsBoQuaBanLap: number;
   shopeeUpserted: number; // Silver ShopeeSettlement (ví Shopee import tay)
-  adsExpensesUpserted: number; // Expense source=ADS_API dựng lại từ báo cáo ads trong kho thô
+  adsExpensesUpserted: number; // Expense source=ADS_API dựng từ kho thô (báo cáo ads Meta/TikTok, nạp quảng cáo từ ví Shopee)
 };
 
 const now = () => new Date();

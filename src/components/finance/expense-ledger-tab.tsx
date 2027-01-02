@@ -21,6 +21,7 @@ import {
 import { kyDaTronNgay } from "@/lib/expenses/so-chi-phi-dieu-huong";
 import { docTrangThaiPhieuNhap } from "@/lib/nhap-hang/doc-trang-thai-phieu-nhap";
 import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
+import { coHoSoViShopeeAds } from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";
 import { veTrangCuoiNeuVuot } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 
@@ -80,6 +81,7 @@ export async function ExpenseLedgerTab({
   ]);
   // Mốc cho form chi phí: đã bật thì không mời chọn Nhập hàng — không phụ thuộc quyền Sổ quỹ như `theTinDung`.
   const mocKhoaSo = mocNoPhaiTra === null ? null : format(mocNoPhaiTra, "yyyy-MM-dd");
+  const coHoSoVi = mocNoPhaiTra !== null && (await coHoSoViShopeeAds());
   // Chỉ tên + id thẻ đang mở (không số dư): đủ cho ô chọn; số dư là dữ liệu của quyền Sổ quỹ.
   const theTinDung =
     mocNoPhaiTra === null || !choPhepTruThe
@@ -156,7 +158,7 @@ export async function ExpenseLedgerTab({
   const isEmpty = summary.total === 0;
   const menu = <MenuSoChiPhi channels={channels} choPhepSua={choPhepSua} huyHieuNhapHang={huyHieuNhapHang} />;
   const nutThem = choPhepSua ? (
-    <ExpenseAddButton categories={categories} channels={channels} theTinDung={theTinDung} mocKhoaSo={mocKhoaSo} className={LOP_NUT_THEM} />
+    <ExpenseAddButton categories={categories} channels={channels} theTinDung={theTinDung} mocKhoaSo={mocKhoaSo} coHoSoViShopeeAds={coHoSoVi} className={LOP_NUT_THEM} />
   ) : null;
 
   return (
@@ -173,7 +175,7 @@ export async function ExpenseLedgerTab({
           <div className="flex flex-wrap items-center justify-center gap-3">
             {choPhepSua && (
               <>
-                <ExpenseAddButton categories={categories} channels={channels} theTinDung={theTinDung} mocKhoaSo={mocKhoaSo} className={LOP_NUT_THEM} />
+                <ExpenseAddButton categories={categories} channels={channels} theTinDung={theTinDung} mocKhoaSo={mocKhoaSo} coHoSoViShopeeAds={coHoSoVi} className={LOP_NUT_THEM} />
                 <AdsImportButton channels={channels} variant="link" className="min-h-11 text-primary" />
               </>
             )}
@@ -197,6 +199,7 @@ export async function ExpenseLedgerTab({
             channels={channels}
             choPhepSua={choPhepSua}
             theTinDung={theTinDung}
+            coHoSoViShopeeAds={coHoSoVi}
             mocM={mocNoPhaiTra}
             laChuShop={laChuShop}
             homNay={now}

@@ -298,6 +298,8 @@ export type TabChiPhiQuangCao = {
   kenhDangBat: { id: string; name: string; color: string }[];
   /** Mốc bật theo dõi nợ (`yyyy-MM-dd`) cho form chi phí; null = chưa bật, hoặc người xem không sửa được chi phí. */
   mocKhoaSo: string | null;
+  /** Đã bật theo dõi nợ và có hồ sơ Ví Shopee Ads — xem `ExpenseFormModalProps.coHoSoViShopeeAds`. */
+  coHoSoViShopeeAds: boolean;
 };
 
 // ─── Trang so các kênh (A) ───────────────────────────────────────────────────────────────────────────────

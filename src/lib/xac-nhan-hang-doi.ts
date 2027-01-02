@@ -14,7 +14,8 @@ export type TuyChonXacNhan = {
   noiDung: string;
   tieuDe?: string;
   nhanDongY?: string;
-  nhanHuy?: string;
+  /** `null` = hộp THÔNG BÁO, chỉ có một nút đồng ý (không có gì để huỷ). */
+  nhanHuy?: string | null;
 };
 
 type YeuCau = TuyChonXacNhan & { giaiQuyet: (dongY: boolean) => void };

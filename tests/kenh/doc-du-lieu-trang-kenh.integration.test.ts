@@ -207,6 +207,25 @@ describe("docDuLieuMotKenh — chủ shop", () => {
     }
   });
 
+  it("cờ hồ sơ Ví Shopee Ads đi cùng mốc: có hồ sơ + đã bật + sửa được chi phí, kể cả bản che", async () => {
+    const co = async (nd: NguoiDung) =>
+      (await docDuLieuMotKenh({ ...dauVao(nd), kenhId: "shopee", thamSo: thamSoB() })).chiPhiQuangCao.coHoSoViShopeeAds;
+    const suaChiPhi = nguoiDungGia({ role: "STAFF", quyen: new Set(["kenh:xem", "chi-phi:xem", "chi-phi:sua"]) });
+    await prisma.viAdsTraTruoc.create({
+      data: { nenTang: "SHOPEE_ADS", soDuNeo: 0, ngayNeo: new Date("2026-06-10T00:00:00+07:00") },
+    });
+    try {
+      expect(await co(VAI["chủ shop"]), "chưa bật").toBe(false);
+      await prisma.setting.create({ data: { key: KEY_NO_PHAI_TRA_TU_NGAY, value: "2026-06-10" } });
+      expect(await co(VAI["chủ shop"])).toBe(true);
+      expect(await co(suaChiPhi)).toBe(true);
+      expect(await co(VAI["nhân viên đủ quyền"])).toBe(false);
+    } finally {
+      await prisma.setting.deleteMany({ where: { key: KEY_NO_PHAI_TRA_TU_NGAY } });
+      await prisma.viAdsTraTruoc.deleteMany();
+    }
+  });
+
   it("người không vào được trang Sản phẩm ⇒ không có link sang đó; vào được ⇒ có, kể cả bản che", async () => {
     const href = async (nd: NguoiDung) => {
       const sp = await (await docDuLieuMotKenh({ ...dauVao(nd), kenhId: "tiktok", thamSo: thamSoB() })).sanPham;

@@ -3,9 +3,11 @@ import { format } from "date-fns";
 import type { Prisma } from "@/generated/prisma/client";
 
 import { DAU_DU_NO_VAY, type CashMovementKindTatCa } from "@/lib/cash-movements/cash-movement-kinds";
+import { KHONG_PHAI_NAP_ADS_VI_SHOPEE } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import { khoaThangDinhKy } from "@/lib/expenses/khoa-thang-dinh-ky";
 import { chanSoChiPhiDaKhoa, LoiSoChiPhiDaKhoa } from "@/lib/no-phai-tra/chan-so-chi-phi-da-khoa";
 import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
+import { cauViVuongChiCoThe, demChiAdsCoTheSauNeo } from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";
 import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
 import { duNoSauKhiGhi, tienGuiDangGiu } from "@/lib/so-quy/vi-tu-du-no";
 import { soDuDangGui } from "@/lib/tiet-kiem/vi-tu-so-tiet-kiem";
@@ -404,7 +406,9 @@ const dauNgayVn = (d: Date) => new Date(`${khoaNgayVn(d)}T00:00:00+07:00`);
  * luật gì thêm (hồ sơ chuẩn bị, bước bật sẽ ghi đè neo). Đã bật:
  *  - `ViAdsTraTruoc`: neo phải ≥ M − 1, số dư neo = 0 (luật `taoViAds` sau bật), và KHÔNG có khoản chi
  *    `adsSource = nenTang`, `cardId` null, `date ≥ max(M, ngayNeo + 1)` — đúng nhánh (c) của
- *    `dieuKienChiPhiTruQuy`: dựng ví là các dòng đó thôi trừ quỹ hồi tố.
+ *    `dieuKienChiPhiTruQuy`: dựng ví là các dòng đó thôi trừ quỹ hồi tố (tiền nạp lấy từ ví Shopee vốn không trừ
+ *    quỹ nên không tính). Khoản chi CÓ thẻ từ ngày sau neo cũng chặn: nạp bằng thẻ chỉ có một đường ghi
+ *    (`shopee-ads-mot-duong-nap-the.ts`).
  *  - `TheTinDung`: neo mở sổ (`laNeoMoSo`) `soDu > 0` chỉ hợp lệ khi đúng ngày M − 1 (neo của bước bật);
  *    thẻ thêm sau bật neo 0 (luật `taoThe`). Thẻ không neo đã do `viPhamNoPhaiTraKhiKhoiPhuc` chặn.
  * Chỉ ĐỌC; đường ghi đã giữ khoá SHARED bước bật nên M đọc ở đây không đổi tới lúc commit.
@@ -426,8 +430,10 @@ async function hoSoNoSauBat(tx: Prisma.TransactionClient, canDung: readonly BanG
     if (data.soDuNeo !== 0) return CAU_HO_SO_NO_SAU_BAT.viSoDuKhac0;
     const sauNeo = new Date(dauNgayVn(data.ngayNeo).getTime() + MOT_NGAY_MS);
     const tu = sauNeo > m ? sauNeo : m;
-    const soChi = await tx.expense.count({ where: { adsSource: nenTang, cardId: null, date: { gte: tu } } });
-    return soChi > 0 ? CAU_HO_SO_NO_SAU_BAT.viCoChiSauNeo(soChi, ngayVn(tu)) : null;
+    const soChi = await tx.expense.count({ where: { adsSource: nenTang, cardId: null, date: { gte: tu }, ...KHONG_PHAI_NAP_ADS_VI_SHOPEE } });
+    if (soChi > 0) return CAU_HO_SO_NO_SAU_BAT.viCoChiSauNeo(soChi, ngayVn(tu));
+    const soChiCoThe = await demChiAdsCoTheSauNeo(tx, nenTang, data.ngayNeo);
+    return soChiCoThe > 0 ? cauViVuongChiCoThe(soChiCoThe, ngayVn(sauNeo)) : null;
   }
 
   for (const { bang, data } of canDung) {

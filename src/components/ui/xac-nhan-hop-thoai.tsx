@@ -43,10 +43,13 @@ export function XacNhanHopThoai({
       <AlertDialogContent data-testid="xac-nhan-hop-thoai">
         <AlertDialogHeader>
           <AlertDialogTitle>{tieuDe}</AlertDialogTitle>
-          <AlertDialogDescription>{noiDung}</AlertDialogDescription>
+          {/* `\n` = xuống dòng; nội dung dài thì cuộn trong hộp, nút luôn trong tầm bấm. */}
+          <AlertDialogDescription className="max-h-[60vh] overflow-y-auto whitespace-pre-line wrap-anywhere">
+            {noiDung}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel data-testid="xac-nhan-huy">{nhanHuy}</AlertDialogCancel>
+          {nhanHuy !== null && <AlertDialogCancel data-testid="xac-nhan-huy">{nhanHuy}</AlertDialogCancel>}
           <AlertDialogAction data-testid="xac-nhan-dong-y" onClick={onDongY}>
             {nhanDongY}
           </AlertDialogAction>

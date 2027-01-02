@@ -116,12 +116,13 @@ export const CAU_DU_BAO_THAN_TRONG =
 
 /** "?" cạnh dòng Quảng cáo của Sổ chi phí: sổ ghi đủ chi tiêu, tín dụng TikTok tặng chỉ trừ ở Lãi/Lỗ. */
 export function cauQuangCaoChuaTruTinDung(tinDung: number): string {
-  return `Số ads tự về từ Meta/TikTok, chốt mỗi đêm, chưa trừ tín dụng TikTok tặng ${formatVnd(tinDung)} (đã trừ ở Lãi/Lỗ).`;
+  return `Ads Meta/TikTok tự về mỗi đêm, Shopee lấy từ file ví đã nhập; chưa trừ tín dụng TikTok tặng ${formatVnd(tinDung)} (đã trừ ở Lãi/Lỗ).`;
 }
 
 /** "?" của ô Chênh lệch dự kiến (khối Dự kiến tháng). */
-export function cauChenhLechDuKien(vaoKhac: number, raKhac: number): string {
-  return `= thu dự kiến + vào khác (${formatVnd(vaoKhac)}) − chi thật − ra khác (${formatVnd(raKhac)}) · theo đơn đã giao, chưa chắc đã về`;
+export function cauChenhLechDuKien(vaoKhac: number, raKhac: number, napAdsTuViShopee = 0): string {
+  const quangCao = napAdsTuViShopee === 0 ? "" : ` − quảng cáo Shopee trừ từ ví (${formatVnd(napAdsTuViShopee)})`;
+  return `= thu dự kiến + vào khác (${formatVnd(vaoKhac)}) − chi thật − ra khác (${formatVnd(raKhac)})${quangCao} · theo đơn đã giao, chưa chắc đã về`;
 }
 
 /**

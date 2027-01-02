@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { adsSourceLabel } from "@/lib/ads-source-label";
 import { formatNgayVn } from "@/lib/dinh-dang-ngay-gio-vn";
+import { laChiPhiNapAdsViShopee } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import type { ExpenseRow } from "@/lib/expenses/expense-queries";
 import { formatVnd } from "@/lib/format";
 
@@ -17,8 +18,9 @@ import { formatVnd } from "@/lib/format";
 const ADS_LOG_HREF = "/cai-dat#ket-noi";
 
 /** Badge nguồn ghi — copy NGUYÊN VĂN `expense-table.tsx` để nhãn khớp tuyệt đối phase 4 (không tự đổi chữ "Tự động"/"Nhập tay"). */
-function sourceBadge(source: string) {
-  switch (source) {
+function sourceBadge(row: Pick<ExpenseRow, "source" | "refId">) {
+  if (laChiPhiNapAdsViShopee(row)) return <Badge className="bg-surface-cream-strong text-ink">Ví Shopee</Badge>;
+  switch (row.source) {
     case "ADS_API":
       return <Badge className="bg-surface-cream-strong text-ink">Ads API</Badge>;
     case "RECURRING":
@@ -45,6 +47,7 @@ export function ChannelAdsExpensesTab({
   adsTinDungTang = 0,
   nutGhi,
   mocKhoaSo,
+  coHoSoViShopeeAds,
 }: {
   rows: ExpenseRow[];
   categories: { id: string; name: string }[];
@@ -59,6 +62,8 @@ export function ChannelAdsExpensesTab({
   nutGhi?: React.ReactNode;
   /** Xem `ExpenseFormModalProps.mocKhoaSo`. */
   mocKhoaSo: string | null;
+  /** Xem `ExpenseFormModalProps.coHoSoViShopeeAds`. */
+  coHoSoViShopeeAds: boolean;
 }) {
   const [editingRow, setEditingRow] = useState<ExpenseRow | null>(null);
   const [deletingRow, setDeletingRow] = useState<ExpenseRow | null>(null);
@@ -68,15 +73,22 @@ export function ChannelAdsExpensesTab({
   function renderRowActions(row: ExpenseRow) {
     if (!choPhepSua) return null;
     if (row.source === "ADS_API") {
+      const tuViShopee = laChiPhiNapAdsViShopee(row);
       return (
         <div className="flex items-center justify-end gap-1 md:gap-3">
-          <Link href={ADS_LOG_HREF} className="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">
-            Xem log
-          </Link>
+          {!tuViShopee && (
+            <Link href={ADS_LOG_HREF} className="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">
+              Xem log
+            </Link>
+          )}
           <button
             type="button"
             disabled
-            title="Số ads tự về từ Meta/TikTok, chốt mỗi đêm — không xóa tay"
+            title={
+              tuViShopee
+                ? "Tự ghi từ file ví Shopee đã nhập — không xóa tay"
+                : "Số ads tự về từ Meta/TikTok, chốt mỗi đêm — không xóa tay"
+            }
             className="grid min-h-11 min-w-11 cursor-not-allowed place-items-center text-muted-foreground opacity-50 md:min-h-0 md:min-w-0"
           >
             <Trash2 className="size-4" />
@@ -129,7 +141,7 @@ export function ChannelAdsExpensesTab({
                     {row.description || "—"}
                   </TableCell>
                   <TableCell className="text-right text-sm">{formatVnd(row.amount)}</TableCell>
-                  <TableCell>{sourceBadge(row.source)}</TableCell>
+                  <TableCell>{sourceBadge(row)}</TableCell>
                   <TableCell>{renderRowActions(row)}</TableCell>
                 </TableRow>
               ))}
@@ -147,7 +159,7 @@ export function ChannelAdsExpensesTab({
                 <p className="text-sm text-ink">{row.description || "—"}</p>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>{formatNgayVn(row.date, "dd/MM/yyyy")}</span>
-                  {sourceBadge(row.source) ?? <span />}
+                  {sourceBadge(row) ?? <span />}
                 </div>
                 <div className="flex justify-end">{renderRowActions(row)}</div>
               </div>
@@ -172,12 +184,14 @@ export function ChannelAdsExpensesTab({
       )}
 
       <ExpenseFormModal
+        ghiNapTheOSoChiPhi
         open={Boolean(editingRow)}
         onOpenChange={(o) => !o && setEditingRow(null)}
         categories={categories}
         channels={channels}
         expense={editingRow ?? undefined}
         mocKhoaSo={mocKhoaSo}
+        coHoSoViShopeeAds={coHoSoViShopeeAds}
       />
       <ExpenseDeleteDialog
         open={Boolean(deletingRow)}

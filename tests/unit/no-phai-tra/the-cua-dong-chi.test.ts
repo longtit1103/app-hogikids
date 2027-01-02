@@ -19,7 +19,7 @@ describe("theCuaNenTang / mocCatNenTang", () => {
     expect(theCuaNenTang(ctx, "META", vn("2026-12-01"))).toBeNull();
     expect(mocCatNenTang(ctx, "META")).toBeNull();
     expect(
-      theCuaDongChi(ctx, { cardId: null, categoryId: "ads", adsSource: "META", date: vn("2026-12-01") })
+      theCuaDongChi(ctx, { refId: null, cardId: null, categoryId: "ads", adsSource: "META", date: vn("2026-12-01") })
     ).toBeNull();
   });
 
@@ -111,37 +111,37 @@ describe("theCuaDongChi — luật thẻ duy nhất", () => {
   const ctx: NguCanhLoc = { mocM: M, gan: [{ cardId: "A", nenTang: "META", tuNgay: vn("2026-11-01") }], viAds: [] };
 
   it("(d) cardId thắng nền tảng: cardId=B + ads META (gắn A) ⇒ B", () => {
-    expect(theCuaDongChi(ctx, { cardId: "B", categoryId: "ads", adsSource: "META", date: vn("2026-11-05") })).toBe("B");
+    expect(theCuaDongChi(ctx, { refId: null, cardId: "B", categoryId: "ads", adsSource: "META", date: vn("2026-11-05") })).toBe("B");
   });
 
   it("(d) không cardId, ads SHOPEE_ADS chưa gắn ⇒ null", () => {
-    expect(theCuaDongChi(ctx, { cardId: null, categoryId: "ads", adsSource: "SHOPEE_ADS", date: vn("2026-11-05") })).toBeNull();
+    expect(theCuaDongChi(ctx, { refId: null, cardId: null, categoryId: "ads", adsSource: "SHOPEE_ADS", date: vn("2026-11-05") })).toBeNull();
   });
 
   it("ads có nguồn đã gắn ⇒ thẻ của nền tảng", () => {
-    expect(theCuaDongChi(ctx, { cardId: null, categoryId: "ads", adsSource: "META", date: vn("2026-11-05") })).toBe("A");
+    expect(theCuaDongChi(ctx, { refId: null, cardId: null, categoryId: "ads", adsSource: "META", date: vn("2026-11-05") })).toBe("A");
   });
 
   it("ads nhập tay không adsSource ⇒ null; danh mục khác không cardId ⇒ null", () => {
-    expect(theCuaDongChi(ctx, { cardId: null, categoryId: "ads", adsSource: null, date: vn("2026-11-05") })).toBeNull();
-    expect(theCuaDongChi(ctx, { cardId: null, categoryId: "other", adsSource: "META", date: vn("2026-11-05") })).toBeNull();
+    expect(theCuaDongChi(ctx, { refId: null, cardId: null, categoryId: "ads", adsSource: null, date: vn("2026-11-05") })).toBeNull();
+    expect(theCuaDongChi(ctx, { refId: null, cardId: null, categoryId: "other", adsSource: "META", date: vn("2026-11-05") })).toBeNull();
   });
 
   it("danh mục khác có cardId, date ≥ M ⇒ cardId (đúng ngày M cũng tính)", () => {
-    expect(theCuaDongChi(ctx, { cardId: "A", categoryId: "other", adsSource: null, date: vn("2026-11-02") })).toBe("A");
-    expect(theCuaDongChi(ctx, { cardId: "A", categoryId: "other", adsSource: null, date: vn("2026-11-01") })).toBe("A");
+    expect(theCuaDongChi(ctx, { refId: null, cardId: "A", categoryId: "other", adsSource: null, date: vn("2026-11-02") })).toBe("A");
+    expect(theCuaDongChi(ctx, { refId: null, cardId: "A", categoryId: "other", adsSource: null, date: vn("2026-11-01") })).toBe("A");
   });
 
   it("cardId nhưng date < M ⇒ null (dòng trước M luôn trừ quỹ, không cộng nợ thẻ)", () => {
-    expect(theCuaDongChi(ctx, { cardId: "A", categoryId: "other", adsSource: null, date: vn("2026-10-20") })).toBeNull();
+    expect(theCuaDongChi(ctx, { refId: null, cardId: "A", categoryId: "other", adsSource: null, date: vn("2026-10-20") })).toBeNull();
     expect(
-      theCuaDongChi(ctx, { cardId: "A", categoryId: "other", adsSource: null, date: new Date("2026-10-31T23:30:00+07:00") })
+      theCuaDongChi(ctx, { refId: null, cardId: "A", categoryId: "other", adsSource: null, date: new Date("2026-10-31T23:30:00+07:00") })
     ).toBeNull();
   });
 
   it("mocM null ⇒ null KỂ CẢ khi dòng có cardId", () => {
     expect(
-      theCuaDongChi({ mocM: null, gan: [], viAds: [] }, { cardId: "A", categoryId: "other", adsSource: null, date: vn("2026-12-01") })
+      theCuaDongChi({ mocM: null, gan: [], viAds: [] }, { refId: null, cardId: "A", categoryId: "other", adsSource: null, date: vn("2026-12-01") })
     ).toBeNull();
   });
 });

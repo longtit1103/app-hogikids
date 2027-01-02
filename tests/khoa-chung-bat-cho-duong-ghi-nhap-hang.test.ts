@@ -82,7 +82,10 @@ const DUONG_KHOA_VO_DIEU_KIEN: [string, string, string][] = [
  * chung. Hành vi thật (lọc, không xoá ADS_API < M, chờ bước bật rồi lọc theo M mới): `tests/ads-import.test.ts`.
  * [file, tên hàm, hàm lọc].
  */
-const DUONG_LOC_TRUOC_M: [string, string, string][] = [["src/lib/actions/ads-import.ts", "importAdsExpenses", "boDongTruocMocM"]];
+const DUONG_LOC_TRUOC_M: [string, string, string][] = [
+  ["src/lib/actions/ads-import.ts", "importAdsExpenses", "boDongTruocMocM"],
+  ["src/lib/ingest/nap-ads-vi-shopee-upsert.ts", "ghiChiPhiNapAdsViShopee", "tachLanNapTruocM"],
+];
 
 /**
  * Hàm ĐỔI số tiền Expense ngày < M mà KHÔNG gọi cổng (cổng từ chối mọi đổi số tiền < M) vì TỰ BÙ: cùng transaction

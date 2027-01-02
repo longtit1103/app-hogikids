@@ -9,7 +9,7 @@ import type { UpsertStats } from "./pancake-upsert";
  * Upsert Silver `ShopeeSettlement` — idempotent theo `externalId` (khoá tổng hợp
  * ví). Import chồng / re-land không nhân đôi. Lỗi 1 record chỉ `skipped++` +
  * warning, KHÔNG giết batch. `raw` giữ payload gốc để debug. `syncedAt` KHÔNG set
- * ở update (giữ lần đầu).
+ * ở update (giữ lần đầu). Trả `true` khi dòng ĐÃ nằm trong Silver — người gọi chỉ dựng chi phí nạp quảng cáo cho dòng đó.
  */
 
 const now = () => new Date();
@@ -19,7 +19,7 @@ export async function upsertOneShopeeSettlement(
   raw: unknown,
   stats: UpsertStats,
   warnings: string[]
-): Promise<void> {
+): Promise<boolean> {
   try {
     const data = {
       shopId: m.shopId,
@@ -37,8 +37,10 @@ export async function upsertOneShopeeSettlement(
       update: data,
     });
     stats.shopeeUpserted++;
+    return true;
   } catch (e) {
     stats.skipped++;
     warnings.push(`Bỏ qua shopee-settlement ${m.externalId}: ${e instanceof Error ? e.message : "upsert lỗi"}`);
+    return false;
   }
 }

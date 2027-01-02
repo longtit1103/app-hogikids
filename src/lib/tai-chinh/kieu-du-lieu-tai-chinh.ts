@@ -186,5 +186,7 @@ export type DuLieuGhiNhanh = {
   mocM: string | null;
   /** Cùng ngày với `mocM` nhưng đi theo quyền ghi CHI PHÍ: F1 dùng để không mời chọn danh mục Nhập hàng đã khoá. */
   mocKhoaSoChiPhi: string | null;
+  /** Đã bật theo dõi nợ và có hồ sơ Ví Shopee Ads: F1 không mời chọn thẻ cho Shopee Ads. Không có quyền ghi chi phí ⇒ false. */
+  coHoSoViShopeeAds: boolean;
   chotThangTruoc: ChotThangTruoc | null;
 };

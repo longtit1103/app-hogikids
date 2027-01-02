@@ -121,6 +121,7 @@ export function duLieuMotKenhMau(kenhId: KenhMau): DuLieuMotKenh {
       danhMuc: [{ id: "ads", name: "Quảng cáo" }, { id: "shipping", name: "Vận chuyển" }],
       kenhDangBat: thongTin.filter((x) => x.dangBat).map((x) => ({ id: x.id, name: x.ten, color: x.mau })),
       mocKhoaSo: null,
+      coHoSoViShopeeAds: false,
     },
     nay,
     truoc,

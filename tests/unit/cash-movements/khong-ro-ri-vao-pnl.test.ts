@@ -130,14 +130,18 @@ const FILE_CAM = [
  * - `docCanhBaoTinDungTiktokTre` chỉ sinh một CÂU cảnh báo độ tươi ảnh chụp tín dụng TikTok — không số nào vào
  *   `PnlBreakdown`.
  *
- * Loader một kênh đọc `docMocM`: chỉ một NGÀY, để form chi phí ẩn danh mục server sẽ từ chối — không số tiền nào.
+ * Loader một kênh đọc `docMocM`: chỉ một NGÀY, để form chi phí ẩn danh mục server sẽ từ chối — không số tiền nào. Cùng
+ * lý do cho `coHoSoViShopeeAds`: một CỜ có/không để form ghi quảng cáo chỉ đúng đường nạp, không đọc số dư ví.
  */
 const NGOAI_LE_IMPORT: Record<string, readonly string[]> = {
   "src/lib/tai-chinh/doc-du-lieu-lai-lo.ts": [
     'import { sumGmv } from "@/lib/reports/cash-flow";',
     'import { docCanhBaoTinDungTiktokTre } from "@/lib/no-phai-tra/canh-bao-tin-dung-tiktok-tre";',
   ],
-  "src/lib/kenh/doc-du-lieu-mot-kenh.ts": ['import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";'],
+  "src/lib/kenh/doc-du-lieu-mot-kenh.ts": [
+    'import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";',
+    'import { coHoSoViShopeeAds } from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";',
+  ],
 };
 
 /** Nội dung file sau khi gỡ đúng các câu import được miễn (mỗi câu một lần). */

@@ -17,6 +17,7 @@ import { dongDauDaXoaTay } from "@/lib/bronze/ket-cuc-silver";
 import { giuKhoaLandDon } from "@/lib/bronze/khoa-land-don";
 import { dungLaiGiaoDichTuKhoTho } from "@/lib/bronze/rebuild";
 import type { TransformStats } from "@/lib/bronze/transform-from-raw";
+import { TIEN_TO_REF_NAP_ADS_VI_SHOPEE } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import { coLuotDangChay, NGUON_DUNG_LAI_TAY, withSyncLog } from "@/lib/ingest/sync-log";
 import { ghiNhatKy, ghiNhatKyLoi } from "@/lib/nhat-ky/ghi-nhat-ky";
 import { HANH_DONG } from "@/lib/nhat-ky/hanh-dong";
@@ -354,6 +355,7 @@ export type AdsMoCoi = {
  *   `META:<ngày>:<campaign>`               → `<campaign>:<ngày>`
  *   `TIKTOK_ADS:<ngày>:<campaign>`         → `<campaign>:<ngày>`         (GMV Max)
  *   `TIKTOK_ADS:auction:<ngày>:<campaign>` → `auction:<campaign>:<ngày>` (auction)
+ *   `SHOPEE_VI:<khoá dòng ví>`             → `<khoá dòng ví>`            (nạp quảng cáo từ ví Shopee)
  * Đổi format `refId` mà quên chỗ này thì con số nhảy vọt — đó là dấu hiệu, không phải nhiễu.
  */
 export async function demAdsMoCoi(): Promise<AdsMoCoi> {
@@ -367,7 +369,9 @@ export async function demAdsMoCoi(): Promise<AdsMoCoi> {
     WITH ads AS (
       SELECT
         e.amount,
-        CASE WHEN e."refId" LIKE 'TIKTOK_ADS:auction:%'
+        CASE WHEN e."refId" LIKE ${`${TIEN_TO_REF_NAP_ADS_VI_SHOPEE}%`}
+          THEN 'SHOPEE_VI|' || substr(e."refId", ${TIEN_TO_REF_NAP_ADS_VI_SHOPEE.length + 1}::int)
+          WHEN e."refId" LIKE 'TIKTOK_ADS:auction:%'
           THEN 'TIKTOK_ADS|auction:' || split_part(e."refId", ':', 4) || ':' || split_part(e."refId", ':', 3)
           ELSE split_part(e."refId", ':', 1) || '|' || split_part(e."refId", ':', 3) || ':' || split_part(e."refId", ':', 2)
         END AS khoa
@@ -378,6 +382,8 @@ export async function demAdsMoCoi(): Promise<AdsMoCoi> {
       SELECT 'META|' || "externalId" AS khoa FROM "RawMetaAdsReport"
       UNION ALL
       SELECT 'TIKTOK_ADS|' || "externalId" FROM "RawTiktokBusinessReport"
+      UNION ALL
+      SELECT 'SHOPEE_VI|' || "externalId" FROM "RawShopeeWalletTxn"
     )
     SELECT
       COUNT(*)::int AS "soDong",

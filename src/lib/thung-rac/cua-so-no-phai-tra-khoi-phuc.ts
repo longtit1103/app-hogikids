@@ -12,6 +12,7 @@ import { laNgayTruocMocM } from "@/lib/no-phai-tra/chan-so-chi-phi-da-khoa";
 import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
 import { kiemHoSoNo, kiemNgaySauNeoThe, LoiHoSoNo } from "@/lib/no-phai-tra/ho-so-dong-tien-no";
 import { ngayTienMoiSchema } from "@/lib/no-phai-tra/ngay-tien-moi-schema";
+import { kiemTheKhiCoHoSoViShopeeAds } from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";
 import type { BanGhiCanDung } from "@/lib/thung-rac/do-tinh-trang-khoi-phuc";
 
 /**
@@ -22,7 +23,8 @@ import type { BanGhiCanDung } from "@/lib/thung-rac/do-tinh-trang-khoi-phuc";
  *    tiền đó đã thật rời quỹ — nợ âm hiện "cần thu hồi").
  *  - `CUTOVER_*`: đã bật + ngày ĐÚNG bằng M (điều chỉnh một lần tại mốc).
  *  - `Expense.cardId`: đã bật + ngày ≥ M (trước M khoản chi đã trừ quỹ lúc chi) + ngày SAU neo đầu tiên
- *    của thẻ (`kiemNgaySauNeoThe` — cùng cửa sổ với `CARD_PAY`/`ADS_TOPUP` qua `kiemHoSoNo`).
+ *    của thẻ (`kiemNgaySauNeoThe` — cùng cửa sổ với `CARD_PAY`/`ADS_TOPUP` qua `kiemHoSoNo`) + không phải lần nạp
+ *    Shopee Ads khi đã có hồ sơ ví (`shopee-ads-mot-duong-nap-the.ts`).
  *  - `TheTinDung`: sau khi bật, thẻ BẮT BUỘC có neo dư nợ — thẻ xoá lúc chưa bật (không neo) không dựng lại.
  *  - DÒNG TIỀN TRƯỚC M (`chan-dong-tien-truoc-m.ts`): đã bật ⇒ cụm có BẤT KỲ `CashMovement` kind cũ hay `ThuNhap`
  *    ngày < M thì cả cụm không dựng lại — dòng đó (hay việc nó vắng mặt) đã chốt vào điều chỉnh mở sổ, khôi phục là
@@ -147,6 +149,13 @@ export async function viPhamNoPhaiTraKhiKhoiPhuc(
       // Cùng cửa sổ neo đầu tiên của thẻ với đường ghi tay (`khoaVaKiemCacTheConMo` ở `expenses.ts`).
       try {
         await kiemNgaySauNeoThe(tx, data.cardId, ngay);
+        // Nạp Shopee Ads bằng thẻ chỉ có một đường ghi: đã có hồ sơ ví thì không dựng lại khoản chi kèm thẻ.
+        await kiemTheKhiCoHoSoViShopeeAds(tx, null, {
+          categoryId: typeof data.categoryId === "string" ? data.categoryId : "",
+          adsSource: typeof data.adsSource === "string" ? data.adsSource : null,
+          cardId: data.cardId,
+          date: ngay,
+        });
       } catch (e) {
         if (e instanceof LoiHoSoNo) return e.message;
         throw e;

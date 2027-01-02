@@ -48,6 +48,7 @@ export function HienFormGhiNhanh({
           channels={du.channels}
           theTinDung={theTinDung}
           mocKhoaSo={du.mocKhoaSoChiPhi}
+          coHoSoViShopeeAds={du.coHoSoViShopeeAds}
         />
       );
     }

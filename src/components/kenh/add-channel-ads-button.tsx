@@ -26,6 +26,7 @@ export function AddChannelAdsButton({
   channels,
   className,
   mocKhoaSo,
+  coHoSoViShopeeAds,
 }: {
   channelId: string;
   channelName: string;
@@ -36,6 +37,8 @@ export function AddChannelAdsButton({
   className?: string;
   /** Xem `ExpenseFormModalProps.mocKhoaSo`. */
   mocKhoaSo: string | null;
+  /** Xem `ExpenseFormModalProps.coHoSoViShopeeAds`. */
+  coHoSoViShopeeAds: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -52,11 +55,13 @@ export function AddChannelAdsButton({
         Ghi chi phí quảng cáo
       </Button>
       <ExpenseFormModal
+        ghiNapTheOSoChiPhi
         open={open}
         onOpenChange={setOpen}
         categories={categories}
         channels={channels}
         mocKhoaSo={mocKhoaSo}
+        coHoSoViShopeeAds={coHoSoViShopeeAds}
         preset={{
           categoryId: "ads",
           channelId,

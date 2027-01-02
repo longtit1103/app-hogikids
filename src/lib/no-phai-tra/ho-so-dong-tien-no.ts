@@ -53,6 +53,7 @@ export class LoiHoSoNo extends Error {
       | "KHONG_TIM_THAY_HO_SO"
       | "TRUOC_NGAY_NEO_VI"
       | "TRUOC_NGAY_NEO_THE"
+      | "DA_CO_HO_SO_VI_ADS"
       | "HOAN_VUOT_DA_TRA"
       | "NOI_KHONG_TRONG_PHIEU"
       | "THIEU_NOI"

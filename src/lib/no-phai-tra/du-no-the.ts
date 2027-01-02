@@ -22,7 +22,7 @@ import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
  * Nguồn, gán về thẻ theo LUẬT THẺ DUY NHẤT (`theCuaDongChi` — cardId thắng, không thì ads theo nền tảng,
  * không bao giờ cả hai):
  *  - CHI   = `Expense` có thẻ gánh là thẻ này (cardId ghi tay; hoặc ads nền tảng KHÔNG thuộc
- *            `NEN_TANG_HOA_DON_THAT` — META, SHOPEE_ADS… — theo mốc gắn)
+ *            `NEN_TANG_HOA_DON_THAT` — META, SHOPEE_ADS… — theo mốc gắn), TRỪ tiền nạp quảng cáo lấy từ ví Shopee
  *          + HOÁ ĐƠN THẬT của nền tảng thuộc `NEN_TANG_HOA_DON_THAT` (hôm nay chỉ TIKTOK_ADS — `TiktokAdsHoaDon`
  *            loại `BILL_PAYMENT`/`ADD_BALANCE`, `billingType = CASH`, `amountType = POSITIVE`, `createTime ≥ M`,
  *            thẻ = `theCuaNenTang(ctx, "TIKTOK_ADS", createTime)`; `soTien = amount` GỒM VAT)
@@ -165,7 +165,7 @@ export async function docGiaoDichTheChiTiet(
                 : []),
             ],
           },
-          select: { id: true, date: true, amount: true, cardId: true, categoryId: true, adsSource: true },
+          select: { id: true, date: true, amount: true, cardId: true, categoryId: true, adsSource: true, refId: true },
         }),
     c.mocM === null || !coTiktok
       ? Promise.resolve([])

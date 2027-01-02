@@ -1,10 +1,11 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { KHONG_PHAI_NAP_ADS_VI_SHOPEE } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import { prisma } from "@/lib/prisma";
 import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
 
 /**
  * Số dư ví ads TRẢ TRƯỚC (S1 — ví Shopee Ads nạp trước, spec §5.9). Ví là "túi" ngoài quỹ:
- *   ví(t) = soDuNeo + Σ nạp `ADS_TOPUP` của ví − Σ Expense[adsSource = nền tảng, cardId null]
+ *   ví(t) = soDuNeo + Σ nạp `ADS_TOPUP` của ví − Σ Expense[adsSource = nền tảng, cardId null, không phải nạp từ ví Shopee]
  * trên giao dịch có ngày VN trong (ngayNeo, t]. Neo = số dư CUỐI NGÀY `ngayNeo` (= M − 1) ⇒ giao dịch đúng
  * ngày neo đã nằm trong neo, giao dịch trong ngày t (tới 23:59 VN) có đếm. So theo khoá ngày VN, không
  * theo giờ, để biên 00:00 VN không lệch UTC.
@@ -55,7 +56,8 @@ export async function soDuViAds(nenTang: string, t: Date, db: DbDocVi = prisma):
       select: { date: true, amount: true },
     }),
     db.expense.findMany({
-      where: { adsSource: nenTang, cardId: null, date },
+      // Lần nạp trừ từ ví bán hàng không đi qua `ADS_TOPUP` ⇒ tính nó là "chi" thì ví âm dần mà không có lần nạp nào bù.
+      where: { adsSource: nenTang, cardId: null, date, ...KHONG_PHAI_NAP_ADS_VI_SHOPEE },
       select: { date: true, amount: true },
     }),
   ]);

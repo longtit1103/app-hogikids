@@ -1,3 +1,4 @@
+import { laChiPhiNapAdsViShopee } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
 
 /**
@@ -75,12 +76,14 @@ export function mocCatViTraTruoc(ctx: NguCanhLoc, nenTang: string): Date | null 
  * Luật thẻ duy nhất: cardId thắng; else ads có nguồn ⇒ thẻ của nền tảng; else null.
  * `cardId` chỉ có hiệu lực khi `date ≥ mocM` (so khoá ngày VN) — bộ lọc quỹ chỉ loại `cardId ∧ date ≥ M`,
  * nên dòng trước M luôn trừ quỹ; cho nó thắng ở đây là vừa trừ quỹ vừa cộng nợ thẻ.
+ * Tiền nạp quảng cáo trừ từ ví Shopee (`refId` tiền tố `SHOPEE_VI:`) không thẻ nào gánh, kể cả khi SHOPEE_ADS gắn thẻ:
+ * tiền đã rời ví bán hàng, thẻ không bị trừ. `refId` BẮT BUỘC truyền để nơi gọi mới không quên luật này.
  */
 export function theCuaDongChi(
   ctx: NguCanhLoc,
-  dong: { cardId: string | null; categoryId: string; adsSource: string | null; date: Date }
+  dong: { cardId: string | null; categoryId: string; adsSource: string | null; date: Date; refId: string | null }
 ): string | null {
-  if (ctx.mocM === null) return null;
+  if (ctx.mocM === null || laChiPhiNapAdsViShopee(dong)) return null;
   if (dong.cardId !== null) {
     return khoaNgayVn(dong.date) >= khoaNgayVn(ctx.mocM) ? dong.cardId : null;
   }

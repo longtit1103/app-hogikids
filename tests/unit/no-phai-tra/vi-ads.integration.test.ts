@@ -72,7 +72,7 @@ describe("taoViAds", () => {
   it("nguồn 'ví bán hàng Shopee' ⇒ từ chối với câu hướng dẫn, không ghi", async () => {
     const r = await taoViAds({ nenTang: "SHOPEE_ADS", nguonNap: "VI_BAN_HANG" });
     expect(r).toMatchObject({ ok: false, field: "nguonNap" });
-    expect(r.ok === false && r.error).toContain("Chưa nhận diện tự động được dòng nạp từ ví bán hàng");
+    expect(r.ok === false && r.error).toContain("Nạp từ ví bán hàng không cần hồ sơ ví");
     expect(await prisma.viAdsTraTruoc.count()).toBe(0);
   });
 

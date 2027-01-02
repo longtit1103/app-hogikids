@@ -42,7 +42,11 @@ const DUONG_GHI_PHAI_GOI_CONG = [
  * Chỉ ghi danh mục quảng cáo — ngoại lệ có chủ đích của cổng (lý do ở `NGOAI_LE`); máy soi: MỌI thuộc tính
  * `categoryId:` trong file đều là `ADS_CATEGORY_ID` (đổi danh mục ở đây ⇒ lưới đỏ, phải đi qua cổng).
  */
-const CHI_GHI_ADS = ["src/lib/actions/ads-import.ts", "src/lib/ingest/ads-expense-upsert.ts"] as const;
+const CHI_GHI_ADS = [
+  "src/lib/actions/ads-import.ts",
+  "src/lib/ingest/ads-expense-upsert.ts",
+  "src/lib/ingest/nap-ads-vi-shopee-upsert.ts",
+] as const;
 
 /**
  * File GHI Expense nhưng không qua cổng — mỗi dòng một lý do. Thêm vào đây là quyết định có chủ ý.
@@ -54,6 +58,10 @@ const NGOAI_LE: Record<string, string> = {
   "src/lib/actions/ads-import.ts":
     "import file ads THỦ CÔNG — lọc dòng < M (laNgayTruocMocM) sau khoá chung, không ghi/xoá dòng < M (chủ shop chốt " +
     "bỏ dòng + báo số, không từ chối cả file như cổng); khoá chung câu đầu + lọc M khoá ở `DUONG_LOC_TRUOC_M` của " +
+    "`khoa-chung-bat-cho-duong-ghi-nhap-hang.test.ts`; chỉ ghi danh mục ads (CHI_GHI_ADS)",
+  "src/lib/ingest/nap-ads-vi-shopee-upsert.ts":
+    "tiền nạp quảng cáo trừ từ ví Shopee (file ví) — lọc dòng < M (laNgayTruocMocM) sau khoá chung, không ghi/sửa dòng " +
+    "< M; dòng này không bao giờ trừ quỹ; khoá chung câu đầu + lọc M khoá ở `DUONG_LOC_TRUOC_M` của " +
     "`khoa-chung-bat-cho-duong-ghi-nhap-hang.test.ts`; chỉ ghi danh mục ads (CHI_GHI_ADS)",
   "src/lib/actions/khoan-vay.ts":
     "chỉ ghi danh mục Lãi vay (`interest`), đi CÙNG ngày với `CashMovement` trả gốc của kỳ — ngày < M bị chặn bằng " +

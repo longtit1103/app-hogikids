@@ -195,8 +195,8 @@ export function XacNhanBatWizard({
               onChange={(e) => setXacNhanViChuaTheoDoi(e.target.checked)}
             />
             <span>
-              Shopee Ads nạp từ ví bán hàng hoặc chưa muốn theo dõi ví — chi ads Shopee tiếp tục trừ quỹ theo ngày chạy
-              như nay (không phồng quỹ vì không có hồ sơ ví)
+              Shopee Ads nạp từ ví bán hàng hoặc chưa muốn theo dõi ví — khoản tự ghi từ file ví không trừ quỹ; khoản
+              Shopee Ads ghi tay không chọn thẻ vẫn trừ quỹ theo ngày chi
             </span>
           </label>
         </div>

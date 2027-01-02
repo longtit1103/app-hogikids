@@ -185,9 +185,9 @@ describe("importShopeeWallet — import lại sau lượt hỏng dở phải t�
   });
 
   it("cổng đủ-dòng TỰ ĐỨNG: transform 'tưởng xong' mà không ghi (skipped=0) → vẫn không được ok:true", async () => {
-    // Nuốt im lặng đúng MỘT dòng — không ghi Silver, không tăng skipped. Cổng skipped>0 mù với ca
+    // Nuốt im lặng đúng MỘT dòng — báo đã ghi mà không ghi Silver, không tăng skipped. Cổng skipped>0 mù với ca
     // này; chỉ cổng đủ-dòng (so seenIds với Silver) bắt được. Gỡ cổng đó là test này đỏ.
-    vi.mocked(upsertOneShopeeSettlement).mockImplementationOnce(async () => undefined);
+    vi.mocked(upsertOneShopeeSettlement).mockImplementationOnce(async () => true);
 
     const res = await importShopeeWallet(formCoFile(FILE_2_DONG()));
 

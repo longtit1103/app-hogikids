@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { Pencil, PencilLine, Trash2 } from "lucide-react";
 
+import { laChiPhiNapAdsViShopee } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import type { ExpenseRow } from "@/lib/expenses/expense-queries";
 import { mauDanhMuc } from "@/lib/expenses/mau-danh-muc-chi-phi";
 import { NHAN_NGUON, nguonHienThi, type NguonHienThi } from "@/lib/expenses/nhan-nguon-chi-phi";
@@ -37,7 +38,7 @@ export function NhanNguonDong({ row }: { row: Pick<ExpenseRow, "source" | "refId
       data-nguon={nguon}
       className={cn("inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap", LOP_NGUON[nguon])}
     >
-      {NHAN_NGUON[nguon]}
+      {laChiPhiNapAdsViShopee(row) ? "Ví Shopee" : NHAN_NGUON[nguon]}
     </span>
   );
 }
@@ -101,6 +102,7 @@ const NUT_ICON = "inline-grid size-11 place-items-center rounded-md text-muted-f
 
 /**
  * Thao tác của một dòng. Dòng Ads API: "Xem log" + nút xoá đã khoá (số ads tự về, chốt mỗi đêm, không xoá tay).
+ * Dòng nạp quảng cáo từ ví Shopee cũng khoá nhưng không có "Xem log" (nhập bằng file, không có log đồng bộ).
  * Dòng khác: Sửa/Xóa theo `choPhepSua`; chủ shop + dòng ngày < M đủ tư cách còn lối "Sửa số tiền (trước ngày bật)".
  */
 export function ThaoTacDong({
@@ -119,16 +121,23 @@ export function ThaoTacDong({
   onSuaTien: (r: ExpenseRow) => void;
 }) {
   if (row.source === "ADS_API") {
+    const tuViShopee = laChiPhiNapAdsViShopee(row);
     return (
       <div className="flex items-center justify-end gap-1">
-        <Link href={ADS_LOG_HREF} className="inline-flex min-h-11 items-center px-1 text-sm text-primary underline xl:min-h-8">
-          Xem log
-        </Link>
+        {!tuViShopee && (
+          <Link href={ADS_LOG_HREF} className="inline-flex min-h-11 items-center px-1 text-sm text-primary underline xl:min-h-8">
+            Xem log
+          </Link>
+        )}
         <button
           type="button"
           disabled
           aria-label="Xóa (khóa)"
-          title="Số ads tự về từ Meta/TikTok, chốt mỗi đêm — không xóa tay"
+          title={
+            tuViShopee
+              ? "Tự ghi từ file ví Shopee đã nhập — không xóa tay"
+              : "Số ads tự về từ Meta/TikTok, chốt mỗi đêm — không xóa tay"
+          }
           className={cn(NUT_ICON, "cursor-not-allowed opacity-50")}
         >
           <Trash2 className="size-4" />

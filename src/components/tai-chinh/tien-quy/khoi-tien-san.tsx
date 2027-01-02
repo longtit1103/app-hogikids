@@ -77,6 +77,12 @@ export function KhoiTienSan({
                     <span>Đã rút về bank (lũy kế lệnh rút trong kỳ)</span>
                     <span className="whitespace-nowrap tabular-nums">{formatVnd(sp.withdrawn)}</span>
                   </div>
+                  {flow.napAdsTuViShopee !== 0 && (
+                    <div className="flex justify-between gap-2" data-testid="shopee-nap-quang-cao-tu-vi">
+                      <span>Nạp quảng cáo từ ví (không nằm trong net về ví)</span>
+                      <span className="whitespace-nowrap tabular-nums">−{formatVnd(flow.napAdsTuViShopee)}</span>
+                    </div>
+                  )}
                   {shopeeViToiNgay && <span>file ví nhập tới {formatNgayVn(shopeeViToiNgay, "dd/MM")}</span>}
                 </div>
                 {sp.unclassifiedCount > 0 && (

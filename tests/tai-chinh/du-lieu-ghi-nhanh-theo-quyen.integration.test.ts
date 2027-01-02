@@ -83,6 +83,21 @@ describe("Dữ liệu nút + Ghi theo quyền", () => {
     expect(docLuaChonDongTienNo).not.toHaveBeenCalled();
   });
 
+  it("cờ hồ sơ Ví Shopee Ads: chỉ true khi có hồ sơ + đã bật theo dõi nợ + ghi được chi phí", async () => {
+    const chiPhi = vai("chi-phi:xem", "chi-phi:sua");
+    const co = async (q = chiPhi) => (await docDuLieuGhiNhanh(q, NOW)).coHoSoViShopeeAds;
+    expect(await co()).toBe(false);
+    await prisma.viAdsTraTruoc.create({ data: { nenTang: "SHOPEE_ADS", soDuNeo: 0, ngayNeo: vn("2026-12-01T00:00:00") } });
+    try {
+      expect(await co()).toBe(true);
+      expect(await co(vai("tai-chinh-dong-tien:xem", "tai-chinh-dong-tien:sua"))).toBe(false);
+      await prisma.setting.deleteMany({ where: { key: KEY_NO_PHAI_TRA_TU_NGAY } });
+      expect(await co(), "chưa bật thì Nạp ví quảng cáo chưa dùng được, khoản chi vẫn trừ quỹ").toBe(false);
+    } finally {
+      await prisma.viAdsTraTruoc.deleteMany();
+    }
+  });
+
   it("đủ quyền ghi tiền + Sổ quỹ, đã bật nợ phải trả, có thẻ mở ⇒ có Trả thẻ + Chốt số dư và nạp đủ trường", async () => {
     const d = await docDuLieuGhiNhanh(
       vai(

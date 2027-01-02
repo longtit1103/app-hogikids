@@ -26,6 +26,7 @@ import {
   type TongNguon,
 } from "@/lib/so-quy/cong-thuc-so-quy";
 import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
+import { demGiaoDichShopeeChuaPhanLoai } from "@/lib/so-quy/giao-dich-shopee-chua-phan-loai";
 import { tongTienBanTrucTiep } from "@/lib/so-quy/tien-ban-truc-tiep";
 
 /**
@@ -68,7 +69,8 @@ export function boLocNguonQuy(khoang: KhoangNgayQuy, ctx: NguCanhLoc) {
     shopeeRutVi: { type: "WITHDRAWAL", txnTime: khoang } satisfies Prisma.ShopeeSettlementWhereInput,
     /**
      * Sổ chi phí — MỌI danh mục (kể cả Nhập hàng: tiền thật ra khỏi quỹ dù không vào Lãi/Lỗ), mọi nguồn,
-     * TRỪ phần đã có thẻ/ví gánh (sau mốc M): chi trừ vào thẻ, ads nền tảng đã gắn thẻ, ads ví trả trước.
+     * TRỪ tiền nạp quảng cáo lấy thẳng từ ví Shopee (chưa bao giờ vào quỹ) và phần đã có thẻ/ví gánh (sau mốc M): chi
+     * trừ vào thẻ, ads nền tảng đã gắn thẻ, ads ví trả trước.
      */
     chiPhi: dieuKienChiPhiTruQuy(ctx, khoang) satisfies Prisma.ExpenseWhereInput,
     /** Ads TikTok sàn trừ thẳng vào ví, theo mốc tạo lệnh — chỉ phần trước khi thẻ gánh ads TikTok. */
@@ -273,10 +275,10 @@ async function docCanhBao(
   den: Date,
   ads: { soChiPhi: number; sanTruVi: number }
 ): Promise<CanhBaoQuy> {
-  const [tiktokPaidThieuNgay, viBien, shopeeChuaPhanLoai, dinhKyChuaGhi] = await Promise.all([
+  const [tiktokPaidThieuNgay, viBien, shopeeLa, dinhKyChuaGhi] = await Promise.all([
     prisma.tiktokPayment.count({ where: { status: "PAID", paidTime: null } }),
     prisma.shopeeSettlement.aggregate({ _min: { txnTime: true }, _max: { txnTime: true } }),
-    prisma.shopeeSettlement.count({ where: { type: "OTHER" } }),
+    demGiaoDichShopeeChuaPhanLoai(),
     docDinhKyChuaGhi(d0, den),
   ]);
   const tuNgay = viBien._min.txnTime ?? null;
@@ -285,7 +287,7 @@ async function docCanhBao(
     shopeeViTuNgay: tuNgay,
     shopeeViToiNgay: viBien._max.txnTime ?? null,
     shopeeThieuTruocD0: d0 !== null && tuNgay !== null && startOfDay(tuNgay) > d0,
-    shopeeChuaPhanLoai,
+    shopeeChuaPhanLoai: shopeeLa.soDong,
     dinhKyChuaGhi,
     adsViVuotSo: ads.sanTruVi > ads.soChiPhi,
   };

@@ -65,7 +65,7 @@ export function KhoiDuKienThang({
             <p className="mt-1 text-xs text-tq-chu-phu">gồm Nhập hàng đã ghi tay</p>
           </Cot>
           <Cot nhan="Chênh lệch dự kiến">
-            <DauHoiThuatNgu noiDung={cauChenhLechDuKien(vaoKhac, flow.otherOut)} nhan="Chênh lệch dự kiến" />
+            <DauHoiThuatNgu noiDung={cauChenhLechDuKien(vaoKhac, flow.otherOut, flow.napAdsTuViShopee)} nhan="Chênh lệch dự kiến" />
             <div className={cn("mt-0.5 text-xl font-semibold tabular-nums", flow.balance < 0 ? "text-error" : "text-success")}>
               {flow.balance > 0 ? "+" : ""}
               {formatVnd(flow.balance)}
@@ -74,6 +74,11 @@ export function KhoiDuKienThang({
               <p className="mt-1 text-xs text-tq-chu-phu">kỳ đang chạy — còn {flow.pendingCount} đơn chưa giao (xem Đang chờ)</p>
             )}
             {phanKhac && <p className="mt-1 text-xs text-tq-chu-phu">trong đó {phanKhac}</p>}
+            {flow.napAdsTuViShopee !== 0 && (
+              <p className="mt-1 text-xs text-tq-chu-phu" data-testid="du-kien-quang-cao-tu-vi">
+                Quảng cáo Shopee trừ từ ví −{formatVnd(flow.napAdsTuViShopee)}
+              </p>
+            )}
             {thieuNhapHang && (
               <p className="mt-1 text-xs text-tq-chu-phu" data-testid="du-kien-thieu-nhap-hang">
                 kỳ chưa ghi khoản Nhập hàng nào — số dư chưa trừ tiền nhập hàng, đang lạc quan hơn thực tế

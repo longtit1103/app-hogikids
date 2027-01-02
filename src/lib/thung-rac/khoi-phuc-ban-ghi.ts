@@ -4,6 +4,7 @@ import { laLoiTrungDongDinhKyThang } from "@/lib/expenses/khoa-thang-dinh-ky";
 import { ghiNhatKy } from "@/lib/nhat-ky/ghi-nhat-ky";
 import { khoaChiaSeBatNoPhaiTra } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
 import { chanHoanVuotDaTra, khoaHoSoNo, LoiHoSoNo } from "@/lib/no-phai-tra/ho-so-dong-tien-no";
+import { khoaDuongNapTheShopeeAds } from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";
 import { prisma } from "@/lib/prisma";
 import {
   laLoiDongTienBan,
@@ -188,6 +189,11 @@ export async function khoiPhucBanGhiDaXoa(id: string, actor: NguoiDung): Promise
       const bang = dong.bang as BangThungRac;
       const canDung = tachAnh(bang, anh);
       const { loanIds, savingsIds, cardIds, phieuIds, viAdsIds } = chaCanKhoa(canDung);
+
+      // Dựng lại hồ sơ ví hoặc khoản chi kèm thẻ: loại trừ với đường ghi của bên kia, trước mọi khoá dòng hồ sơ.
+      if (canDung.some((b) => b.bang === "ViAdsTraTruoc" || (b.bang === "Expense" && typeof b.data.cardId === "string"))) {
+        await khoaDuongNapTheShopeeAds(tx);
+      }
 
       // KHOÁ TRƯỚC MỌI THỨ, `Loan` rồi `SoTietKiem`: vị từ dư nợ / tiền gửi / số đang gửi đều cộng
       // lại từ bảng dòng tiền, mà ReadCommitted không thấy dòng chưa commit của lượt song song. Không

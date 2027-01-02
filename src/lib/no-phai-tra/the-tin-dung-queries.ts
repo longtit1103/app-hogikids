@@ -23,7 +23,8 @@ import {
 
 /**
  * Nền tảng ads được gắn thẻ. SHOPEE_ADS KHÔNG có ở đây: chủ shop trả lời Q2 (08/10) — ví Shopee Ads nạp
- * trước rồi chạy, tiền rời quỹ theo NGUỒN NẠP (`ADS_TOPUP`), không phải theo thẻ gánh ads.
+ * trước rồi chạy, tiền rời quỹ theo NGUỒN NẠP (`ADS_TOPUP`), không phải theo thẻ gánh ads. Lần nạp bằng thẻ ghi tay
+ * từng khoản có thẻ (`chanTheChoAds` ở `actions/expenses.ts`): gắn cả nền tảng thì khoản ghi tay khác cũng thành nợ thẻ.
  */
 export const NEN_TANG_GAN_THE = ["META", "TIKTOK_ADS"] as const;
 

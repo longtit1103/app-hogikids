@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { KhoiDuKienThang } from "@/components/tai-chinh/tien-quy/khoi-du-kien-thang";
 import type { CashFlow } from "@/lib/reports/cash-flow";
+import { cauChenhLechDuKien } from "@/lib/tai-chinh/tu-dien-thuat-ngu";
 
 afterEach(cleanup);
 
@@ -17,6 +18,7 @@ function flow(over: Partial<CashFlow> = {}): CashFlow {
     otherOut: 0,
     otherByKind: [],
     thuNhapTaiChinh: 0,
+    napAdsTuViShopee: 0,
     balance: 50_000_000,
     outBreakdown: [{ categoryId: "purchase", name: "Nhập hàng", amount: 20_000_000 }] as CashFlow["outBreakdown"],
     actualIn: { tiktok: null, shopee: null },
@@ -67,6 +69,22 @@ describe("KhoiDuKienThang", () => {
       />,
     );
     expect(screen.getByText(/vào khác \+5\.000\.000 ₫ · lãi tiết kiệm \+1\.000\.000 ₫ · ra khác −2\.000\.000 ₫/)).toBeTruthy();
+  });
+
+  it("quảng cáo Shopee trừ từ ví thành dòng riêng; không có thì không in dòng nào", () => {
+    render(<KhoiDuKienThang flow={flow({ napAdsTuViShopee: 1_234_000, balance: 48_766_000 })} coNhapHang laThangHienTai={false} />);
+    expect(screen.getByTestId("du-kien-quang-cao-tu-vi").textContent).toBe("Quảng cáo Shopee trừ từ ví −1.234.000 ₫");
+    cleanup();
+    render(<KhoiDuKienThang flow={flow()} coNhapHang laThangHienTai={false} />);
+    expect(screen.queryByTestId("du-kien-quang-cao-tu-vi")).toBeNull();
+  });
+
+  it("câu giải thích chênh lệch kể đủ mọi vế; không nạp từ ví thì giữ câu gốc", () => {
+    expect(cauChenhLechDuKien(5_000_000, 2_000_000, 1_234_000)).toContain(
+      "− ra khác (2.000.000 ₫) − quảng cáo Shopee trừ từ ví (1.234.000 ₫) ·",
+    );
+    expect(cauChenhLechDuKien(0, 0, 0)).toBe(cauChenhLechDuKien(0, 0));
+    expect(cauChenhLechDuKien(0, 0)).not.toContain("quảng cáo");
   });
 
   it("tiền ra theo danh mục và chú thích Lãi/Lỗ không dùng từ viết tắt cấm", () => {

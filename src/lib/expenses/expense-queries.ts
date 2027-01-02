@@ -37,7 +37,7 @@ export type ExpenseSummary = {
  *  - kỳ trước = `khoangKyTruoc` (theo tháng nếu kỳ bắt đầu ngày 01, còn lại cùng số ngày liền trước).
  *
  * `opts.chiTienThat` (tab Dòng tiền — TIỀN THẬT ra): mọi tổng chỉ gồm phần TRỪ QUỸ, cùng bộ lọc Sổ quỹ
- * (`dieuKienChiPhiTruQuy`) — bỏ khoản thẻ/ví ads đã gánh sau mốc M. Không truyền (tab Sổ chi phí) ⇒ mọi
+ * (`dieuKienChiPhiTruQuy`) — bỏ tiền nạp ads lấy từ ví Shopee và khoản thẻ/ví ads đã gánh sau mốc M. Không truyền (tab Sổ chi phí) ⇒ mọi
  * dòng như cũ: chi phí vẫn là chi phí dù trả bằng gì.
  */
 export async function getExpenseSummary(

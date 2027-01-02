@@ -1,6 +1,6 @@
 "use server";
 
-import { format, subDays } from "date-fns";
+import { addDays, format, subDays } from "date-fns";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/actions/action-result";
@@ -8,10 +8,16 @@ import { LoiHopDong } from "@/lib/actions/khoan-vay-chung";
 import { lamMoiTrang } from "@/lib/actions/lam-moi-trang";
 import { mapZodError } from "@/lib/actions/map-zod-error";
 import { vaoCuaGhi } from "@/lib/backup/cong-ghi-toan-cuc";
+import { KHONG_PHAI_NAP_ADS_VI_SHOPEE } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import { formatVnd } from "@/lib/format";
 import { ghiNhatKy } from "@/lib/nhat-ky/ghi-nhat-ky";
 import { docMocM, khoaChiaSeBatNoPhaiTra } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
 import { dauNgayVn } from "@/lib/no-phai-tra/du-no-the";
+import {
+  cauViVuongChiCoThe,
+  demChiAdsCoTheSauNeo,
+  khoaDuongNapTheShopeeAds,
+} from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";
 import { loiThe, LoiTheCoMa } from "@/lib/no-phai-tra/the-tin-dung-queries";
 import { khoaViAds, lyDoKhongXoaViAds, NEN_TANG_VI_TRA_TRUOC } from "@/lib/no-phai-tra/vi-ads-queries";
 import { rangBuocTrungKhoa } from "@/lib/prisma-loi-adapter";
@@ -30,16 +36,17 @@ import { chupVaoThungRac } from "@/lib/thung-rac/ghi-thung-rac";
  * ngày M − 1 (và đưa số dư đó vào phần giải thích được của điều chỉnh quỹ). SAU khi bật: ví tạo mới neo
  * HÔM QUA với số dư PHẢI = 0 (`NEO_KHAC_0`, cùng luật thẻ thêm sau bật), KHÔNG tạo điều chỉnh quỹ.
  *
- * Nguồn nạp "ví bán hàng Shopee" CHƯA hỗ trợ: dòng nạp nằm trong file ví bán hàng mà app chưa nhận diện
- * tự động được loại dòng (số dư ví hiển thị sẽ sai). Shop nạp từ ví bán hàng thì KHÔNG tạo hồ sơ ví — ở
- * bước bật đánh dấu "ví Shopee chưa theo dõi"; chi ads Shopee tiếp tục trừ quỹ theo ngày chạy như nay.
+ * Nguồn nạp "ví bán hàng Shopee" KHÔNG đi qua hồ sơ ví: app tự ghi từng lần nạp thành chi phí khi nhập file ví bán hàng
+ * (không trừ quỹ, không trừ ví này — `chi-phi-nap-ads-tu-vi-shopee.ts`). Shop chỉ nạp từ ví bán hàng thì KHÔNG tạo hồ sơ.
+ *
+ * Nạp bằng THẺ chỉ có một đường ghi: có hồ sơ ví ⇒ `ADS_TOPUP`; không có ⇒ khoản chi kèm thẻ. Vì vậy không dựng được hồ
+ * sơ khi đang có khoản chi kèm thẻ từ ngày sau neo (`shopee-ads-mot-duong-nap-the.ts`).
  *
  * Chỉ chủ shop. `taoViAds` đổi hành vi theo "đã bật chưa" ⇒ câu ĐẦU transaction là khoá SHARED với bước bật.
  */
 
 const LOI_VI_BAN_HANG =
-  "Chưa nhận diện tự động được dòng nạp từ ví bán hàng — đợt sau; tạm thời đừng tạo hồ sơ ví, ở bước bật " +
-  "đánh dấu \"ví Shopee chưa theo dõi\" (chi ads Shopee vẫn trừ quỹ theo ngày chạy như nay)";
+  "Nạp từ ví bán hàng không cần hồ sơ ví: nhập file ví Shopee là app tự ghi chi phí quảng cáo, không trừ quỹ";
 
 const nguonNapSchema = z
   .enum(["BANK", "CARD", "VI_BAN_HANG"], { message: "Chọn nguồn nạp ví" })
@@ -98,6 +105,7 @@ export async function taoViAds(input: unknown): Promise<ActionResult<{ id: strin
     try {
       const id = await prisma.$transaction(async (tx) => {
         await khoaChiaSeBatNoPhaiTra(tx);
+        await khoaDuongNapTheShopeeAds(tx);
         const mocM = await docMocM(tx);
         let soDuNeo: number;
         let ngayNeo: Date;
@@ -114,6 +122,10 @@ export async function taoViAds(input: unknown): Promise<ActionResult<{ id: strin
           if ((parsed.data.soDuNeo ?? 0) !== 0) throw new LoiTheCoMa("NEO_KHAC_0", LOI_NEO_VI_PHAI_BANG_0, "soDuNeo");
           soDuNeo = 0;
           ngayNeo = homQua;
+        }
+        const soChiCoThe = await demChiAdsCoTheSauNeo(tx, nenTang, ngayNeo);
+        if (soChiCoThe > 0) {
+          throw new LoiTheCoMa("CO_CHI_ADS_TRU_THE", cauViVuongChiCoThe(soChiCoThe, ngayVn(addDays(ngayNeo, 1))), "nenTang");
         }
         const vi = await tx.viAdsTraTruoc.create({ data: { nenTang, nguonNap, soDuNeo, ngayNeo, note } });
         await ghiNhatKy(tx, {
@@ -195,7 +207,7 @@ export async function xoaViAds(id: string): Promise<ActionResult> {
           tx.cashMovement.count({ where: { viAdsId: id } }),
           mocM === null
             ? Promise.resolve(0)
-            : tx.expense.count({ where: { adsSource: vi.nenTang, cardId: null, date: { gte: sauNeo } } }),
+            : tx.expense.count({ where: { adsSource: vi.nenTang, cardId: null, date: { gte: sauNeo }, ...KHONG_PHAI_NAP_ADS_VI_SHOPEE } }),
         ]);
         const lyDo = lyDoKhongXoaViAds({
           soLanNap,

@@ -16,6 +16,8 @@ type ExpenseAddButtonProps = {
   theTinDung?: ExpenseFormModalProps["theTinDung"];
   /** Mốc khoá danh mục Nhập hàng — xem `ExpenseFormModalProps.mocKhoaSo`. */
   mocKhoaSo?: ExpenseFormModalProps["mocKhoaSo"];
+  /** Xem `ExpenseFormModalProps.coHoSoViShopeeAds`. */
+  coHoSoViShopeeAds?: boolean;
 };
 
 /**
@@ -24,7 +26,7 @@ type ExpenseAddButtonProps = {
  * nơi ghi chi phí). Thiếu provider (hoặc provider không cho mở chi phí) ⇒ giữ cách cũ: mỗi nút tự giữ một
  * `ExpenseFormModal` ở chế độ tạo mới, nên các nút độc lập nhau.
  */
-export function ExpenseAddButton({ categories, channels, label = "+ Thêm chi phí", variant, className, theTinDung, mocKhoaSo }: ExpenseAddButtonProps) {
+export function ExpenseAddButton({ categories, channels, label = "+ Thêm chi phí", variant, className, theTinDung, mocKhoaSo, coHoSoViShopeeAds }: ExpenseAddButtonProps) {
   const [open, setOpen] = useState(false);
   const { moForm, duocMo } = useGhiNhanh();
   const dungFormChung = duocMo("chi-phi");
@@ -47,6 +49,7 @@ export function ExpenseAddButton({ categories, channels, label = "+ Thêm chi ph
           channels={channels}
           theTinDung={theTinDung}
           mocKhoaSo={mocKhoaSo}
+          coHoSoViShopeeAds={coHoSoViShopeeAds}
         />
       )}
     </>

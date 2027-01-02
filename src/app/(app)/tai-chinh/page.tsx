@@ -62,6 +62,7 @@ const GHI_NHANH_KHI_LOI: DuLieuGhiNhanh = {
   vanTay: null,
   mocM: null,
   mocKhoaSoChiPhi: null,
+  coHoSoViShopeeAds: false,
   chotThangTruoc: null,
 };
 

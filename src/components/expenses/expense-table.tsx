@@ -49,6 +49,8 @@ type ExpenseTableProps = {
   choPhepSua?: boolean;
   /** Thẻ cho ô "Trừ vào thẻ" của form sửa (chỉ có sau khi bật theo dõi nợ phải trả). */
   theTinDung?: ExpenseFormModalProps["theTinDung"];
+  /** Xem `ExpenseFormModalProps.coHoSoViShopeeAds`. */
+  coHoSoViShopeeAds?: boolean;
   /** Mốc M (null/thiếu = chưa bật theo dõi nợ phải trả) — chỉ để quyết định hiện lối "Sửa số tiền (trước ngày bật)". */
   mocM?: Date | null;
   /** Người xem là CHỦ SHOP — lối sửa số tiền trước mốc chỉ dành cho chủ shop (action vẫn tự chặn vai khác). */
@@ -69,6 +71,7 @@ export function ExpenseTable({
   channels,
   choPhepSua = false,
   theTinDung,
+  coHoSoViShopeeAds,
   mocM = null,
   laChuShop = false,
   homNay,
@@ -321,6 +324,7 @@ export function ExpenseTable({
         expense={editingRow ?? undefined}
         theTinDung={theTinDung}
         mocKhoaSo={mocM ? formatNgayVn(mocM, "yyyy-MM-dd") : null}
+        coHoSoViShopeeAds={coHoSoViShopeeAds}
       />
       <SuaTienTruocMocModal
         open={Boolean(suaTienRow)}

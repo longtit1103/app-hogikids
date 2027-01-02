@@ -2,6 +2,7 @@ import { format } from "date-fns";
 
 import { thuTuPhienBan } from "@/lib/bronze/transform-raw-helpers";
 import type { DateRange } from "@/lib/date-range";
+import { TIEN_TO_REF_NAP_ADS_VI_SHOPEE } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import { prisma } from "@/lib/prisma";
 
 import type { HangChi, HangChiSo, HangDonTiktok } from "./quang-cao-chien-dich-kieu-du-lieu";
@@ -17,7 +18,9 @@ export function truyVanChiTieuAds(range: DateRange, to: Date) {
   return prisma.$queryRaw<HangChi[]>`
       SELECT
         -- Mảnh CUỐI, không phải mảnh thứ 3 — khuôn auction có 4 mảnh (xem docblock).
-        NULLIF(substring("refId" from '([^:]+)$'), '') AS campaign_id,
+        -- Nạp quảng cáo từ ví Shopee không có chiến dịch: khoá là giao dịch ví, lấy mảnh cuối là bịa ra mã.
+        CASE WHEN "refId" LIKE ${`${TIEN_TO_REF_NAP_ADS_VI_SHOPEE}%`} THEN NULL
+          ELSE NULLIF(substring("refId" from '([^:]+)$'), '') END AS campaign_id,
         -- Tên chiến dịch: Expense.description giữ nguyên tên sàn đặt. Một campaignId
         -- về lý thuyết có thể đổi tên giữa kỳ ⇒ lấy tên của dòng MỚI NHẤT. Thêm
         -- description làm chốt phụ để hai dòng cùng ngày không cho kết quả tuỳ ý.

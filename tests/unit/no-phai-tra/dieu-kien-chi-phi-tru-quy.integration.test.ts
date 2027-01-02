@@ -177,8 +177,8 @@ describe("dieuKienChiPhiTruQuy trên DB thật", () => {
       ],
     });
     expect(await tong(ctx)).toBe(1_000);
-    expect(theCuaDongChi(ctx, { ...dauNgay, cardId: null })).toBe(theA);
-    expect(theCuaDongChi(ctx, { ...truoc, cardId: null })).toBeNull();
+    expect(theCuaDongChi(ctx, { ...dauNgay, cardId: null, refId: null })).toBe(theA);
+    expect(theCuaDongChi(ctx, { ...truoc, cardId: null, refId: null })).toBeNull();
   });
 });
 

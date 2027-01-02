@@ -109,6 +109,7 @@ export function quyenTruongGhiNhanh(
     vanTay: traTienHang,
     mocM: traTienHang,
     mocKhoaSoChiPhi: q.suaChiPhi && daBat,
+    coHoSoViShopeeAds: q.suaChiPhi && daBat,
     chotThangTruoc: q.suaDongTien && q.xemSoQuy,
   };
 }

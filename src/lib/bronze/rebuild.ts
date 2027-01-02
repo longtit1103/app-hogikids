@@ -19,7 +19,7 @@ import { thuTuPhienBan } from "./transform-raw-helpers";
  *     (src/lib/ingest/pancake-upsert.ts — nhánh `update` KHÔNG có 2 field này).
  *   - Chi phí NHẬP TAY (`Expense` source MANUAL/RECURRING/IMPORT), ExpenseCategory tự tạo
  *     → KHÔNG BAO GIỜ chạm. Riêng chi tiêu quảng cáo (`source=ADS_API`) thì CÓ dựng lại: kho thô
- *     giữ nguyên bản gốc báo cáo Meta/TikTok nên dựng lại được đúng từng đồng; cổng chặn theo
+ *     giữ nguyên bản gốc báo cáo Meta/TikTok + file ví Shopee (dòng nạp quảng cáo) nên dựng lại được đúng từng đồng; cổng chặn theo
  *     `source` nằm ở `upsertOneAdsExpense`.
  * Vì mọi nhánh chỉ upsert theo khoá gốc (`pancakeId` / `refId`), rebuild chạy bao nhiêu lần cũng ra
  * cùng kết quả (idempotent) và không mất công nhập giá vốn / chi phí tay của chủ shop.
@@ -208,9 +208,9 @@ export async function rebuildFromRaw(
     adsUpserted: ad.adsUpserted,
     paymentsUpserted: pay.paymentsUpserted,
     shopeeUpserted: sh.shopeeUpserted,
-    adsExpensesUpserted: meta.adsExpensesUpserted + ttAds.adsExpensesUpserted,
+    adsExpensesUpserted: sh.adsExpensesUpserted + meta.adsExpensesUpserted + ttAds.adsExpensesUpserted,
     // Bỏ CỐ Ý (ngày < mốc Nợ phải trả) — KHÔNG cộng vào `skipped` ở trên, nên không giữ cờ backlog.
-    skippedTruocM: meta.skippedTruocM + ttAds.skippedTruocM,
+    skippedTruocM: sh.skippedTruocM + meta.skippedTruocM + ttAds.skippedTruocM,
     hoaDonAdsUpserted: hd.hoaDonAdsUpserted,
     tinDungAdsUpserted: td.tinDungAdsUpserted,
     // Bản cũ hơn bản Silver đang giữ (chốt nguonFetchedAt) — kết cục ĐÚNG, ngoài `skipped` nên không giữ cờ backlog.
@@ -377,9 +377,9 @@ export async function dungLaiGiaoDichTuKhoTho(
     adsUpserted: ad.adsUpserted,
     paymentsUpserted: pay.paymentsUpserted,
     shopeeUpserted: sh.shopeeUpserted,
-    adsExpensesUpserted: meta.adsExpensesUpserted + ttAds.adsExpensesUpserted,
+    adsExpensesUpserted: sh.adsExpensesUpserted + meta.adsExpensesUpserted + ttAds.adsExpensesUpserted,
     // Bỏ CỐ Ý (ngày < mốc Nợ phải trả) — KHÔNG cộng vào `skipped` ở trên, nên không giữ cờ backlog.
-    skippedTruocM: meta.skippedTruocM + ttAds.skippedTruocM,
+    skippedTruocM: sh.skippedTruocM + meta.skippedTruocM + ttAds.skippedTruocM,
     hoaDonAdsUpserted: hd.hoaDonAdsUpserted,
     tinDungAdsUpserted: td.tinDungAdsUpserted,
     // Bản cũ hơn bản Silver đang giữ (chốt nguonFetchedAt) — kết cục ĐÚNG, ngoài `skipped` nên không giữ cờ backlog.

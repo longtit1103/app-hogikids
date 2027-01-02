@@ -25,6 +25,7 @@ import { ORDER_STATUS_META } from "@/lib/orders/order-status-meta";
 import { veTrangCuoiNeuVuot } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
+import { coHoSoViShopeeAds } from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";
 import { getOrderListPage, ORDER_PAGE_SIZE } from "@/lib/queries/orders";
 import { hoanHuyTach } from "@/lib/reports/hoan-huy-tach";
 import { hrefSanPham, TRANG_THAI_MAC_DINH } from "@/lib/san-pham/tham-so-san-pham";
@@ -78,6 +79,7 @@ export const docDuLieuMotKenh: DocDuLieuMotKenh = async ({ rangeGoc, now, quyen,
   const kenh = soNay.moiKenh.find((k) => k.id === kenhId);
   // Kênh bị xoá giữa câu kiểm đầu hàm và lần đọc số — xử như kênh lạ.
   if (!kenh) redirect("/kenh?loi=khong_tim_thay");
+  const coHoSoVi = mocM !== null && (await coHoSoViShopeeAds());
   const kenhDangBat = soNay.moiKenh.filter((k) => k.dangBat);
   const [nay, truoc] = await Promise.all([
     dongKenhTrongKy(soNay, kenh, ky.kyTinh),
@@ -102,6 +104,7 @@ export const docDuLieuMotKenh: DocDuLieuMotKenh = async ({ rangeGoc, now, quyen,
       danhMuc,
       kenhDangBat: kenhDangBat.map((k) => ({ id: k.id, name: k.ten, color: k.mau })),
       mocKhoaSo: mocM && format(mocM, "yyyy-MM-dd"),
+      coHoSoViShopeeAds: coHoSoVi,
     },
     nay,
     truoc,

@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { docMocM } from "@/lib/no-phai-tra/cong-bat-no-phai-tra";
 import { docLuaChonDongTienNo } from "@/lib/no-phai-tra/lua-chon-dong-tien-no";
 import { docPhieuConNo, vanTayPhieuConNo } from "@/lib/no-phai-tra/phieu-nhap-no-queries";
+import { coHoSoViShopeeAds } from "@/lib/no-phai-tra/shopee-ads-mot-duong-nap-the";
 import { phieuConPhaiTra } from "@/lib/no-phai-tra/tach-no/chia-no-theo-noi";
 import { docDanhBaNoiNo } from "@/lib/no-phai-tra/tach-no/doc-du-lieu-nha-cung-cap";
 import { docTheKemTrangThai } from "@/lib/no-phai-tra/the-tin-dung-queries";
@@ -39,7 +40,7 @@ export async function docDuLieuGhiNhanh(q: QuyenTaiChinh, now: Date): Promise<Du
   const duoc = quyenTruongGhiNhanh(q, daBat);
   const hong = new Set<string>();
 
-  const [danhMuc, kenh, the, loans, soTietKiem, d0, noPhaiTra, phieu, noiNo, chotThangTruoc] = await Promise.all([
+  const [danhMuc, kenh, the, loans, soTietKiem, d0, noPhaiTra, phieu, noiNo, chotThangTruoc, coHoSoVi] = await Promise.all([
     neu(
       duoc.categories,
       () => prisma.expenseCategory.findMany({ where: { isHidden: false }, select: { id: true, name: true } }),
@@ -66,6 +67,7 @@ export async function docDuLieuGhiNhanh(q: QuyenTaiChinh, now: Date): Promise<Du
     neu(duoc.phieu, () => docPhieuConNo(), "phieu", hong),
     neu(duoc.noiNo, docDanhBaNoiNo, "noiNo", hong),
     neu(duoc.chotThangTruoc, () => docChotThangTruoc(now), "chotThangTruoc", hong),
+    neu(duoc.coHoSoViShopeeAds, coHoSoViShopeeAds, "hoSoViShopeeAds", hong),
   ]);
 
   const theMo = noPhaiTra?.the.filter((t) => !t.dong).length ?? 0;
@@ -89,6 +91,7 @@ export async function docDuLieuGhiNhanh(q: QuyenTaiChinh, now: Date): Promise<Du
     vanTay: duoc.vanTay && phieu !== null ? vanTayPhieuConNo(phieu) : null,
     mocM: duoc.mocM && moc !== null ? format(moc, "yyyy-MM-dd") : null,
     mocKhoaSoChiPhi: duoc.mocKhoaSoChiPhi && moc !== null ? format(moc, "yyyy-MM-dd") : null,
+    coHoSoViShopeeAds: coHoSoVi === true,
     chotThangTruoc,
   };
 }

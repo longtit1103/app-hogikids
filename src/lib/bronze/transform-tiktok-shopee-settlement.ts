@@ -1,3 +1,4 @@
+import { ghiChiPhiNapAdsViShopee, laLanNapAds, type LanNapAdsVi } from "@/lib/ingest/nap-ads-vi-shopee-upsert";
 import { mapShopeeWallet } from "@/lib/ingest/shopee-settlement-mapping";
 import { upsertOneShopeeSettlement } from "@/lib/ingest/shopee-settlement-upsert";
 import {
@@ -27,7 +28,8 @@ import {
 
 /**
  * Nhánh "Tiền đã về" của transform (TikTok Shop settlement + ví Shopee). Dòng tiền ĐỐI CHIẾU,
- * ĐỘC LẬP P&L/doanh thu (bất biến #2) — tuyệt đối không lấy số ở đây sửa phí trong P&L.
+ * ĐỘC LẬP P&L/doanh thu (bất biến #2) — tuyệt đối không lấy số ở đây sửa phí trong P&L. Ngoại lệ hẹp: tiền nạp quảng
+ * cáo trừ từ ví Shopee (`transformShopeeWallet`).
  * Gọi từ `transform-from-raw.ts`.
  *
  * Ba nhánh TikTok truyền `mocPhienBan` của dòng kho thô xuống câu ghi (chốt CAS `nguonFetchedAt`): lượt transform đọc
@@ -213,7 +215,13 @@ export async function transformTiktokPayments(
   }
 }
 
-/** Ví Shopee (import file tay) → Silver `ShopeeSettlement`. Chỉ shop Shopee (vai `shopee`). */
+/**
+ * Ví Shopee (import file tay) → Silver `ShopeeSettlement`. Chỉ shop Shopee (vai `shopee`).
+ *
+ * NGOẠI LỆ duy nhất của file này chạm P&L: dòng nạp quảng cáo trừ từ ví sinh thêm một `Expense` (không trừ quỹ — xem
+ * `nap-ads-vi-shopee-upsert.ts`). Chạy ở CẢ lượt nhập lẫn lượt dựng lại, không cần cờ `rebuild`: file ví là nguồn duy
+ * nhất của khoản này. Chỉ dựng cho dòng đã vào Silver; dòng Silver lỗi đã tự tính `skipped`.
+ */
 export async function transformShopeeWallet(
   stats: TransformStats,
   warnings: string[],
@@ -221,6 +229,7 @@ export async function transformShopeeWallet(
 ): Promise<void> {
   const { externalIds, checkpoint } = opts;
   const { shopee } = await layCauHinhShop();
+  const lanNapAds: LanNapAdsVi[] = [];
   let iSh = 0;
   for (const row of await latestPayloads("RawShopeeWalletTxn", {
     shopId: shopee,
@@ -235,6 +244,10 @@ export async function transformShopeeWallet(
       );
       continue;
     }
-    await upsertOneShopeeSettlement(m, row.payload, stats, warnings);
+    const daVaoSilver = await upsertOneShopeeSettlement(m, row.payload, stats, warnings);
+    if (daVaoSilver && laLanNapAds(m, row.payload)) lanNapAds.push(m);
   }
+  if (lanNapAds.length === 0) return;
+  await checkpoint?.();
+  await ghiChiPhiNapAdsViShopee(lanNapAds, stats, warnings);
 }

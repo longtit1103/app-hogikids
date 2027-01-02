@@ -63,7 +63,7 @@ export function ViAdsSection({ vis, daBat }: { vis: readonly HoSoViAds[]; daBat:
 
       {vis.length === 0 ? (
         <p className="mt-3 text-xs text-muted-foreground">
-          Chưa có hồ sơ ví. Đang chạy quảng cáo Shopee thì phải tạo trước khi bật theo dõi nợ.
+          Chưa có hồ sơ ví. Nạp Shopee Ads bằng ngân hàng thì tạo trước khi bật theo dõi nợ; nạp từ ví bán hàng thì không cần.
         </p>
       ) : (
         <ul className="mt-3 flex flex-col gap-2">

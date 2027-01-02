@@ -77,6 +77,7 @@ const NHANH = new Map<BronzeStream, NhanhTransform>([
   ["tiktok/statements", transformTiktokStatements],
   ["tiktok/statement_transactions", transformTiktokAdsTxns],
   ["tiktok/payments", transformTiktokPayments],
+  // Ví Shopee còn sinh `Expense` cho dòng nạp quảng cáo trừ từ ví (chi phí thật, không trừ quỹ).
   ["shopee/wallet", transformShopeeWallet],
   // Chi tiêu quảng cáo: 2 nhánh này TỰ đứng yên khi không phải lượt dựng lại (xem module).
   ["meta/report", transformMetaAdsReport],
@@ -95,9 +96,9 @@ const NHANH = new Map<BronzeStream, NhanhTransform>([
  * TRANSFORM — đọc TỪ BẢNG RAW ra Silver. KHÔNG đọc HTTP body ⇒ chạy lại lúc nào cũng ra đúng
  * kết quả. Stream nào không có nhánh dựng Silver phải nằm trong `LAND_ONLY` (trả stats rỗng).
  *
- * NGOẠI LỆ DUY NHẤT chạm bảng do app sở hữu: 2 stream báo cáo quảng cáo dựng lại `Expense`, và CHỈ
- * khi `opts.rebuild` (lượt dựng lại có chủ đích), CHỈ dòng `source = "ADS_API"` (cổng chặn nằm ở
- * `upsertOneAdsExpense`). Chi phí chủ shop nhập tay không có bản gốc nào để dựng lại nên tuyệt đối
+ * NGOẠI LỆ chạm bảng do app sở hữu, CHỈ dòng `Expense` `source = "ADS_API"`: 2 stream báo cáo quảng cáo, CHỈ khi
+ * `opts.rebuild` (lượt dựng lại có chủ đích; cổng chặn nằm ở `upsertOneAdsExpense`), và dòng nạp quảng cáo của
+ * `shopee/wallet` ở mọi lượt (`nap-ads-vi-shopee-upsert.ts` — file ví là nguồn duy nhất, không có đường ghi nào khác). Chi phí chủ shop nhập tay không có bản gốc nào để dựng lại nên tuyệt đối
  * không được đụng tới.
  *
  * Luật giữ nguyên phase 2:

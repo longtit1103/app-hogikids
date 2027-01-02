@@ -9,6 +9,7 @@ import { getExpenseSummary, type CategoryBreakdownItem } from "@/lib/expenses/ex
 import { docNguCanhLocTrongRequest } from "@/lib/no-phai-tra/doc-ngu-canh-loc";
 import { prisma } from "@/lib/prisma";
 import { calcPnlCore, pnlOrderSelect, toPnlOrderInput } from "@/lib/reports/pnl";
+import { demGiaoDichShopeeChuaPhanLoai } from "@/lib/so-quy/giao-dich-shopee-chua-phan-loai";
 
 /**
  * Loader lăng kính "Dòng tiền" của hub Tài chính. TÁI DÙNG `calcPnlCore`
@@ -53,7 +54,13 @@ export type CashFlow = {
    * gộp vào `otherIn` (ghi tay) hay `expectedIn` (tiền sàn) — gộp là đếm hai lần.
    */
   thuNhapTaiChinh: number;
-  /** = expectedIn + otherIn + thuNhapTaiChinh − cashOut − otherOut. */
+  /**
+   * Tiền nạp quảng cáo Shopee trừ thẳng từ ví bán hàng trong kỳ (số DƯƠNG, theo giao dịch ví đã nhập). `expectedIn` là
+   * tiền sàn phải trả theo đơn nên CHƯA trừ khoản này, mà `cashOut` cũng không gồm (tiền chưa bao giờ vào quỹ) ⇒ phải trừ
+   * riêng ở `balance`, không thì chênh lệch cao hơn thực đúng bằng số đã nạp. KHÔNG gộp vào `cashOut`, không đụng quỹ.
+   */
+  napAdsTuViShopee: number;
+  /** = expectedIn + otherIn + thuNhapTaiChinh − cashOut − otherOut − napAdsTuViShopee. */
   balance: number;
   outBreakdown: CategoryBreakdownItem[];
   /**
@@ -86,8 +93,9 @@ export type TiktokCashIn = {
  * Tiền ví Shopee trong kỳ (import file ví tay) — độc lập P&L (bất biến #2).
  * `net` = Σ amount type∈{REVENUE,ADJUSTMENT} theo `txnTime` (điều chỉnh/hoàn ÂM tự
  * giảm — gộp vào net theo quyết định user). `withdrawn` = |Σ| WITHDRAWAL (rút bank).
- * KHÔNG có ads (Shopee không trừ ads vào ví như TikTok).
- * `unclassifiedCount`/`unclassifiedAmount` = dòng loại OTHER (nhãn Shopee lạ, chưa map) —
+ * Tiền nạp quảng cáo trừ từ ví KHÔNG nằm trong `net` lẫn số chưa phân loại: nó ở `CashFlow.napAdsTuViShopee`, UI in
+ * thành dòng riêng cạnh `withdrawn` để tiền ra khỏi ví không biến mất.
+ * `unclassifiedCount`/`unclassifiedAmount` = dòng loại OTHER chưa phân loại (nhãn Shopee lạ) —
  * KHÔNG cộng vào `net` (có thể là phí, không hẳn tiền về) nhưng phải HIỆN để không
  * undercount âm thầm nếu Shopee thêm loại tiền-vào mới. UI cảnh báo khi count > 0.
  */
@@ -107,8 +115,8 @@ export type ShopeeCashIn = {
  */
 export async function computeCashFlow(range: DateRange): Promise<CashFlow> {
   const to = endOfDay(range.to);
-  // Tiền ra thật: bỏ khoản thẻ/ví ads đã gánh (sau mốc M) — CÙNG bộ lọc Sổ quỹ, `cashOut` = phần
-  // Expense của Σchi thẻ Quỹ cùng kỳ. Công tắc tắt ⇒ y cũ. Bản NHỚ theo request: cùng bản chụp ngữ cảnh với
+  // Tiền ra thật: bỏ tiền nạp ads lấy từ ví Shopee và khoản thẻ/ví ads đã gánh (sau mốc M) — CÙNG bộ lọc
+  // Sổ quỹ, `cashOut` = phần Expense của Σchi thẻ Quỹ cùng kỳ. Công tắc tắt ⇒ y cũ. Bản NHỚ theo request: cùng bản chụp ngữ cảnh với
   // thẻ Quỹ trên cùng trang (chỉ gọi lúc render `/tai-chinh`, không có đường ghi rồi đọc).
   const chiTienThat = await docNguCanhLocTrongRequest();
   const [
@@ -119,7 +127,7 @@ export async function computeCashFlow(range: DateRange): Promise<CashFlow> {
     bankAgg,
     shopeeNetAgg,
     shopeeWithdrawAgg,
-    shopeeOtherAgg,
+    shopeeLa,
     otherSummary,
     thuNhapAgg,
   ] = await Promise.all([
@@ -161,12 +169,9 @@ export async function computeCashFlow(range: DateRange): Promise<CashFlow> {
       _count: true,
       where: { type: "WITHDRAWAL", txnTime: { gte: range.from, lte: to } },
     }),
-    // Dòng loại OTHER (nhãn Shopee chưa map) — chỉ ĐẾM + Σ để cảnh báo, KHÔNG cộng vào net.
-    prisma.shopeeSettlement.aggregate({
-      _sum: { amount: true },
-      _count: true,
-      where: { type: "OTHER", txnTime: { gte: range.from, lte: to } },
-    }),
+    // Dòng loại OTHER: phần chưa phân loại (nhãn Shopee lạ) chỉ ĐẾM + Σ để cảnh báo, KHÔNG cộng vào net; phần nạp
+    // quảng cáo trừ riêng ở `balance`.
+    demGiaoDichShopeeChuaPhanLoai({ gte: range.from, lte: to }),
     // Khoản tiền khác ghi tay — trục dòng tiền thuần, không chạm P&L (bất biến #1).
     getCashMovementSummary(range),
     // Lãi sổ tiết kiệm đã nhận trong kỳ — tiền thật, cùng trục với `cashOut`/`otherIn`.
@@ -195,11 +200,11 @@ export async function computeCashFlow(range: DateRange): Promise<CashFlow> {
 
   const shopeeNet = shopeeNetAgg._sum.amount ?? 0;
   const shopeeWithdrawn = Math.abs(shopeeWithdrawAgg._sum.amount ?? 0); // WITHDRAWAL âm → hiện dương
-  const shopeeUnclassifiedCount = shopeeOtherAgg._count;
-  const shopeeUnclassifiedAmount = shopeeOtherAgg._sum.amount ?? 0;
+  const shopeeUnclassifiedCount = shopeeLa.soDong;
+  const shopeeUnclassifiedAmount = shopeeLa.tong;
   const shopee: ShopeeCashIn | null =
     // Kỳ có OTHER (dù net/withdrawn = 0) vẫn hiện card để cảnh báo "chưa phân loại", không ẩn im.
-    shopeeNetAgg._count === 0 && shopeeWithdrawAgg._count === 0 && shopeeUnclassifiedCount === 0
+    shopeeNetAgg._count === 0 && shopeeWithdrawAgg._count === 0 && shopeeLa.soDongOther === 0
       ? null // kỳ chưa có ví Shopee
       : {
           net: shopeeNet,
@@ -218,8 +223,14 @@ export async function computeCashFlow(range: DateRange): Promise<CashFlow> {
     otherOut: otherSummary.outTotal,
     otherByKind: otherSummary.byKind,
     thuNhapTaiChinh,
+    napAdsTuViShopee: shopeeLa.napAds,
     balance:
-      expectedIn + otherSummary.inTotal + thuNhapTaiChinh - cashOut - otherSummary.outTotal,
+      expectedIn +
+      otherSummary.inTotal +
+      thuNhapTaiChinh -
+      cashOut -
+      otherSummary.outTotal -
+      shopeeLa.napAds,
     outBreakdown: expSummary.breakdown,
     actualIn: { tiktok, shopee },
   };

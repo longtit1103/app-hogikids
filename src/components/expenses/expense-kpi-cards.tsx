@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils";
  * gọn "55,2 tr" (spec §7).
  */
 
-const CAU_QUANG_CAO_KHONG_SO = "Số ads tự về từ Meta/TikTok, chốt mỗi đêm, chưa trừ tín dụng TikTok tặng (đã trừ ở Lãi/Lỗ).";
+const CAU_QUANG_CAO_KHONG_SO =
+  "Ads Meta/TikTok tự về mỗi đêm, Shopee lấy từ file ví đã nhập; chưa trừ tín dụng TikTok tặng (đã trừ ở Lãi/Lỗ).";
 
 /** Hai vế so kỳ. `boHomNay` = kỳ đang xem chạm hôm nay nên `so` chỉ tính tới hôm qua. */
 export type SoSanhChiPhi = { so: ExpenseSummary; range: DateRange; boHomNay: boolean };

@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 
+import { KHONG_PHAI_NAP_ADS_VI_SHOPEE } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import { mocCatNenTang, mocCatViTraTruoc, type NguCanhLoc } from "@/lib/no-phai-tra/the-cua-dong-chi";
 import { khoaNgayVn } from "@/lib/so-quy/dong-chay-so-quy";
 import type { KhoangNgayQuy } from "@/lib/so-quy/so-quy-queries";
@@ -9,8 +10,12 @@ import type { KhoangNgayQuy } from "@/lib/so-quy/so-quy-queries";
  * Dòng tiền (`getExpenseSummary` với `chiTienThat`) gọi CÙNG hàm này; mỗi bên tự viết là sớm muộn trôi.
  * Sổ chi phí (tab chi phí) KHÔNG dùng: ở đó mọi dòng vẫn hiện, chi phí vẫn là chi phí dù trả bằng gì.
  *
- * Công tắc tắt (`mocM` null) ⇒ trả ĐÚNG object cũ `{ date: khoang }` — quỹ y như trước từng đồng, bất
- * kể đã gắn thẻ hay có `cardId` (hồ sơ chuẩn bị không được đổi quỹ). Khi bật, LOẠI khỏi quỹ:
+ * LUÔN loại (bật hay tắt): tiền nạp quảng cáo Shopee trừ thẳng từ ví bán hàng (`refId` tiền tố `SHOPEE_VI:`). Quỹ chỉ
+ * nhận tiền lúc RÚT ví nên phần này chưa bao giờ vào quỹ, trừ nữa là quỹ thấp hơn tiền thật. Nhận diện CHỈ bằng `refId`,
+ * không bằng `adsSource`: Shopee Ads nạp bằng thẻ / ghi tay vẫn theo luật (a)(b)(c) như mọi khoản khác.
+ *
+ * Công tắc tắt (`mocM` null) ⇒ ngoài phần trên, quỹ trừ mọi dòng trong khoảng y như trước, bất kể đã gắn thẻ hay có
+ * `cardId` (hồ sơ chuẩn bị không được đổi quỹ). Khi bật, LOẠI thêm khỏi quỹ:
  *   (a) `cardId IS NOT NULL AND date ≥ M` — khoản chi tay "trừ vào thẻ": tiền rời quỹ lúc TRẢ THẺ;
  *   (b) `cardId IS NULL AND categoryId='ads' AND adsSource=P AND date ≥ T_P` với mỗi nền tảng P đã gắn
  *       thẻ — `T_P = mocCatNenTang(ctx, P)` (đầu ngày VN của max(M, tuNgay sớm nhất));
@@ -54,11 +59,12 @@ function ngoaiNhanhNenTang(nenTang: string, tu: Date, chiAds: boolean): Prisma.E
 }
 
 export function dieuKienChiPhiTruQuy(ctx: NguCanhLoc, khoang: KhoangNgayQuy): Prisma.ExpenseWhereInput {
-  if (ctx.mocM === null) return { date: khoang };
+  if (ctx.mocM === null) return { AND: [{ date: khoang }, KHONG_PHAI_NAP_ADS_VI_SHOPEE] };
   const m = dauNgayVn(ctx.mocM);
 
   const dieuKien: Prisma.ExpenseWhereInput[] = [
     { date: khoang },
+    KHONG_PHAI_NAP_ADS_VI_SHOPEE,
     // (a) phủ định: không cardId, hoặc trước M (cardId trước M không có hiệu lực — vẫn trừ quỹ).
     { OR: [{ cardId: null }, { date: { lt: m } }] },
   ];

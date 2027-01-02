@@ -1,6 +1,7 @@
 import { format, startOfDay, startOfMonth, subDays } from "date-fns";
 
 import type { Prisma } from "@/generated/prisma/client";
+import { KHONG_PHAI_NAP_ADS_VI_SHOPEE } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
 import { formatVnd } from "@/lib/format";
 import { type DbDieuKienTruocM, kiemDieuKienTruocM } from "@/lib/no-phai-tra/dieu-kien-bat-truoc-m";
 import { type DongNhapHangSauM, huongDanNhapHangSauM } from "@/lib/no-phai-tra/huong-dan-nhap-hang-sau-m";
@@ -21,9 +22,8 @@ import type { KyVayTruocM } from "@/lib/so-quy/khoan-vay-queries";
  *  - `M_KHONG_SAU_THANG_DA_CHOT`: M phải thuộc tháng SAU tháng chốt số dư gần nhất — điều chỉnh ngày M
  *    nằm trong tháng đã chốt là bản chốt đó đổi nghĩa (so với một cuối kỳ khác lúc chốt).
  *  - `THIEU_HO_SO_VI`: nền tảng ads trả trước có chi phí 90 ngày gần nhất mà chưa có hồ sơ ví. KHÔNG phải chặn
- *    cứng: bước bật cho qua khi chủ shop xác nhận "ví Shopee chưa theo dõi" (nạp từ ví bán hàng — app chưa
- *    nhận diện tự động dòng nạp — hoặc chưa muốn theo dõi ví); khi đó chi ads Shopee tiếp tục trừ quỹ theo
- *    ngày chạy như trước bật. Lọc mã này là việc của bước bật (`ghiKhoiTaoNoPhaiTra`), hàm này luôn báo.
+ *    cứng: bước bật cho qua khi chủ shop xác nhận "ví Shopee chưa theo dõi"; khi đó chi ads Shopee GHI TAY tiếp
+ *    tục trừ quỹ theo ngày ghi như trước bật. Lần nạp máy ghi từ file ví bán hàng không tính (không trừ quỹ). Lọc mã này là việc của bước bật (`ghiKhoiTaoNoPhaiTra`), hàm này luôn báo.
  *  - `CON_MAU_DINH_KY_NHAP_HANG`: còn mẫu chi định kỳ danh mục Nhập hàng đang chạy — sau M bộ sinh bỏ qua
  *    mẫu này (Nhập hàng đi sổ nợ); bắt chủ shop tắt trước thay vì để mẫu "sống" mà không sinh gì.
  *  - `CON_NHAP_HANG_SAU_M`: còn `Expense` Nhập hàng ngày ≥ M (vd phiếu duyệt trong [M, ngày bật) khi cổng
@@ -100,7 +100,8 @@ export async function kiemDieuKienBat(
     db.soDuChotThang.findFirst({ orderBy: { thang: "desc" }, select: { thang: true } }),
     db.expense.groupBy({
       by: ["adsSource"],
-      where: { adsSource: { in: [...NEN_TANG_VI_TRA_TRUOC] }, date: { gte: tuNgayXet } },
+      // Nạp trừ từ ví bán hàng không cần hồ sơ ví trả trước: dòng đó không trừ quỹ nên không có gì để ví gánh.
+      where: { adsSource: { in: [...NEN_TANG_VI_TRA_TRUOC] }, date: { gte: tuNgayXet }, ...KHONG_PHAI_NAP_ADS_VI_SHOPEE },
       _count: { _all: true },
     }),
     db.viAdsTraTruoc.findMany({ select: { nenTang: true } }),

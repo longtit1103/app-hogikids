@@ -20,6 +20,7 @@ const MOC_M = new Date("2026-10-01T00:00:00+07:00");
 const m = vi.hoisted(() => ({
   docMocM: vi.fn(),
   theFindMany: vi.fn(),
+  viCount: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -38,6 +39,7 @@ vi.mock("@/lib/prisma", () => ({
     channel: { findMany: async () => [] },
     setting: { findMany: async () => [] },
     theTinDung: { findMany: m.theFindMany },
+    viAdsTraTruoc: { count: m.viCount },
     order: { count: async () => 0 },
   },
 }));
@@ -95,6 +97,7 @@ async function dungTab(quyen: { choPhepSua: boolean; choPhepTruThe: boolean }, m
 beforeEach(() => {
   m.docMocM.mockReset();
   m.theFindMany.mockReset().mockResolvedValue([{ id: "the-1", ten: TEN_THE_BI_MAT }]);
+  m.viCount.mockReset().mockResolvedValue(0);
 });
 afterEach(cleanup);
 
@@ -119,6 +122,15 @@ describe("ExpenseLedgerTab — M và danh sách thẻ theo quyền", () => {
     render(<KhoanChiDinhKySection {...(props as React.ComponentProps<typeof KhoanChiDinhKySection>)} />);
     expect(screen.queryByRole("button", { name: "Bật lại" })).toBeNull();
     expect(screen.getByTestId("dinh-ky-nhap-hang-di-so-no").textContent).toContain("Từ 01/10/2026");
+  });
+
+  it("cờ hồ sơ Ví Shopee Ads tới form thêm: đã bật + có hồ sơ ⇒ true; chưa bật ⇒ false và không hỏi", async () => {
+    m.viCount.mockResolvedValue(1);
+    const co = async (moc: Date | null) =>
+      timProps(await dungTab({ choPhepSua: true, choPhepTruThe: true }, moc), "ExpenseAddButton")?.coHoSoViShopeeAds;
+    expect(await co(null)).toBe(false);
+    expect(m.viCount).not.toHaveBeenCalled();
+    expect(await co(MOC_M)).toBe(true);
   });
 
   it("(c) chưa bật theo dõi nợ: khối định kỳ nhận M = null ⇒ mẫu Nhập hàng vẫn có nút", async () => {

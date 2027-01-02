@@ -1,3 +1,5 @@
+import { PHAN_LOAI_NAP_ADS } from "@/lib/expenses/chi-phi-nap-ads-tu-vi-shopee";
+
 import { chuanHoaChiTiet, ganKhoaPhanBiet } from "./shopee-wallet-khoa-phan-biet";
 import { normHeader, parseVnInt, readSheetRows } from "./xlsx-shared";
 
@@ -13,7 +15,8 @@ import { normHeader, parseVnInt, readSheetRows } from "./xlsx-shared";
  *  - [F2] `amount` ép dấu theo cột "Dòng tiền" (Tiền ra→âm, Tiền vào→dương),
  *    KHÔNG tin dấu sẵn ở "Số tiền" (file thật có dòng Doanh Thu Đơn nhưng "Tiền ra").
  *  - `txnTime` neo giờ VN (`+07:00`) — file ghi wall-clock có giây, không offset.
- *  - Doanh thu vẫn CHỈ từ Pancake; file này CHỈ nuôi "Tiền đã về" (dòng tiền).
+ *  - Doanh thu vẫn CHỈ từ Pancake; file này nuôi "Tiền đã về" (dòng tiền) và chi phí quảng cáo nạp từ ví
+ *    (dòng `phanLoai = "NAP_ADS"`).
  */
 
 export type ShopeeWalletType = "REVENUE" | "ADJUSTMENT" | "WITHDRAWAL" | "OTHER";
@@ -33,6 +36,12 @@ export type ParsedWalletRow = {
    * (vắng hẳn, không phải `undefined` gán tay) ⇒ payload/`payloadHash` Bronze y hệt trước bản vá.
    */
   khoaPhu?: string;
+  /**
+   * CHỈ có trên dòng nạp tiền quảng cáo trừ từ ví (`laNapQuangCao`). `type` vẫn là `OTHER` vì nó nằm trong khoá tổng
+   * hợp: đổi là nhập chồng file cũ ra khoá mới, đếm hai lần. Dòng thường KHÔNG có field này (vắng hẳn) ⇒
+   * payload/`payloadHash` Bronze không đổi.
+   */
+  phanLoai?: typeof PHAN_LOAI_NAP_ADS;
 };
 
 export type WalletSummary = { totalIn: number; totalOut: number; countIn: number; countOut: number };
@@ -125,6 +134,25 @@ function mapType(raw: string): ShopeeWalletType {
   if (n.includes("dieu chinh")) return "ADJUSTMENT";
   if (n.includes("rut tien")) return "WITHDRAWAL";
   return "OTHER";
+}
+
+/** Hai câu "Chi tiết" của dòng nạp quảng cáo (đã bỏ dấu, chữ thường): câu đầu ở file cũ, câu sau ở file mới hơn. */
+const CHI_TIET_NAP_QUANG_CAO: readonly string[] = [
+  "nap tien quang cao shopee/xu cua shop",
+  "thanh toan bang so du tk shopee seller value-added services",
+];
+
+/**
+ * Dòng ví này có phải tiền nạp quảng cáo Shopee không. CỐ Ý HẸP — đủ cả ba: loại "Cấn trừ…", Chi tiết ĐÚNG NGUYÊN một
+ * trong hai câu đã gặp, tiền ra. Lệch một điều (kể cả câu dài thêm tên dịch vụ khác) ⇒ vẫn là loại lạ kèm cảnh báo:
+ * đoán nhầm là ghi chi phí cho một khoản không phải quảng cáo.
+ */
+function laNapQuangCao(loaiGiaoDich: string, chiTiet: string, amount: number): boolean {
+  return (
+    amount < 0 &&
+    normHeader(loaiGiaoDich).includes("can tru") &&
+    CHI_TIET_NAP_QUANG_CAO.includes(normHeader(chiTiet))
+  );
 }
 
 /** Dấu theo cột "Dòng tiền": Tiền vào→+1, Tiền ra→−1, lạ→0 (dòng lỗi). */
@@ -256,7 +284,9 @@ export function parseShopeeWalletFile(buf: ArrayBuffer): ParseWalletResult {
     // [F2] |Số tiền| × dấu(Dòng tiền) — KHÔNG tin dấu sẵn ở Số tiền.
     const amount = Math.abs(parsedAmount) * sign;
     const type = mapType(String(raw[typeCol] ?? ""));
-    if (type === "OTHER") {
+    const chiTiet = detailCol === -1 ? "" : chuanHoaChiTiet(raw[detailCol]);
+    const napAds = type === "OTHER" && laNapQuangCao(String(raw[typeCol] ?? ""), chiTiet, amount);
+    if (type === "OTHER" && !napAds) {
       warnings.push(`Dòng ${line}: loại giao dịch lạ "${String(raw[typeCol] ?? "").trim()}" → OTHER`);
     }
     const orderRaw = orderCol === -1 ? "" : String(raw[orderCol] ?? "").trim();
@@ -264,8 +294,16 @@ export function parseShopeeWalletFile(buf: ArrayBuffer): ParseWalletResult {
     const status = statusCol === -1 ? "" : String(raw[statusCol] ?? "").trim();
     const runningBalance = balanceCol === -1 ? 0 : parseVnInt(raw[balanceCol]) ?? 0;
 
-    rows.push({ txnTime, type, orderCode, amount, status, runningBalance });
-    chiTietTheoDong.push(detailCol === -1 ? "" : chuanHoaChiTiet(raw[detailCol]));
+    rows.push({
+      txnTime,
+      type,
+      orderCode,
+      amount,
+      status,
+      runningBalance,
+      ...(napAds ? { phanLoai: PHAN_LOAI_NAP_ADS } : {}),
+    });
+    chiTietTheoDong.push(chiTiet);
     soDongTrongFile.push(line);
 
     if (sign > 0) {

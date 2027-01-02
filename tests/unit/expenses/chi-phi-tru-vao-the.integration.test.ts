@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 /**
  * "Trừ vào thẻ" (`Expense.cardId`, spec §5.6) trên DB thật. M = 01/11/2026, hôm nay ghim 26/11/2026.
- * Luật: chỉ khoản chi NHẬP TAY, ngày ≥ M, thẻ còn mở, KHÔNG cho danh mục quảng cáo (ads trả thẻ đi theo
- * nền tảng gắn thẻ); gắn/gỡ/đổi/xoá đều khoá thẻ cũ lẫn mới.
+ * Luật: chỉ khoản chi NHẬP TAY, ngày ≥ M, thẻ còn mở, KHÔNG cho quảng cáo Meta/TikTok (ads trả thẻ đi theo
+ * nền tảng gắn thẻ; riêng Shopee Ads nạp bằng thẻ được — `shopee-ads-nap-bang-the.integration.test.ts`); gắn/gỡ/đổi/xoá đều khoá thẻ cũ lẫn mới.
  */
 vi.mock("@/lib/quyen/nguoi-dung-phien", async (goc) => ({
   ...(await goc<typeof import("@/lib/quyen/nguoi-dung-phien")>()),
@@ -82,10 +82,10 @@ afterAll(async () => {
 });
 
 describe("tạo khoản chi trừ vào thẻ", () => {
-  it("danh mục quảng cáo + thẻ ⇒ từ chối ô thẻ (kể cả sau khi bật)", async () => {
+  it.each(["META", "TIKTOK_ADS"])("quảng cáo %s + thẻ ⇒ từ chối ô thẻ (kể cả sau khi bật)", async (adsSource) => {
     await batM();
     const cardId = await taoThe();
-    const res = await createExpense(chi({ categoryId: "ads", adsSource: "META", cardId }));
+    const res = await createExpense(chi({ categoryId: "ads", adsSource, cardId }));
     expect(res).toMatchObject({ ok: false, field: "cardId" });
     expect(await prisma.expense.count()).toBe(0);
   });

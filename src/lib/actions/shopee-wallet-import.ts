@@ -8,8 +8,10 @@ import { landRaw } from "@/lib/bronze/land-raw";
 import { layCauHinhShop } from "@/lib/ket-noi/cau-hinh-shop";
 import { transformFromRaw } from "@/lib/bronze/transform-from-raw";
 import { thongDiepGaySoDu, timGaySoDuVi } from "@/lib/import/shopee-wallet-lien-tuc-so-du";
-import { parseShopeeWalletFile, type WalletSummary } from "@/lib/import/shopee-wallet-xlsx";
+import { khoaViShopee } from "@/lib/import/shopee-wallet-khoa-phan-biet";
+import { parseShopeeWalletFile, type ParsedWalletRow, type WalletSummary } from "@/lib/import/shopee-wallet-xlsx";
 import { LoiFileTuChoi } from "@/lib/import/xlsx-shared";
+import { demLanNapDaCoChiPhi, phanLoaiLanNapAds, type LanNapAdsVi } from "@/lib/ingest/nap-ads-vi-shopee-upsert";
 import { prisma } from "@/lib/prisma";
 import { ghiNhatKy } from "@/lib/nhat-ky/ghi-nhat-ky";
 import { congAction } from "@/lib/quyen/cong-action";
@@ -23,7 +25,8 @@ import { congAction } from "@/lib/quyen/cong-action";
  *
  * Bất biến:
  *  - Land Bronze `RawShopeeWalletTxn` → transform Silver `ShopeeSettlement`. ĐỘC LẬP
- *    P&L/doanh thu (doanh thu CHỈ từ Pancake) — file này KHÔNG tạo Expense/đơn.
+ *    doanh thu/phí sàn (CHỈ từ Pancake) — file này KHÔNG tạo đơn. Thứ DUY NHẤT nó đưa vào P&L là chi phí quảng cáo
+ *    Shopee nạp thẳng từ ví: mỗi lần nạp một `Expense`, không trừ quỹ (`nap-ads-vi-shopee-upsert.ts`).
  *  - [F2] CỔNG CHẶN checksum: Σ theo cột "Dòng tiền" (do parser tính) PHẢI khớp block
  *    "Tóm tắt" trong file. Lệch (hoặc thiếu block) → TỪ CHỐI import, không land nửa vời.
  *    Đứng TRƯỚC nó còn một cổng nữa: còn dòng không đọc được → TỪ CHỐI (dòng lỗi bị loại
@@ -80,7 +83,41 @@ type WalletPreview = {
   rowCount: number;
   invalid: { line: number; reason: string }[];
   warnings: string[];
+  /**
+   * Lần nạp quảng cáo trừ từ ví. `soDong`/`tong` = phần lượt nhập này SẼ ghi vào Sổ chi phí (`tong` dương, đã gồm VAT);
+   * `daCo` = số lần đã có chi phí. Lần nạp trước mốc M mà chưa có chi phí không nằm ở đâu cả: nó bị bỏ, kèm cảnh báo.
+   */
+  napAds: TomTatNhom;
+  /**
+   * Lần rút ví. `soDong`/`tong` = dòng CHƯA có trong `ShopeeSettlement`, `tong` = −Σ số tiền có dấu (lệnh rút bị đảo làm
+   * giảm, có thể ra âm) — đúng phần quỹ đổi khi nhập. `daCo` = số dòng đã nhập trước đó, quỹ đã cộng rồi.
+   */
+  rutVi: TomTatNhom;
 };
+type TomTatNhom = { soDong: number; tong: number; daCo: number };
+
+/** Các lần nạp quảng cáo trong file, kèm khoá `externalId` mà Bronze sẽ dựng. */
+function lanNapAdsTrongFile(rows: readonly ParsedWalletRow[]): LanNapAdsVi[] {
+  return rows
+    .filter((r) => r.phanLoai === "NAP_ADS")
+    .map((r) => ({ externalId: khoaViShopee(r), txnTime: new Date(r.txnTime), amount: r.amount }));
+}
+
+/** Số dòng + tiền ra ròng (dương) của một nhóm dòng ví. `0 - …` để nhóm rỗng ra 0, không ra −0. */
+function gopTienRa(dong: readonly { amount: number }[], daCo: number): TomTatNhom {
+  return { soDong: dong.length, tong: 0 - dong.reduce((s, d) => s + d.amount, 0), daCo };
+}
+
+/**
+ * Tách lần rút MỚI với lần đã nhập. Khoá = `khoaViShopee` (gương của `idExpr` kho thô, gồm `khoaPhu`): đúng khoá mà lượt
+ * nhập sẽ upsert, nên "mới" ở đây là dòng sẽ được TẠO và `tong` là số quỹ sẽ đổi.
+ */
+async function tomTatRutVi(rows: readonly ParsedWalletRow[]): Promise<TomTatNhom> {
+  const rut = rows.filter((r) => r.type === "WITHDRAWAL");
+  const chuaCo = new Set(await locKhoaChuaCoSilver(rut.map(khoaViShopee)));
+  const moi = rut.filter((r) => chuaCo.has(khoaViShopee(r)));
+  return gopTienRa(moi, rut.length - moi.length);
+}
 
 /** Parse AN TOÀN — `XLSX.read` THROW trên file .xlsx hỏng/cụt; bọc thành ActionResult (modal không treo). */
 function safeParse(
@@ -116,7 +153,9 @@ function invalidRowMessage(errors: { line: number; reason: string }[]): string {
 }
 
 /**
- * Preview: parse + soi ĐỦ 3 cổng chặn của `importShopeeWallet`, KHÔNG chạm DB. Modal
+ * Preview: parse + soi ĐỦ 3 cổng chặn của `importShopeeWallet`. CHỈ ĐỌC DB, không ghi gì: đọc sổ chi phí + dòng ví đã nhập
+ * để tách phần MỚI với phần đã có (chủ shop xuất file chồng kỳ, đếm cả phần cũ là báo sai số tiền vào quỹ) và để báo
+ * trước ngày nghi trùng khoản Shopee Ads ghi tay (cảnh báo của lượt nhập hiện sau khi đã ghi, lúc đó là muộn). Modal
  * dùng để hiện tổng tiền vào/ra + lý do chặn + dòng lỗi trước khi bấm import. Dòng lỗi
  * và trùng khoá cũng coi là CHẶN (checksum "khớp" nhưng file mất dòng / Silver gộp thiếu).
  */
@@ -139,6 +178,14 @@ export async function previewShopeeWalletImport(formData: FormData): Promise<Act
     // Guard rút lui thì phải KÊU — mất lưới an toàn trong im lặng là chính ca nó sinh ra để bắt.
     warnings.push(`Không kiểm được tính đủ-dòng qua số dư ví: ${soDu.boQuaViSao}`);
   }
+  const lanNap = lanNapAdsTrongFile(rows);
+  const [phanLoai, soLanNapDaCo, rutVi] = await Promise.all([
+    phanLoaiLanNapAds(lanNap),
+    demLanNapDaCoChiPhi(lanNap),
+    tomTatRutVi(rows),
+  ]);
+  // Đứng ĐẦU danh sách: modal chỉ hiện vài cảnh báo đầu, mà đây là cảnh báo về tiền.
+  warnings.unshift(...phanLoai.canhBao);
   return {
     ok: true,
     data: {
@@ -159,6 +206,8 @@ export async function previewShopeeWalletImport(formData: FormData): Promise<Act
       rowCount: rows.length,
       invalid: errors,
       warnings,
+      napAds: gopTienRa(phanLoai.thieu, soLanNapDaCo),
+      rutVi,
     },
   };
 }
@@ -178,7 +227,7 @@ type WalletImportResult = {
  * Dùng cho cả hai việc: tìm dòng KẸT từ lượt import hỏng trước (Bronze có mà Silver thiếu) để tự
  * chữa, và làm cổng đủ-dòng sau transform. Khác luồng orders (cột `silverOutcome` do CAS đóng dấu),
  * ví Shopee không có cột kết cục — hỏi thẳng Silver là đủ vì mỗi record land = đúng một dòng Silver,
- * không có kết cục "cố ý bỏ qua" nào hợp lệ.
+ * không có kết cục "cố ý bỏ qua" nào hợp lệ. (Chi phí của dòng nạp quảng cáo thì có — xem `locLanNapThieuChiPhi`.)
  */
 async function locKhoaChuaCoSilver(externalIds: string[]): Promise<string[]> {
   if (externalIds.length === 0) return [];
@@ -188,6 +237,17 @@ async function locKhoaChuaCoSilver(externalIds: string[]): Promise<string[]> {
   });
   const co = new Set(daCo.map((r) => r.externalId));
   return externalIds.filter((id) => !co.has(id));
+}
+
+/**
+ * Trong các khoá đã cho, khoá nào là lần nạp quảng cáo CHƯA có `Expense`. Dòng Silver có mà chi phí thiếu (lượt trước
+ * chết giữa hai bước, hoặc ghi chi phí lỗi) cũng là dòng KẸT: bỏ sót là Lãi/Lỗ thiếu chi phí trong khi màn báo xong.
+ * Lần nạp trước mốc M / khoá thuộc khoản nhập tay là bỏ CỐ Ý — `phanLoaiLanNapAds` không xếp vào `thieu`.
+ */
+async function locLanNapThieuChiPhi(lanNap: readonly LanNapAdsVi[], externalIds: readonly string[]): Promise<string[]> {
+  const can = new Set(externalIds);
+  const { thieu } = await phanLoaiLanNapAds(lanNap.filter((l) => can.has(l.externalId)));
+  return thieu.map((l) => l.externalId);
 }
 
 /**
@@ -266,7 +326,13 @@ export async function importShopeeWallet(formData: FormData): Promise<ActionResu
       // soi cả chúng thì mọi lượt bình thường đều bị kể là "còn kẹt" — cảnh báo giả ở mọi lượt nhập.
       const landedSet = new Set(landRes.landedIds);
       const thayMaKhongLand = landRes.seenIds.filter((id) => !landedSet.has(id));
-      const conKet = await locKhoaChuaCoSilver(thayMaKhongLand);
+      const napAds = lanNapAdsTrongFile(rows);
+      const conKet = [
+        ...new Set([
+          ...(await locKhoaChuaCoSilver(thayMaKhongLand)),
+          ...(await locLanNapThieuChiPhi(napAds, thayMaKhongLand)),
+        ]),
+      ];
       if (conKet.length > 0) {
         tWarnings.push(
           `${conKet.length} dòng của file này còn kẹt từ lượt import hỏng trước — dựng lại trong lượt này`,
@@ -283,20 +349,29 @@ export async function importShopeeWallet(formData: FormData): Promise<ActionResu
       if (stats.skipped > 0) {
         return {
           ok: false,
-          error: `${stats.skipped} dòng KHÔNG lưu được vào Silver (lỗi ghi DB) — số "Tiền đã về" có thể thiếu. Nhập lại chính file này để dựng nốt phần thiếu. ${tWarnings[0] ?? ""}`.trim(),
+          error: `${stats.skipped} dòng KHÔNG lưu được (lỗi ghi DB) — số "Tiền đã về" hoặc chi phí quảng cáo Shopee có thể thiếu. Nhập lại chính file này để dựng nốt phần thiếu. ${tWarnings[0] ?? ""}`.trim(),
           code: "PARTIAL_PERSIST",
         };
       }
 
       // CỔNG ĐỦ-DÒNG: mọi khoá của file (kể cả record không rút được khoá — `skippedNoId`) phải có
-      // dòng Silver rồi mới được nói "xong". Lưới an toàn cho mọi đường rơi chưa lường: thiếu mà vẫn
-      // `ok:true` chính là kiểu toast-xanh-giả cả bản vá này sinh ra để diệt.
+      // dòng Silver (và lần nạp quảng cáo phải có chi phí) rồi mới được nói "xong". Lưới an toàn cho mọi
+      // đường rơi chưa lường: thiếu mà vẫn `ok:true` chính là kiểu toast-xanh-giả cả bản vá này sinh ra để diệt.
       const thieuSauTransform = await locKhoaChuaCoSilver(landRes.seenIds);
       if (thieuSauTransform.length > 0 || landRes.skippedNoId > 0) {
         const soThieu = thieuSauTransform.length + landRes.skippedNoId;
         return {
           ok: false,
           error: `${soThieu} dòng của file CHƯA vào được Silver — số "Tiền đã về" đang thiếu. Nhập lại chính file này để dựng nốt; còn lỗi thì báo kiểm tra hệ thống. ${tWarnings[0] ?? ""}`.trim(),
+          code: "PARTIAL_PERSIST",
+        };
+      }
+
+      const thieuChiPhi = await locLanNapThieuChiPhi(napAds, landRes.seenIds);
+      if (thieuChiPhi.length > 0) {
+        return {
+          ok: false,
+          error: `${thieuChiPhi.length} lần nạp quảng cáo Shopee CHƯA có trong Sổ chi phí — Lãi/Lỗ đang thiếu chi phí. Nhập lại chính file này để ghi nốt; còn lỗi thì báo kiểm tra hệ thống. ${tWarnings[0] ?? ""}`.trim(),
           code: "PARTIAL_PERSIST",
         };
       }
@@ -319,7 +394,7 @@ export async function importShopeeWallet(formData: FormData): Promise<ActionResu
           rowCount: rows.length,
           skipped: stats.skipped,
           recovered: conKet.length,
-          warnings: [...warnings, ...tWarnings],
+          warnings: [...tWarnings, ...warnings],
         },
       };
     } catch {

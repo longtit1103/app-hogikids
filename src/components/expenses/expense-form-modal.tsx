@@ -71,6 +71,13 @@ export type ExpenseFormModalProps = {
    * quyền Sổ quỹ): người chỉ có quyền chi phí cũng phải thấy danh mục Nhập hàng đã khoá. Không truyền ⇒ như chưa bật.
    */
   mocKhoaSo?: string | null;
+  /** Nơi không có ô "Trừ vào thẻ" (trang kênh): câu nhắc Shopee Ads chỉ sang Sổ chi phí để ghi lần nạp bằng thẻ. */
+  ghiNapTheOSoChiPhi?: boolean;
+  /**
+   * Đã bật theo dõi nợ VÀ có hồ sơ Ví Shopee Ads: lần nạp đi "Nạp ví quảng cáo", khoản chi Shopee Ads do ví đó gánh và
+   * server không nhận thẻ mới (`shopee-ads-mot-duong-nap-the.ts`) ⇒ form không mời chọn thẻ. Không truyền ⇒ như chưa có.
+   */
+  coHoSoViShopeeAds?: boolean;
 };
 
 type FormState = {
@@ -143,6 +150,8 @@ export function ExpenseFormModal({
   createSuccessMessage,
   theTinDung,
   mocKhoaSo = null,
+  ghiNapTheOSoChiPhi = false,
+  coHoSoViShopeeAds = false,
 }: ExpenseFormModalProps) {
   const router = useRouter();
   const isEdit = Boolean(expense);
@@ -272,18 +281,38 @@ export function ExpenseFormModal({
   // kênh vừa chọn vẫn còn. Lúc gửi thì ép null — dòng lỡ mang kênh từ trước tự gỡ ở lượt Lưu này.
   const khoaKenhLaiVay = categoryId === DANH_MUC_LAI_VAY;
 
-  // Ô "Trừ vào thẻ": sau khi bật theo dõi nợ, khoản chi tay (không phải ads, ngày ≥ M) có thể ghi nợ vào một
-  // thẻ thay vì trừ quỹ ngay — quỹ chỉ giảm khi trả thẻ. Dòng ads thẻ suy từ nền tảng đã gắn; dòng tự động
-  // (định kỳ / import / API) không chọn thẻ ở đây.
+  // Ô "Trừ vào thẻ": sau khi bật theo dõi nợ, khoản chi tay (ngày ≥ M) có thể ghi nợ vào một thẻ thay vì trừ quỹ
+  // ngay — quỹ chỉ giảm khi trả thẻ. Quảng cáo Meta/TikTok không có ô (thẻ suy từ nền tảng đã gắn); riêng Shopee Ads
+  // có ô vì không gắn nền tảng được. Dòng tự động (định kỳ / import / API, kể cả ghi từ file ví) không chọn thẻ ở đây.
+  const laShopeeAds = categoryId === "ads" && adsSource === "SHOPEE_ADS";
+  // Có hồ sơ Ví Shopee Ads thì ví gánh khoản chi: chỉ dòng đã mang thẻ từ trước còn ô, để gỡ được thẻ.
+  const viGanhShopee = laShopeeAds && coHoSoViShopeeAds;
   const mocM = theTinDung?.mocM ?? null;
   const hienTheTru =
     mocM !== null &&
     (theTinDung?.the.length ?? 0) > 0 &&
     categoryId !== "" &&
-    categoryId !== "ads" &&
+    (categoryId !== "ads" || laShopeeAds) &&
+    (!viGanhShopee || Boolean(expense?.cardId)) &&
     (!isEdit || expense?.source === "MANUAL") &&
     date !== "" &&
     date >= mocM;
+
+  const nhanKhongThe = viGanhShopee ? "Không trừ vào thẻ" : "Không — trừ quỹ ngay";
+
+  // Dòng Shopee Ads đang trừ thẻ mà đổi sang Meta/TikTok: ô thẻ ẩn đi, phải gửi `null` — không gửi thì server giữ
+  // nguyên thẻ cũ. Thẻ vừa chọn trên form (chưa lưu) thì đơn giản là không gửi.
+  const goTheShopee =
+    categoryId === "ads" && !laShopeeAds && expense?.adsSource === "SHOPEE_ADS" && Boolean(expense.cardId);
+
+  // Câu nhắc Shopee Ads chỉ được nhắc tới ô thẻ khi người dùng thật sự tới được ô đó.
+  const nhacNapShopee = viGanhShopee
+    ? "Đã có hồ sơ Ví Shopee Ads: lần nạp ví ghi ở Nạp ví quảng cáo, không ghi ở đây. Nạp từ ví bán hàng Shopee thì nhập file ví, app tự ghi."
+    : hienTheTru
+      ? "Chỉ ghi tay lần nạp bằng thẻ, chọn thẻ ở ô Trừ vào thẻ. Nạp từ ví Shopee thì nhập file ví, app tự ghi."
+      : ghiNapTheOSoChiPhi && mocKhoaSo !== null && date >= mocKhoaSo
+        ? "Chỉ ghi tay lần nạp bằng thẻ, ghi ở Sổ chi phí để chọn thẻ. Nạp từ ví Shopee thì nhập file ví, app tự ghi."
+        : "Chỉ ghi tay lần nạp bằng thẻ. Nạp từ ví Shopee thì nhập file ví, app tự ghi.";
 
   async function handleSubmit() {
     // Ô Ngày trống ⇒ Invalid Date ⇒ server nhận null. Nút Lưu đã khoá (canSave) nên bình thường không tới
@@ -302,7 +331,7 @@ export function ExpenseFormModal({
       amount,
       channelId: khoaKenhLaiVay ? null : channelId,
       description,
-      ...(hienTheTru ? { cardId: cardId === "" ? null : cardId } : {}),
+      ...(hienTheTru ? { cardId: cardId === "" ? null : cardId } : goTheShopee ? { cardId: null } : {}),
       ...(isEdit ? {} : { recurringMonthly, xacNhanTrung: canhBaoTrung !== null }),
     };
     try {
@@ -310,7 +339,7 @@ export function ExpenseFormModal({
       if (!res.ok) {
         if (res.code === MA_DINH_KY_TRUNG) {
           setCanhBaoDaNhan({ cau: res.error, anhChup: anhChupLucGui });
-        } else if (res.field) {
+        } else if (res.field && (res.field !== "cardId" || hienTheTru)) {
           setFieldErrors({ [res.field]: res.error });
         } else {
           toast.error(res.error);
@@ -415,19 +444,30 @@ export function ExpenseFormModal({
             </Field>
           )}
 
+          {laShopeeAds && (
+            // Shopee Ads có hai cách nạp. Lần trừ ví bán hàng đã được ghi từ file ví — ghi tay thêm là tính hai lần.
+            <p className="rounded-lg bg-warning/10 px-2.5 py-2 text-xs text-warning" data-testid="expense-nhac-nap-shopee-ads">
+              {nhacNapShopee}
+            </p>
+          )}
+
           {categoryId === "ads" && mocM !== null && (
             <p className="rounded-lg bg-warning/10 px-2.5 py-2 text-xs text-warning" data-testid="expense-canh-bao-tra-sao-ke">
-              Trả sao kê thẻ ghi ở Sổ quỹ → Trả thẻ; KHÔNG ghi ở đây — chi phí quảng cáo đã được ghi theo từng
-              ngày chạy, ghi thêm là tính hai lần.
+              Trả sao kê thẻ ghi ở Sổ quỹ → Trả thẻ; KHÔNG ghi ở đây —{" "}
+              {laShopeeAds
+                ? "lần nạp đã ghi chi phí rồi, ghi thêm là tính hai lần."
+                : "chi phí quảng cáo đã được ghi theo từng ngày chạy, ghi thêm là tính hai lần."}
             </p>
           )}
 
           {categoryId === "ads" && mocM === null && (
-            // Ads trả bằng thẻ tín dụng đã vào sổ theo từng ngày chạy (tự về / import) — ghi thêm
+            // Ads trả bằng thẻ tín dụng đã vào sổ theo từng ngày chạy (Shopee: theo từng lần nạp) — ghi thêm
             // khoản THANH TOÁN SAO KÊ thẻ ở đây là chi phí quảng cáo bị tính HAI LẦN (lãi hụt, quỹ tụt đôi).
             <p className="rounded-lg bg-warning/10 px-2.5 py-2 text-xs text-warning" data-testid="expense-canh-bao-the-tin-dung">
-              KHÔNG ghi khoản thanh toán sao kê thẻ tín dụng ở đây — chi phí quảng cáo đã được ghi theo từng
-              ngày chạy; ghi thêm là tính hai lần.
+              KHÔNG ghi khoản thanh toán sao kê thẻ tín dụng ở đây —{" "}
+              {laShopeeAds
+                ? "chi phí Shopee Ads đã được ghi theo từng lần nạp; ghi thêm là tính hai lần."
+                : "chi phí quảng cáo đã được ghi theo từng ngày chạy; ghi thêm là tính hai lần."}
             </p>
           )}
 
@@ -457,17 +497,17 @@ export function ExpenseFormModal({
               {/* `items` cho Select biết nhãn từng giá trị — thiếu nó thì ô in thẳng mã thẻ (hoặc sentinel NONE). */}
               <Select
                 items={[
-                  { value: NONE, label: "Không — trừ quỹ ngay" },
+                  { value: NONE, label: nhanKhongThe },
                   ...(theTinDung?.the ?? []).map((t) => ({ value: t.id, label: t.ten })),
                 ]}
                 value={cardId === "" ? NONE : cardId}
                 onValueChange={(v) => setCardId(!v || v === NONE ? "" : v)}
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Không — trừ quỹ ngay" />
+                  <SelectValue placeholder={nhanKhongThe} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Không — trừ quỹ ngay</SelectItem>
+                  <SelectItem value={NONE}>{nhanKhongThe}</SelectItem>
                   {theTinDung?.the.map((t) => (
                     <SelectItem key={t.id} value={t.id}>
                       {t.ten}
@@ -476,9 +516,17 @@ export function ExpenseFormModal({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Chọn thẻ nếu khoản này (phí/lãi thẻ…) được tính vào dư nợ thẻ: vẫn vào Lãi/Lỗ ngay, nhưng quỹ chỉ
-                giảm khi bạn trả thẻ.
+                {viGanhShopee
+                  ? "Khoản này trừ vào thẻ từ trước khi có hồ sơ ví: giữ nguyên hoặc gỡ thẻ."
+                  : laShopeeAds
+                    ? "Chọn thẻ đã dùng để nạp: vẫn vào Lãi/Lỗ ngay, nhưng quỹ chỉ giảm khi bạn trả thẻ."
+                    : "Chọn thẻ nếu khoản này (phí/lãi thẻ…) được tính vào dư nợ thẻ: vẫn vào Lãi/Lỗ ngay, nhưng quỹ chỉ giảm khi bạn trả thẻ."}
               </p>
+              {laShopeeAds && !viGanhShopee && cardId === "" && (
+                <p className="text-xs text-warning" data-testid="expense-nhac-chua-chon-the">
+                  Chưa chọn thẻ: khoản này sẽ trừ quỹ ngay.
+                </p>
+              )}
             </Field>
           )}
 

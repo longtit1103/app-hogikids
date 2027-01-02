@@ -65,6 +65,7 @@ const FLOW: CashFlow = {
   otherOut: 0,
   otherByKind: [],
   thuNhapTaiChinh: 0,
+  napAdsTuViShopee: 0,
   balance: 50_000_000,
   outBreakdown: [],
   actualIn: {
@@ -178,6 +179,32 @@ describe("TabTienQuy theo quyền", () => {
     cleanup();
     render(<TabTienQuy du={du({ quyen: { ...QUYEN_DU, suaDongTien: false } })} homNay={HOM_NAY} formSua={null} adsTiktokQuaThe={false} />);
     expect(screen.queryByRole("button", { name: "Import file ví Shopee" })).toBeNull();
+  });
+
+  it("khối Shopee: nạp quảng cáo từ ví thành dòng riêng, net về ví giữ nguyên; không nạp thì không có dòng", () => {
+    const voi = (napAdsTuViShopee: number) =>
+      du({
+        dongTien: {
+          cashFlow: {
+            ...FLOW,
+            napAdsTuViShopee,
+            actualIn: {
+              tiktok: null,
+              shopee: { net: 7_000_000, withdrawn: 4_000_000, unclassifiedCount: 0, unclassifiedAmount: 0, channel: "shopee" },
+            },
+          },
+          coNhapHang: true,
+          tiktok: null,
+          shopee: null,
+          viTiktok: null,
+        } as unknown as DuLieuTienQuy["dongTien"],
+      });
+    render(<TabTienQuy du={voi(1_234_000)} homNay={HOM_NAY} formSua={null} adsTiktokQuaThe={false} />);
+    expect(screen.getByTestId("shopee-nap-quang-cao-tu-vi").textContent).toContain("−1.234.000 ₫");
+    expect(screen.getByText("7.000.000 ₫")).toBeTruthy();
+    cleanup();
+    render(<TabTienQuy du={voi(0)} homNay={HOM_NAY} formSua={null} adsTiktokQuaThe={false} />);
+    expect(screen.queryByTestId("shopee-nap-quang-cao-tu-vi")).toBeNull();
   });
 
   it("không chữ cấm trên các khối tab tự vẽ", () => {

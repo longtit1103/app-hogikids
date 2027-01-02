@@ -84,6 +84,7 @@ export function duLieuGhiNhanhMau(over: Partial<DuLieuGhiNhanh> = {}): DuLieuGhi
     vanTay: "van-tay-1",
     mocM: "2026-10-15",
     mocKhoaSoChiPhi: "2026-10-15",
+    coHoSoViShopeeAds: false,
     chotThangTruoc: {
       thangIso: "2026-11-01T00:00:00.000+07:00",
       thangNhan: "11/2026",

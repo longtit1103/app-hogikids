@@ -77,7 +77,9 @@ describe("câu động", () => {
 
   it("CAU_DU_BAO_THAN_TRONG và câu quảng cáo chưa trừ tín dụng", () => {
     expect(CAU_DU_BAO_THAN_TRONG).toMatch(/^Dự báo thận trọng/);
-    expect(cauQuangCaoChuaTruTinDung(1_250_000)).toContain("1.250.000 ₫");
+    expect(cauQuangCaoChuaTruTinDung(1_250_000)).toBe(
+      "Ads Meta/TikTok tự về mỗi đêm, Shopee lấy từ file ví đã nhập; chưa trừ tín dụng TikTok tặng 1.250.000 ₫ (đã trừ ở Lãi/Lỗ).",
+    );
   });
 
   it("cauChipQuy: thấu chi 0 ⇒ 'hiện không dùng'; có dư nợ ⇒ không", () => {

@@ -17,7 +17,8 @@ const FLOW: CashFlow = {
   otherOut: 1_000_000,
   otherByKind: [],
   thuNhapTaiChinh: LAI,
-  balance: 50_000_000 + 3_000_000 + LAI - 20_000_000 - 1_000_000,
+  napAdsTuViShopee: 700_000,
+  balance: 50_000_000 + 3_000_000 + LAI - 20_000_000 - 1_000_000 - 700_000,
   outBreakdown: [],
   actualIn: { tiktok: null, shopee: null },
 };
@@ -26,7 +27,7 @@ describe("dongTienKhongLaiTietKiem", () => {
   it("bỏ lãi khỏi cả dòng tách lẫn số chênh lệch, không đổi vế nào khác", () => {
     const ra = dongTienKhongLaiTietKiem(FLOW);
     expect(ra.thuNhapTaiChinh).toBe(0);
-    expect(ra.balance).toBe(FLOW.expectedIn + FLOW.otherIn - FLOW.cashOut - FLOW.otherOut);
+    expect(ra.balance).toBe(FLOW.expectedIn + FLOW.otherIn - FLOW.cashOut - FLOW.otherOut - FLOW.napAdsTuViShopee);
     expect({ ...ra, thuNhapTaiChinh: FLOW.thuNhapTaiChinh, balance: FLOW.balance }).toEqual(FLOW);
   });
 });
